@@ -2,7 +2,7 @@
 
 Reusable local RAG chatbot. Winkies is the first staging catalog.
 
-[Open local preview](http://127.0.0.1:8010/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [Modules](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
+[Open local preview](http://127.0.0.1:8010/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [All 20 specifications](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
 
 ## Pehli baar ka setup
 
