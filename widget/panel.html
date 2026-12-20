@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask Winkies</title>
+<link rel="stylesheet" href="/style.css">
+<body class="embed">
+<button id="launch" aria-expanded="false" aria-controls="panel" hidden>Ask Winkies <span>↗</span></button>
+<section id="panel" hidden aria-label="Catalog chat">
+<header>
+  <div class="symbol">W</div>
+  <div><strong>Ask Winkies</strong><small>Staging catalog · Local AI</small></div>
+  <button id="close" aria-label="Close chat">×</button>
+</header>
+<div id="log" role="log" aria-live="polite">
+  <div class="bubble">Hi! Ask me about Winkies cakes, rolls, starting prices or pack sizes.</div>
+  <div id="suggestions">
+    <button>Novo Vanilla ki price kya hai?</button>
+    <button>Show Swiss rolls</button>
+    <button>Tell me about English Tea Cake</button>
+  </div>
+</div>
+<form>
+  <input aria-label="Ask a question" placeholder="Ask about a product…" maxlength="400" required autocomplete="off">
+  <button aria-label="Send question">↑</button>
+</form>
+<footer>Snapshot only · No live stock or orders</footer>
+</section>
+<script src="/panel.js"></script>
+</body></html>

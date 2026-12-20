@@ -1,0 +1,74 @@
+// Minimal DOM doubles exercise script logic and local integration boundaries.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
+import {readFileSync} from 'node:fs';
+
+function script(file, globals) {
+  const code = readFileSync(new URL('../widget/' + file, import.meta.url), 'utf8');
+  runInNewContext(code, {URL, URLSearchParams, AbortSignal, ...globals});
+}
+
+test('embed uses the service origin and verifies resize messages', () => {
+  const frame = {style:{}, contentWindow:{}};
+  let receive;
+  const origin = 'http://127.0.0.1:8010';
+  script('widget.js', {
+    window:{addEventListener:(_,cb)=>{receive=cb;}},
+    document:{
+      currentScript:{src:origin+'/widget.js', dataset:{projectId:'winkies'}},
+      createElement:()=>frame, body:{appendChild:item=>assert.equal(item,frame)}
+    }
+  });
+  assert.equal(frame.src,origin+'/panel?project=winkies');
+  const event = {origin,source:frame.contentWindow,data:{type:'catalog.resize',open:true}};
+  receive({...event,origin:'http://localhost:3001'});
+  receive({...event,source:{}});
+  assert.equal(frame.style.width,'184px');
+  receive(event);
+  assert.match(frame.style.width,/100vw/);
+  receive({...event,data:{type:'catalog.resize',open:false}});
+  assert.equal(frame.style.width,'184px');
+});
+
+test('panel submits, renders plain text, handles choices and recovers after failure', async () => {
+  const element = () => ({
+    children:[], classList:{remove(){}},focus(){},setAttribute(){},
+    appendChild(node){this.children.push(node);},append(...nodes){this.children.push(...nodes);},
+    querySelectorAll(){return [];}
+  });
+  const nodes = Object.fromEntries(['input','form','#panel','#launch','#close','#suggestions','#log'].map(key=>[key,element()]));
+  nodes.form.querySelector=()=>element();
+  let calls=0;
+  script('panel.js',{
+    document:{querySelector:key=>nodes[key],createElement:element,addEventListener(){}},
+    location:{search:'?project=winkies'}, parent:{postMessage(){}},
+    fetch:async (url,opt)=>{
+      assert.equal(url,'/v1/chat');
+      assert.equal(JSON.parse(opt.body).project_id,'winkies');
+      calls++;
+      if(calls===1) return {ok:false,status:503};
+      const result={synced_at:'2026-12-20T00:00:00Z',status:'clarify',answer:'Which product?',
+        sources:[{name:'Vanilla',slug:'a'},{name:'Choco',slug:'b'}]};
+      if (calls===3) {
+        assert.match(JSON.parse(opt.body).question,/Vanilla.*price/);
+        Object.assign(result,{status:'answered',answer:'<b>₹50</b>',sources:result.sources.slice(0,1)});
+      }
+      return {ok:true,json:async()=>result};
+    }
+  });
+  nodes['#launch'].onclick();
+  assert.equal(nodes['#panel'].hidden,false);
+  nodes.input.value='Novo price';
+  const last=()=>nodes['#log'].children.at(-1);
+  nodes.form.onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.match(last().textContent,/Could not/);
+  await last().children[0].onclick();
+  assert.equal(last().textContent,'Which product?');
+  await last().children[0].children[0].onclick();
+  assert.equal(last().textContent,'<b>₹50</b>');
+  assert.equal(nodes.input.disabled,false);
+  nodes['#close'].onclick();
+  assert.equal(nodes['#panel'].hidden,true);
+});

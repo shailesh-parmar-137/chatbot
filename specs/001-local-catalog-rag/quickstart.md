@@ -1,0 +1,2 @@
+# Quickstart
+From rag-chatbot run uv sync --locked and start local Ollama with cloud features disabled. Install embeddinggemma and llama3.2 locally. Run uv run python -m app.sync once, then uv run uvicorn app.main:app --host 127.0.0.1 --port 8010. Visit http://127.0.0.1:8010/ and try a catalog question. Run uv run pytest for the offline checks. See ../../README.md for exact commands and integration details.

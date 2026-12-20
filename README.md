@@ -1,10 +1,12 @@
-# Winkies local RAG chatbot
+# chatbot
+
+Reusable local RAG chatbot. Winkies is the first staging catalog.
 
 [Open local preview](http://127.0.0.1:8010/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [Modules](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
 
 ## Pehli baar ka setup
 
-Winkies workspace se `cd rag-chatbot` karo. Python 3.12, uv aur Ollama chahiye. Agar preview already chal raha hai toh dobara server start karne ki zarurat nahi hai.
+Clone ke baad `cd chatbot` karo. Winkies workspace mein folder ka naam `rag-chatbot` hai. Python 3.12, uv aur Ollama chahiye. Agar preview already chal raha hai toh dobara server start karne ki zarurat nahi hai.
 
 Terminal 1 mein local server chalao. Agar Ollama pehle se service ki tarah chal raha hai, us service ko local-only configure karo. Ek hi port par do servers start nahi ho sakte.
 
@@ -88,4 +90,3 @@ For browser checks open the demo and a second local host page with the script. V
 ## Spec Kit
 
 Open this folder as a separate workspace to discover the Codex skills installed in `.agents/skills`. The constitution lives under `.specify/memory`. The platform draft lives in [002](specs/002-chatbot-platform/spec.md). Use the [feature template](specs/002-chatbot-platform/feature-template.md) for new capabilities. The [Winkies profile](specs/002-chatbot-platform/projects/winkies.md) captures pilot settings. The original prototype remains under `specs/001-local-catalog-rag`.
-# chatbot
