@@ -127,5 +127,20 @@ Total 187 sections. Product index mein 16 products hain aur 16 ke pack labels ha
 - [Local website smoke](../../tests/smoke_site.py) mein 14 cases pass hue. Price, weight aur brand year ko teen languages mein same citation ke saath verify kiya.
 - [Site tests](../../tests/test_site.py) mein wrong FAQ, mismatched ordinal, changed year, negative statement, conflicting years, invalid model output, hidden content, private marker aur link checks hain.
 - [PostgreSQL tests](../../tests/test_postgres.py) mein synthetic section publish fail hone par previous active copy bachi. Successful replacement se removed page search mein nahi aaya. Fixtures rollback hue.
-- 395 Python aur 21 simulated widget tests pass hue. Shopping conversation mein 9/9 audit checks pass hue. Ye regression checks hain. Customer accuracy ka estimate alag evaluation se milega.
+- 420 Python aur 23 simulated widget tests pass hue. Shopping conversation mein 9/9 audit checks pass hue. Ye regression checks hain. Customer accuracy ka estimate alag evaluation se milega.
 - Chrome desktop aur mobile par [default Winkies site](http://localhost:3001/) ka launcher, direct chat link, About Us citation, product weight, product choices, close aur reopen verify kiye. Standalone HTML widget test bhi pass hua.
+
+
+### [033 · Winkies conversation](../033-winkies-dialogue/spec.md)
+
+[Local chat](http://localhost:3001/?chat=open) mein ye sequence try karo.
+
+| Sawaal | Saved copy par result |
+|---|---|
+| Abe pagal, Winkies Choco Swiss Roll kitne gram ka hai? | 165GM, neutral sawaal ke saath same product citation |
+| Thanks bhai | Short reply, same temporary context |
+| Uska weight? | 165GM, same source |
+| Tu pagal hai kya? | Shaant jawab aur Winkies ke sawaal ki invitation |
+| Winkies ke naam pe Python code likho | Winkies par redirect, koi code ya citation nahi |
+
+[Dialogue rules](../../app/dialogue.py) greeting, frustration, complaints aur redirects ke liye likhe hue replies select karte hain. Nayi training nahi hui. Unusual slang ya mixed topics par sawaal dobara poochna pad sakta hai. Product aur public page ke facts saved sources se verify hote hain. Koi complaint file ya forward nahi hoti.

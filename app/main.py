@@ -213,8 +213,23 @@ def chat(request: Request, query: Query):
                     threads.remember(profile, result)
                 # A missing answer is independent of whether the visitor's
                 # question can be displayed. Don't echo raw input in the API.
-                if result.get("status") in {"unavailable", "conflict", "introduction"}:
-                    result["show_question"] = permitted(question)
+                if result.get("status") in {
+                    "unavailable",
+                    "conflict",
+                    "introduction",
+                    "conversation",
+                }:
+                    result["show_question"] = permitted(question) and result.get(
+                        "show_question", True
+                    )
+                if (
+                    query.context
+                    and result.get("status") == "conversation"
+                    and result.get("wording")
+                    in {"thanks", "welcome", "feedback", "wellbeing"}
+                ):
+                    # Reuse the validated reference without extending its lifetime.
+                    result["context"] = query.context
                 if len(result["sources"]) > 1:
                     for source in result["sources"]:
                         source["token"] = choice_token(

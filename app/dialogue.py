@@ -1,0 +1,187 @@
+"""Winkies conversation cues. Only the retrieval path can supply factual answers."""
+
+import re
+
+from app.privacy import normalized
+from app.rag.query import parse, tokens
+from app.rag.site import phrase
+
+# Match whole forms of address at the edges. Never drop unknown words from
+# inside a request, where they may identify a variant or constrain a price.
+HINDI_ADDRESS = (
+    r"abe+y?|oye|saale|sala|pagal|bewakoof|bewakuf|gadha|nalayak|"
+    r"ch[uo]+tiy[ae]|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc|"
+    r"बेवकूफ|पागल|साले|चूतिया"
+)
+RUDE = (
+    r"bakwa+s mat (?:kar|karo)|(?:tum|tu) kuch (?:bhi )?nahi (?:ja+n(?:ta|te)|samajht[ae])"
+    r"|(?:tumne |tune )?galat jawab diya|(?:your |the )?answer (?:was|is) wrong"
+    r"|(?:you |tum |tu )?shit|"
+    r"(?:(?:tu|tum|aap|ye|you(?:'re| are)?|तुम|तू|आप) )?"
+    r"(?:(?:ek|an?|bilkul|bahut|so|such a|really|बहुत) )?"
+    rf"(?:{HINDI_ADDRESS}|idiot|stupid|dumb|useless|moron|asshole|bitch|rubbish|"
+    r"bakwa+s|bekaa?r|faltu|ghatiya|बकवास|बेकार)(?: (?:bot|chatbot|ai))?"
+    r"(?: (?:hai|ho|hain|h|है|हो|हैं)(?: (?:kya|क्या|tum|tu|तुम|तू))?)?"
+    r"|fuck (?:you|off)|shut up|wtf|you suck"
+    r"|(?:tumhe|tujhe|aapko) kuch (?:bhi )?nahi (?:aata|pata)"
+)
+SALUTATION = r"bhai|भाई|yaar|arre|arey|hi+|hey+|hello+|namaste|नमस्ते|हेलो|good (?:morning|afternoon|evening)"
+THANKS = (
+    r"thanks?(?: you| a lot)?|thank you so much|thx|shukriya|dhanyavad|धन्यवाद|शुक्रिया"
+)
+EDGE = rf"(?:{RUDE}|{SALUTATION}|{THANKS}|please|plz|pls|zara)"
+PREFIX = re.compile(rf"^{EDGE}(?:[ ,!?:।]+|[.]+(?: |$)|$)", re.I)
+SUFFIX = re.compile(
+    rf"[ ,!?:।]+(?:{EDGE}|(?:sahi se )?bata(?: na)?|batao na)[ ,!?.।]*$", re.I
+)
+HINGLISH_CUE = re.compile(
+    rf"\b(?:{HINDI_ADDRESS}|bhai|yaar|namaste|shukriya|dhanyavad|bakwa+s|bekaa?r|faltu|ghatiya|"
+    r"galat|nahi|bata|kaisa|kaisi|mausam|sawal|batao|likho|theek|thik)\b",
+    re.I,
+)
+# Fast rejection for common mixed prompts. Unknown topics still require
+# verified Winkies evidence, even with a brand name or an active product.
+OTHER_TOPIC = re.compile(
+    r"\b(?:weather|mausam|cricket|ipl|football|politics|election|president|"
+    r"prime minister|capital of|bitcoin|python|javascript|coding|write (?:a |some )?code|"
+    r"chatgpt|jokes?|poem|shayari|horoscope|maths?|"
+    r"britannia|parle|cadbury|oreo|nestle|sunfeast)\b"
+    r"|मौसम|क्रिकेट|राजधानी|प्रधानमंत्री|चुटकुला|कविता|राजनीति"
+    r"|\d\s*[+*/×÷]\s*\d",
+    re.I,
+)
+SOCIAL = {
+    "thanks": rf"(?:{THANKS}|great|awesome|perfect|nice|ok(?:ay)?|th[ehi]+k hai|sahi hai|बहुत बढ़िया)(?: (?:bhai|winkies|yaar|bot))?",
+    "welcome": rf"(?:{SALUTATION})(?: (?:winkies|bhai|bot))?",
+    "wellbeing": r"how are you(?: doing)?|(?:tum |aap )?(?:kaise|kaisi) (?:ho|hain)|kya haal(?: chaal)? hai|(?:आप |तुम )?कैसे (?:हो|हैं)",
+    "help": r"help(?: me)?|(?:what|how) can you (?:do|help(?: me)?(?: with)?)|(?:tum |aap )?kya (?:kya )?(?:kar|bata) sakte (?:ho|hain)|आप क्या कर सकते हैं",
+    "feedback": r"(?:that(?:'s| is| was) |your answer is |you are )?wrong(?: answer)?|(?:ye |yeh )?galat(?: (?:jawab|answer|hai|bataya|diya))*|(?:tumne |tune )?galat jawab diya|i(?:'m| am) (?:upset|angry|frustrated)|मुझे गुस्सा आ रहा है|गलत जवाब",
+    "bye": r"bye(?: bye)?|goodbye|alvida|अलविदा",
+}
+COMPLAINT = re.compile(
+    r"\b(?:bad|worst|terrible|awful|hate|disappointed|bakwa+s|bekaa?r|ghatiya|"
+    r"kharab|pasand nahi|not good|complaint)\b|खराब|पसंद नहीं|शिकायत"
+)
+
+# These lines have no product, policy or other business facts.
+COPY = {
+    "thanks": {
+        "en": "You're welcome! Anything else about {name}?",
+        "hinglish": "Khushi hui! {name} ke baare mein aur kuch poochna hai?",
+        "hi": "खुशी हुई! {name} के बारे में कुछ और पूछना चाहेंगे?",
+    },
+    "welcome": {
+        "en": "Hi! What would you like to know about {name}?",
+        "hinglish": "Namaste! Bataiye, {name} ke baare mein kya jaanna chahenge?",
+        "hi": "नमस्ते! बताइए, आप {name} के बारे में क्या जानना चाहेंगे?",
+    },
+    "wellbeing": {
+        "en": "I'm ready to help, thanks for asking! What would you like to know about {name}?",
+        "hinglish": "Main badhiya hoon, shukriya! Bataiye, {name} ke baare mein kya jaanna hai?",
+        "hi": "मैं ठीक हूँ, शुक्रिया! बताइए, {name} के बारे में क्या जानना है?",
+    },
+    "blocked": {
+        "en": "I can help with public information about {name}. Please ask without sharing personal or payment details.",
+        "hinglish": "Main {name} ki public jaankari de sakta hoon. Personal ya payment details share kiye bina apna sawaal poochhiye.",
+        "hi": "मैं {name} की सार्वजनिक जानकारी दे सकता हूँ। कृपया निजी या भुगतान की जानकारी दिए बिना अपना सवाल पूछें।",
+    },
+    "feedback": {
+        "en": "Sorry this has been frustrating. What would you like me to check about {name}?",
+        "hinglish": "Sorry, aapko pareshani hui. Bataiye, {name} ke baare mein kya check karun?",
+        "hi": "माफ़ कीजिए, आपको परेशानी हुई। बताइए, {name} के बारे में क्या जाँचूँ?",
+    },
+    "complaint": {
+        "en": "I'm sorry you had a bad experience. Which {name} product was it, and what went wrong?",
+        "hinglish": "Afsos hai ki aapka experience achha nahi raha. {name} ke kis product mein kya dikkat hui?",
+        "hi": "अफ़सोस है कि आपका अनुभव अच्छा नहीं रहा। {name} के किस प्रोडक्ट में क्या दिक्कत हुई?",
+    },
+    "scope": {
+        "en": "I can only help with {name}. Would you like to explore our products or ask about our policies?",
+        "hinglish": "Main sirf {name} ke baare mein madad kar sakta hoon. Aapko products dekhne hain ya kisi policy ke baare mein poochna hai?",
+        "hi": "मैं सिर्फ़ {name} के बारे में मदद कर सकता हूँ। आप प्रोडक्ट देखना चाहेंगे या किसी नीति के बारे में पूछना है?",
+    },
+    "which": {
+        "en": "Which {name} product do you mean? The name or flavour would help.",
+        "hinglish": "Aap {name} ke kis product ki baat kar rahe hain? Naam ya flavour bata denge?",
+        "hi": "आप {name} के किस प्रोडक्ट के बारे में पूछ रहे हैं? नाम या फ्लेवर बता देंगे?",
+    },
+    "bye": {
+        "en": "Thanks for visiting {name}. Have a lovely day!",
+        "hinglish": "{name} par aane ke liye shukriya. Aapka din achha rahe!",
+        "hi": "{name} पर आने के लिए धन्यवाद। आपका दिन अच्छा रहे!",
+    },
+}
+
+
+def prepare(question, project, language):
+    text = normalized(question)
+    lang = parse(text, project, language).language
+    if (
+        language == "auto"
+        and lang == "en"
+        and "hinglish" in project.languages
+        and HINGLISH_CUE.search(text)
+    ):
+        lang = "hinglish"
+    if OTHER_TOPIC.search(text):
+        return text, lang, "scope"
+    original = phrase(text)
+    complaint = False
+    while text:
+        key = phrase(text)
+        for kind, pattern in SOCIAL.items():
+            if re.fullmatch(pattern, key):
+                return text, lang, kind
+        # Keep negative product feedback distinct from a rude greeting.
+        # A suffix like "cake bekar hai" is the complaint itself.
+        core = PREFIX.sub("", text)
+        shorter = SUFFIX.sub("", core)
+        if COMPLAINT.search(phrase(core[len(shorter) :])):
+            complaint = True
+        if shorter == text:
+            break
+        text = shorter
+    if not phrase(text):
+        return text, lang, "feedback" if re.search(RUDE, original, re.I) else "welcome"
+    if (complaint or COMPLAINT.search(phrase(text))) and re.search(
+        r"\b(?:winkies|cakes?|rolls?|products?)\b|केक|प्रोडक्ट", phrase(text)
+    ):
+        query = parse(text, project, lang)
+        if not (
+            query.fields
+            or query.size
+            or re.search(
+                r"\b(?:contact|support|faq|policy|where|when|how|why|kab|kaha|kaise|show|list|dikhao)\b|संपर्क",
+                original,
+            )
+        ):
+            return text, lang, "complaint"
+    return text, lang, None
+
+
+def clarify(result, question, project, index, previous):
+    """Keep specific misses for products and constraints. Redirect unsupported topics."""
+    lang = result["language"]
+    query = parse(question, project, lang)
+    if query.size or any(c.isdigit() for c in question) or query.browse:
+        return
+    if query.fields:
+        if previous or query.terms - {
+            "uska",
+            "uski",
+            "its",
+            "iska",
+            "iski",
+            "उसका",
+            "उसकी",
+        }:
+            return
+        kind = "which"
+    else:
+        if any(
+            query.terms & tokens(row["name"], project.aliases)
+            for row in index.products.values()
+        ):
+            return
+        kind = "scope"
+    result.update(wording=kind, answer=COPY[kind][lang].format(name=project.name))

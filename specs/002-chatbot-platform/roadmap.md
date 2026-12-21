@@ -18,6 +18,7 @@ The ten proposed work items used provisional numbers 016–025. Existing 016–0
 | 023 | **030 Reusable training and evaluation examples** · [spec](../030-conversation-dataset/spec.md) · [plan](../030-conversation-dataset/plan.md) · [tasks](../030-conversation-dataset/tasks.md) | 023 and accepted intent vocabulary in 025 | Every example has a label, language and partition. Zero duplicate normalized inputs across partitions. |
 | 024 | **031 Evaluate models and decide on fine-tuning** · [spec](../031-training-evaluation/spec.md) · [plan](../031-training-evaluation/plan.md) · [tasks](../031-training-evaluation/tasks.md) | 024, 025, 030 | Report per-intent counts and accuracy with failures, data split and version. |
 | 025 | **032 Reusable storefront integration** · [spec](../032-integration-contract/spec.md) · [plan](../032-integration-contract/plan.md) · [tasks](../032-integration-contract/tasks.md) | 011, 022, 027 and 028 | Single accessible launcher, working chat and citations on both permitted hosts. |
+| 026 | **033 Polite conversation within Winkies** · [spec](../033-winkies-dialogue/spec.md) · [plan](../033-winkies-dialogue/plan.md) · [tasks](../033-winkies-dialogue/tasks.md) | 025, 027–029 | Rude and neutral requests use the same cited facts. Unrelated prompts stay within Winkies. |
 
 ## Kaam ka sequence
 

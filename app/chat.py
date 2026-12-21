@@ -3,10 +3,10 @@
 import re
 from uuid import UUID
 
-from app import store
+from app import dialogue, store
 from app.conversation import Context
 from app.database import session
-from app.projects import Project
+from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
@@ -88,7 +88,29 @@ def ask(
         if previous and previous.snapshot_id != snapshot["snapshot_id"]:
             raise ExpiredChoice("Expired conversation")
         if not permitted(question):
-            return refused(parse(question, project, language).language, snapshot)
+            lang = parse(question, project, language).language
+            result = refused(lang, snapshot)
+            if project.scope == WINKIES:
+                result.update(
+                    wording="blocked",
+                    answer=dialogue.COPY["blocked"][lang].format(name=project.name),
+                )
+            return result
+        if project.scope == WINKIES:
+            question, language, kind = dialogue.prepare(question, project, language)
+            if not permitted(question):
+                return refused(language, snapshot) | {"show_question": False}
+            if selected_slug is None:
+                if kind == "help" or IDENTITY.fullmatch(phrase(question)):
+                    return profile_reply(project, language)
+                if kind:
+                    return refused(language, snapshot) | {
+                        "status": "unavailable" if kind == "scope" else "conversation",
+                        "wording": kind,
+                        "answer": dialogue.COPY[kind][language].format(
+                            name=project.name
+                        ),
+                    }
         if REFUND_POLICY.fullmatch(
             phrase(question)
         ) and "refund-policy" not in snapshot.get("page_slugs", ()):
@@ -156,4 +178,10 @@ def ask(
         if page is None:
             verify_citations(result, index, project)
             catalog_reply(result, index, project)
+            if (
+                project.scope == WINKIES
+                and result["status"] == "unavailable"
+                and not result["missing_fields"]
+            ):
+                dialogue.clarify(result, question, project, index, previous)
         return result

@@ -495,3 +495,40 @@ async def test_question_visibility_is_separate_from_match(
     ask.assert_called_once()
     assert response.json()["show_question"] is visible
     assert question not in response.text
+
+
+@pytest.mark.anyio
+async def test_dialogue_keeps_only_validated_context(client, profile, monkeypatch):
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    from app.conversation import Conversations
+
+    threads = Conversations()
+    monkeypatch.setattr("app.main.threads", threads)
+    snapshot = {"snapshot_id": uuid4(), "synced_at": datetime.now(UTC)}
+    monkeypatch.setattr("app.chat.session", nullcontext)
+    monkeypatch.setattr("app.chat.store.active", lambda *_: snapshot)
+    monkeypatch.setattr(app.state, "classifier", Mock(), raising=False)
+    item = dict(
+        status="answered",
+        sources=[{"slug": "test"}],
+        snapshot_id=str(snapshot["snapshot_id"]),
+        citations=[{"source": "Winkies · Staging catalog"}],
+    )
+    threads.remember(profile, item)
+    data = dict(project_id="winkies", language="hi", context=item["context"])
+
+    async def send(question):
+        return await client.post("/v1/chat", json=data | {"question": question})
+
+    reply = (await send("thanks")).json()
+    assert reply["language"] == "hi" and reply["show_question"]
+    assert reply["context"] == item["context"]
+    assert reply["status"] == "conversation"
+    unrelated = (await send("tell me a joke")).json()
+    assert "context" not in unrelated and unrelated["status"] == "unavailable"
+    blocked = (await send("Idiot, OTP 123456")).json()
+    assert not blocked["show_question"] and "123456" not in str(blocked)
+    data["context"] = "z" * 32
+    assert (await send("thanks")).status_code == 409

@@ -293,6 +293,7 @@ test('unverified visitor inputs never enter the transcript',async()=>{
 });
 
 for(const [status,question,answer] of [
+  ['conversation','tum pagal ho kya','Sorry, Winkies ke baare mein kya check karun?'],
   ['introduction','tum kon ho','Main Winkies ka AI chatbot hoon.'],
   ['unavailable','Mango cheesecake price','No match'],
   ['conflict','Vanilla price','Conflicting records']
@@ -336,4 +337,17 @@ test('short reply preserves the verified fields under its source',async()=>{
   await ui.submit('Vanilla weight');
   assert.equal(ui.last().textContent,data.reply);
   assert.equal(ui.last().children[0].children[1].textContent,data.answer);
+});
+
+test('a courtesy reply can retain the same product reference until a topic switch', async()=>{
+  const context='c'.repeat(32);
+  const replies=[
+    {...choices(),context},
+    {status:'conversation',context,answer:'Happy to help!',show_question:true},
+    {status:'unavailable',answer:'Winkies only',show_question:true},
+    choices()
+  ];
+  const ui=panel(()=>ok({language:'en',sources:[],citations:[],...replies.shift()}));
+  for (const question of ['Choco price','thanks','weather','its weight']) await ui.submit(question);
+  assert.deepEqual(ui.requests.map(r=>r.context),[undefined,context,context,undefined]);
 });

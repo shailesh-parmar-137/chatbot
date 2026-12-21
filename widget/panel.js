@@ -230,7 +230,7 @@ async function ask(question, choice, display = question) {
     text = localize(result.language);
     reply.lang = text.lang;
     const hasEvidence = ['answered','clarify'].includes(result.status);
-    if ((!hasEvidence && !['unavailable','conflict','introduction'].includes(result.status)) ||
+    if ((!hasEvidence && !['unavailable','conflict','introduction','conversation'].includes(result.status)) ||
         typeof result.answer !== 'string' || !result.answer.trim() ||
         !Array.isArray(result.sources) || !Array.isArray(result.citations) ||
         result.sources.length !== result.citations.length ||
@@ -240,7 +240,7 @@ async function ask(question, choice, display = question) {
       throw new Error('Invalid catalog response');
     }
     const note = hasEvidence ? sourceNote(result) : null;
-    context = hasEvidence ? result.context : undefined;
+    context = hasEvidence || result.status === 'conversation' ? result.context : undefined;
     if (hasEvidence || result.show_question === true) {
       mine.textContent = display;
       mine.hidden = false;

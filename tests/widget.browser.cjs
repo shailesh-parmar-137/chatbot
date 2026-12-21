@@ -117,6 +117,18 @@ test('local catalog widget in Chrome', async t => {
   assert.equal(await demo.panel.$eval('.mine',el=>el.innerText),'tum kon ho');
   assert.match(await demo.panel.$eval('.bubble:last-child',el=>el.innerText),/Main Winkies ka AI chatbot hoon/);
   assert.equal(await demo.panel.$('.bubble:last-child summary'),null);
+  for (const [question, expected] of [
+    ['Tum pagal ho kya?', /Sorry.*Winkies/],
+    ['Tell me a joke', /only help with Winkies/],
+  ]) {
+    await demo.panel.type('input',question);
+    await demo.page.keyboard.press('Enter');
+    await demo.panel.waitForSelector('input:not(:disabled)');
+    assert.equal(await demo.panel.$eval('.bubble:nth-last-child(2)',el=>el.innerText),question);
+    assert.match(await demo.panel.$eval('.bubble:last-child',el=>el.innerText),expected);
+    assert.equal(await demo.panel.$('.bubble:last-child summary'),null);
+    await checkFit(demo.panel);
+  }
   const reference = await price(demo);
   await capture(demo.page,'demo');
   const listing = demo.page.waitForResponse(r=>r.url()===service+'/v1/chat');

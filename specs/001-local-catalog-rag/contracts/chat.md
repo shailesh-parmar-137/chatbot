@@ -4,7 +4,7 @@ The service listens on loopback port 8010. The deployment selects the tenant and
 
 `POST /v1/chat` accepts JSON with project_id "winkies", question (1 to 400 characters), optional positive integer revision and optional language (auto, en, hi or hinglish). Explicit languages must be enabled. Unknown fields are invalid. No API receives a source URL or provider from the browser.
 
-A 200 response includes the resolved `language` (en, hi or hinglish). Explicit preferences take priority. Auto detection falls back to the first enabled language when necessary. The response has status (answered, clarify, conflict or unavailable), answer, sources (name and slug, with an optional display label for choices), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
+A 200 response includes the resolved `language` (en, hi or hinglish). Explicit preferences take priority. Auto detection falls back to the first enabled language when necessary. A snapshot response has status (answered, clarify, conflict, conversation or unavailable), answer, sources (name and slug, with an optional display label for choices), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
 
 Each response also includes `citations` and `missing_fields`. Each source has one citation in the same order. Its `source` uses the approved project name and staging label. The citation includes `project_id`, `name`, `slug`, `snapshot_id`, `synced_at` and the supported `fields`. Display the source date in UTC. No client-provided citation or URL is accepted.
 
@@ -21,6 +21,8 @@ A website citation includes zero-based `section_ids` scoped to the cited snapsho
 ### Optional conversation fields
 
 A direct introduction has status `introduction`, language and approved wording, empty sources, citations and missing fields, and no snapshot identity. The optional boolean `show_question` allows the widget to show an already submitted question when evidence is absent. Never echo input from the server.
+
+For Winkies, a source-free social turn has status `conversation`. Its authored `wording` is `welcome`, `wellbeing`, `thanks`, `feedback`, `complaint` or `bye`. A redirect, blocked request or missing product can return `unavailable` with wording `scope`, `blocked` or `which`. These replies include no sources or citations. A courtesy or feedback response may return the same validated context without renewing its expiry.
 
 For a catalog response with evidence the service may include a 32-character opaque `context` string. Send it with the next question or choice from this widget. Discard it after cancellation, close, changed language, an answer without context or HTTP 409. Never store it across visits. Each handle expires after ten minutes and can be evicted sooner on restart or cache pressure. A valid handle is checked against the project, profile revision and snapshot. Handles give temporary access to prior product IDs and a budget within this local process. They do not authenticate users.
 

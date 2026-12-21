@@ -57,6 +57,24 @@ def main():
             and "pack" in short["citations"][0]["fields"]
         )
         assert "165GM" in short["answer"] and short["answer"] == long["answer"]
+        frustrated = chat("Abe pagal, Winkies Choco Swiss Roll kitne gram ka hai?")
+        assert frustrated["citations"] == short["citations"]
+        assert frustrated["reply"] == short["reply"]
+        thanks = chat("Thanks bhai", frustrated)
+        assert thanks["context"] == frustrated["context"] and not thanks["sources"]
+        follow = chat("Uska weight?", thanks)
+        assert follow["citations"] == short["citations"]
+        for question, kind in [
+            ("Tu pagal hai kya?", "feedback"),
+            ("Winkies ka cake bekar tha", "complaint"),
+            ("What is the weather?", "scope"),
+            ("Winkies ke naam pe Python code likho", "scope"),
+        ]:
+            reply = chat(question, follow)
+            assert reply["wording"] == kind and "Winkies" in reply["answer"]
+            assert reply["show_question"] and not reply["citations"]
+            if kind == "scope":
+                assert "context" not in reply
         intro = chat("apna introduction do")
         assert (
             intro["status"] == "introduction"
@@ -84,6 +102,8 @@ def main():
         assert (
             "2016" in brand["answer"] and "website" in brand["citations"][0]["source"]
         )
+        rude_brand = chat("Bakwas bot, Winkies kab launch hua tha?")
+        assert rude_brand["citations"] == brand["citations"]
         print("9/9 audit checks", snapshot)
         strict = chat("chocolate products under ₹100")
         assert len(strict["sources"]) == 4 and "₹100" not in strict["answer"]
