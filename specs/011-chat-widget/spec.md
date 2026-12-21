@@ -1,6 +1,6 @@
 # 011 — Embeddable chat widget
 
-**M08** · Core · Draft for review · 2026-12-20
+**M08** · Core · Local pilot implemented · 2026-12-21
 
 Integrator bina host application ke backend ko change kiye local page par chat laga sake. Visitor narrow screen aur keyboard par bhi answer aur source padh sake.
 
@@ -65,4 +65,4 @@ Integrator permitted page par wahi project embed karta hai.
 
 Local pilot mein standalone page aur second permitted local origin use honge. Remote distribution ke liye M19 alag hai.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

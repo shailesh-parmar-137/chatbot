@@ -331,3 +331,41 @@ async def test_valid_choice_expires_after_catalog_replacement(
     )
     assert response.status_code == 409
     provider.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:8010", "http://127.0.0.1:3001"])
+async def test_embed_only_returns_public_panel(client, origin):
+    response = await client.get(
+        "/panel?project=winkies",
+        headers={"referer": origin + "/", "sec-fetch-dest": "iframe"},
+    )
+    assert response.status_code == 200
+    assert origin in response.headers["content-security-policy"]
+    assert "Winkies" in response.text and 'id="launch"' in response.text
+    assert all(
+        term not in response.text
+        for term in ["synnnc", "ollama", "tenant_id", "embeddinggemma"]
+    )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("path", ["/panel?project=winkies", "/", "/health"])
+async def test_unapproved_embed_receives_no_project_content(client, path):
+    response = await client.get(
+        path, headers={"referer": "http://127.0.0.1:3002/", "sec-fetch-dest": "iframe"}
+    )
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Catalog unavailable"}
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "refs", [[], ["http://[bad"], ["http://localhost:3001/", "http://localhost:3002/"]]
+)
+async def test_ambiguous_parent_denied(client, refs):
+    response = await client.get(
+        "/panel?project=winkies",
+        headers=[("sec-fetch-dest", "frame"), *(("referer", ref) for ref in refs)],
+    )
+    assert response.status_code == 403

@@ -1,5 +1,6 @@
 const find = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
+const parentOrigin = document.referrer ? new URL(document.referrer).origin : location.origin;
 const field = find('input');
 const form = find('form');
 const send = form.querySelector('button');
@@ -75,9 +76,10 @@ function discardActions() {
   actions = null;
 }
 function busy(value) {
+  form.setAttribute('aria-busy', String(value));
   field.disabled = send.disabled = language.disabled = value || form.hidden;
 }
-function toggle(open) {
+function toggle(open, initial = false) {
   if (!open) {
     pending?.abort();
     pending = null;
@@ -94,18 +96,21 @@ function toggle(open) {
   panel.hidden = !open;
   launch.hidden = open;
   launch.setAttribute('aria-expanded', String(open));
-  parent.postMessage({type:'catalog.resize',open}, '*');
-  (open ? field : launch).focus({preventScroll:true});
+  parent.postMessage({type:'catalog.resize',open}, parentOrigin);
+  // Mounting a closed widget must not take focus away from the host page.
+  if (!initial || open) (open ? field : launch).focus({preventScroll:true});
 }
 launch.onclick = () => toggle(true);
 find('#close').onclick = () => toggle(false);
-document.addEventListener('keydown', e => { if (e.key === 'Escape') toggle(false); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !panel.hidden && !e.isComposing) toggle(false);
+});
 language.onchange = () => {
   discardActions();
   localize(preferred());
 };
 localize(preferred());
-toggle(params.has('open'));
+toggle(params.has('open'), true);
 
 function bubble(message, who = '') {
   const item = document.createElement('div');
@@ -118,6 +123,7 @@ function bubble(message, who = '') {
 
 function offer(reply, text, options) {
   const group = document.createElement('div');
+  group.className = 'actions';
   actions = group;
   function button(label, click) {
     const item = document.createElement('button');
@@ -164,7 +170,7 @@ function sourceNote(result) {
 }
 
 async function ask(question, choice, display = question) {
-  if (!question || field.disabled || panel.hidden) return;
+  if (!question || pending || field.disabled || panel.hidden) return;
   discardActions();
   const controller = new AbortController();
   pending = controller;
@@ -202,8 +208,17 @@ async function ask(question, choice, display = question) {
     }
     text = localize(result.language);
     reply.lang = text.lang;
-    const note = result.sources.length ? sourceNote(result) : null;
-    if (!note && ['answered','clarify'].includes(result.status)) throw new Error('Missing source');
+    const hasEvidence = ['answered','clarify'].includes(result.status);
+    if ((!hasEvidence && !['unavailable','conflict'].includes(result.status)) ||
+        typeof result.answer !== 'string' || !result.answer.trim() ||
+        !Array.isArray(result.sources) || !Array.isArray(result.citations) ||
+        result.sources.length !== result.citations.length ||
+        hasEvidence !== Boolean(result.sources.length) ||
+        (result.status === 'clarify' && result.sources.length < 2) ||
+        (result.sources.length > 1 && result.sources.some(source => !source.token))) {
+      throw new Error('Invalid catalog response');
+    }
+    const note = hasEvidence ? sourceNote(result) : null;
     reply.textContent = result.answer;
     if (result.sources.length > 1) {
       reply.textContent = result.answer.split('\n')[0];
@@ -223,7 +238,11 @@ async function ask(question, choice, display = question) {
       reply.classList.remove('pending');
       busy(false);
       log.scrollTop = log.scrollHeight;
-      if (!panel.hidden && !form.hidden) field.focus({preventScroll:true});
+      if (!panel.hidden && document.activeElement !== find('#close')) {
+        if (form.hidden) find('#close').focus();
+        else if (actions) actions.querySelector('button').focus();
+        else field.focus({preventScroll:true});
+      }
     }
   }
 }

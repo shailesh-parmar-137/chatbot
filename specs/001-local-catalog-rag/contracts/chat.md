@@ -38,3 +38,9 @@ Model selection belongs to the operator. Provider, model and destination fields 
 `GET /health` reports catalog_status (verified or setup_required), product_count, passage_count, synced_at and published_at. An integrity failure returns 503. The check reads local storage without probing the model or the source.
 
 `GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.
+
+### Local widget embedding
+
+Add a deferred script with `data-project-id` once per page. The loader uses the script origin for the frame. Set `data-open="true"` to open immediately. A closed launcher preserves host focus. The iframe provides the parent origin as its referrer. The service checks the approved origin and limits frame ancestors through Content Security Policy. Embedded documents other than the panel are denied.
+
+The frame stays hidden until the panel sends a resize message to its parent origin. The loader accepts only a boolean open state from its own iframe and the expected service origin. Product data and chat messages stay inside the panel. A 403 or 404 during chat clears the conversation and requires reload. A temporary failure offers an explicit retry of the same request. The widget never automatically resends.

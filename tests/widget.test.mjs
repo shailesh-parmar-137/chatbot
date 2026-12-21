@@ -10,25 +10,29 @@ function script(file, globals) {
 }
 
 test('embed uses the service origin and verifies resize messages', () => {
-  const frame = {style:{}, contentWindow:{}};
+  const frame = {style:{}, dataset:{}, contentWindow:{}};
   let receive;
   const origin = 'http://127.0.0.1:8010';
   script('widget.js', {
-    window:{addEventListener:(_,cb)=>{receive=cb;}},
+    window:{addEventListener:(_,cb)=>{receive=cb;},matchMedia:()=>({matches:false,addEventListener(){}})},
     document:{
       currentScript:{src:origin+'/widget.js', dataset:{projectId:'winkies'}},
-      createElement:()=>frame, body:{appendChild:item=>assert.equal(item,frame)}
+      querySelector:()=>null, createElement:()=>frame, body:{appendChild:item=>assert.equal(item,frame)}
     }
   });
   assert.equal(frame.src,origin+'/panel?project=winkies');
   const event = {origin,source:frame.contentWindow,data:{type:'catalog.resize',open:true}};
   receive({...event,origin:'http://localhost:3001'});
   receive({...event,source:{}});
-  assert.equal(frame.style.width,'184px');
+  assert.equal(frame.style.width,'min(184px, 100vw - 24px)');
+  receive({...event,data:{type:'catalog.resize',open:'yes'}});
+  assert.equal(frame.style.visibility,'hidden');
   receive(event);
+  assert.equal(frame.style.visibility,'visible');
+  assert.equal(frame.dataset.open,'true');
   assert.match(frame.style.width,/100vw/);
   receive({...event,data:{type:'catalog.resize',open:false}});
-  assert.equal(frame.style.width,'184px');
+  assert.equal(frame.style.width,'min(184px, 100vw - 24px)');
 });
 
 test('embed without project ID creates no frame', () => {
@@ -41,7 +45,9 @@ test('embed without project ID creates no frame', () => {
 function panel(respond) {
   function element() {
     return {
-      children:[], hidden:false, classList:{remove(){}},focus(){},setAttribute(){},
+      children:[], hidden:false, classList:{remove(){}},focus(){this.focused=true;},
+      setAttribute(name,value){this[name]=value;},
+      querySelector(){return this.children[0];},
       replaceChildren(...nodes){this.children=[];this.append(...nodes);},
       appendChild(node){this.children.push(node);node.parent=this;},
       append(...nodes){for(const node of nodes)this.appendChild(node);},
@@ -56,10 +62,11 @@ function panel(respond) {
   language.options=['auto','en','hi','hinglish'].map(value=>({value}));
   language.value='auto';
   const requests=[];
+  const messages=[];
   script('panel.js',{
-    document:{body:{dataset:{revision:'7',hinglish:'ka ki daam'}},documentElement:{},
+    document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam'}},documentElement:{},
       querySelector:key=>nodes[key],createElement:element,addEventListener(){}},
-    location:{search:'?project=winkies'},parent:{postMessage(){}},
+    location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
     fetch:async (url,opt)=>{
       assert.equal(url,'/v1/chat');
       const body=JSON.parse(opt.body);
@@ -67,8 +74,11 @@ function panel(respond) {
       return respond(body,requests.length);
     }
   });
+  assert.equal(nodes['#launch'].focused,undefined);
+  assert.equal(messages[0].target,'http://localhost:3001');
   const open=()=>nodes['#launch'].onclick();
   open();
+  assert.equal(nodes.input.focused,true);
   return {
     nodes,requests,open,
     close:()=>nodes['#close'].onclick(),
@@ -215,3 +225,56 @@ for(const [key,pending,retry,denied] of [
     assert.ok(ui.last().textContent.includes(denied));
   });
 }
+
+test('a duplicate script or a script loaded before the body mounts only once',()=>{
+  const listeners=[];
+  const frames=[];
+  const document={
+    currentScript:{src:'http://127.0.0.1:8010/widget.js',dataset:{projectId:'winkies'}},
+    createElement:()=>({dataset:{},style:{}}),
+    querySelector:()=>frames[0],
+    addEventListener:(_,cb)=>listeners.push(cb)
+  };
+  const window={addEventListener(){},matchMedia:()=>({matches:false,addEventListener(){}})};
+  script('widget.js',{window,document});
+  document.body={appendChild:frame=>frames.push(frame)};
+  listeners[0]();
+  script('widget.js',{window,document});
+  assert.equal(frames.length,1);
+});
+
+test('a slow selection and a deliberate retry send the same body exactly twice',async()=>{
+  let finish;
+  const ui=panel((_,n)=>{
+    if(n===1)return ok(choices());
+    if(n===2)return new Promise(resolve=>{finish=resolve;});
+    return ok({status:'unavailable',answer:'No evidence',language:'en',sources:[],citations:[]});
+  });
+  await ui.submit('Novo price');
+  const choice=ui.last().children[0].children[0];
+  assert.equal(choice.focused,true);
+  const waiting=choice.onclick();
+  await choice.onclick();
+  assert.equal(ui.requests.length,2);
+  assert.equal(ui.nodes.form['aria-busy'],'true');
+  finish({status:503});
+  await waiting;
+  const retry=ui.last().children[0].children[0];
+  assert.equal(retry.textContent,'Retry');
+  await Promise.all([retry.onclick(),retry.onclick()]);
+  assert.equal(ui.requests.length,3);
+  const body=({signal,...data})=>data;
+  assert.deepEqual(body(ui.requests[1]),body(ui.requests[2]));
+  assert.equal(ui.nodes.form['aria-busy'],'false');
+  assert.equal(ui.last().textContent,'No evidence');
+  assert.equal(ui.last().children.length,0);
+  ui.close();
+  assert.equal(ui.nodes['#launch'].focused,true);
+});
+
+test('a malformed success response never presents unverified text as an answer',async()=>{
+  const ui=panel(()=>ok({status:'unexpected',language:'en',answer:'unverified',sources:[],citations:[]}));
+  await ui.submit('Novo price');
+  assert.match(ui.last().textContent,/Could not verify/);
+  assert.equal(ui.last().children[0].children[0].textContent,'Retry');
+});

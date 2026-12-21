@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winkies · Local embed example</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; padding: clamp(24px, 7vw, 104px); background: #f3f4eb; color: #123831; font: 17px/1.55 system-ui, sans-serif }
+  main { max-width: 620px; padding-bottom: 88px }
+  small { font-size: 12px; font-weight: 750; letter-spacing: .13em }
+  h1 { margin: 64px 0 22px; font: 500 clamp(46px,6.6vw,88px)/1 Georgia, serif; letter-spacing: -.055em }
+  p { max-width: 46ch }
+  pre { padding: 18px; border-radius: 12px; background: #e2e8da; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere }
+  button { padding: 12px 20px; font: inherit; font-weight: 600; color: white; background: #185648; border-radius: 9px; border: none; cursor: pointer }
+  button:focus-visible { outline: 3px solid #c76a25; outline-offset: 3px }
+  output { display: block; margin-top: 8px }
+  @media(min-width:900px) { main { width: min(50vw, 100vw - 540px) } }
+</style>
+<main>
+  <small>LOCAL EMBED EXAMPLE</small>
+  <h1>Ask Winkies.</h1>
+  <p>Open the chat in the bottom corner and try “Novo ki price?” Choose a cake, then expand the source to see the catalog date.</p>
+  <p>This page loads the assistant with one script tag. Use it on an approved local page while the chatbot is running.</p>
+  <pre><code></code></pre>
+  <button type="button">Copy script tag</button>
+  <output role="status"></output>
+</main>
+<script defer src="http://127.0.0.1:8010/widget.js" data-project-id="winkies"></script>
+<script>
+  const snippet = document.querySelector('script[data-project-id]').outerHTML
+    .replace('defer=""', 'defer').replace(' data-project-id=', '\n  data-project-id=');
+  document.querySelector('code').textContent = snippet;
+  document.querySelector('button').onclick = async () => {
+    const status = document.querySelector('output');
+    try {
+      await navigator.clipboard.writeText(snippet);
+      status.textContent = 'Copied.';
+    } catch {
+      status.textContent = 'Select the script tag above to copy it manually.';
+    }
+  };
+</script>
+</html>

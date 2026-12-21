@@ -2,7 +2,7 @@
 
 Reusable local RAG chatbot. Winkies is the first staging catalog.
 
-[Open local preview](http://127.0.0.1:8010/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [All 20 specifications](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
+[Open local preview](http://127.0.0.1:8010/) · [Embed example](http://127.0.0.1:3001/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [All 20 specifications](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
 
 ## Pehli baar ka setup
 
@@ -233,15 +233,31 @@ Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing pr
 
 Current rollout mein sirf Winkies aur local Ollama enabled hain. Doosra project enable karne ke liye trusted profile, reviewed connector mapping, database membership aur isolation tests chahiye. Sirf browser mein project ID change karne se access nahi milega. See [003 technical plan](specs/003-core-architecture/plan.md) and [004 project access](specs/004-tenant-projects/plan.md).
 
-## Reuse on another local site
+## Phase 011 mein widget dusri local site par test karo
 
-The default profile allows the preview on port 8010 and a local HTTP site on port 3001, using localhost or 127.0.0.1. For another local port, add the exact loopback origin to `origins`, keep the preview origin and run `apply`. The embedding page must allow scripts and frames from the preview service and allow the iframe to send its origin as referrer. Add this tag to the page. Use a deferred script or place it at the end of body.
+Chatbot service port 8010 par running rehni chahiye. [Example page](examples/embed/index.html) ko alag terminal mein isi repo se serve karo. Agar port 3001 par ye page pehle se chal raha hai toh command skip karo.
+
+```bash
+.venv/bin/python -m http.server 3001 --bind 127.0.0.1 --directory examples/embed
+```
+
+1. [Example page](http://127.0.0.1:3001/) kholo. Neeche **Ask Winkies** se panel kholo.
+2. `Novo Vanilla price` poochho. Answer ke neeche source expand karo. [Original preview](http://127.0.0.1:8010/) par bhi usi product ka amount, date aur slug check karo.
+3. `Novo ki price?` bhejo. Tab aur Enter ya touch se product choose karo. Escape se band karne par focus launcher par aayega.
+4. Answer aane tak send disabled rahega. Temporary error par **Retry** wahi request dobara bhejta hai. Evidence missing ho toh doosra sawaal poochho.
+
+**Copy script tag** se ye snippet milta hai. Approved local HTML page ya template mein ek baar lagao.
 
 ```html
 <script defer src="http://127.0.0.1:8010/widget.js" data-project-id="winkies"></script>
 ```
 
-The frame isolates styles and sends requests to its own origin. No Laravel source, user token or browser API key is needed. This is a local preview for one catalog. No edits were made to existing sites. Do not put a loopback URL on a public site. Public WordPress or Next.js deployment needs an approved HTTPS service, access controls and a reviewed origin policy.
+- Page par ek hi widget mount hota hai. Default mein launcher dikhta hai. Page load par panel kholne ke liye `data-open="true"` add kar sakte ho.
+- Default profile mein local HTTP ke liye `127.0.0.1` aur `localhost` par 8010 aur 3001 approved hain. Agar kisi aur local port ki zarurat ho toh exact origin ko project profile mein add karke Phase 004 ka apply step use karo. Service origin enabled rakho.
+- Agar launcher na dikhe toh service, project ID aur allowed origin check karo. Host ko script aur iframe load karne aur origin referrer bhejne ki permission chahiye. HTML file ko directly disk se open karne par approved origin nahi milta.
+- Widget iframe mein apni styling aur same-origin chat requests use karta hai. Browser mein private key ya Laravel credentials nahi chahiye. Public WordPress ya Next.js deployment ke liye approved HTTPS service aur access policy alag chahiye. Public page par localhost snippet use mat karo.
+
+[Phase 011 plan](specs/011-chat-widget/plan.md) · [Verification results](specs/011-chat-widget/tasks.md)
 
 ## Verify
 
@@ -258,7 +274,13 @@ By default the database tests are skipped. The opt-in command checks runtime rol
 .venv/bin/python tests/smoke_local.py
 ```
 
-For browser checks open the demo and a second local host page with the script. Verify the launcher, Escape key, narrow viewport, product choices and retry button. Script tests cannot confirm visual layout.
+The optional Chrome test uses Node.js, `puppeteer-core` (tested with 25.16.0), and Chrome at `/usr/bin/google-chrome` or `CHROME_BIN`. Make the package available to Node through your local dependencies or `NODE_PATH`. It starts the example on loopback port 3001 and an unapproved temporary port, then closes both. If the provided example is already running at 3001, append `--use-example`. Keep the chatbot on 8010 running throughout.
+
+```bash
+node tests/widget.browser.cjs
+```
+
+The test compares verified answers, keyboard navigation, mobile touch, retry counts, literal markup and denied embedding. It sends no sync request.
 
 ## Spec Kit
 

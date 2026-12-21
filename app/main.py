@@ -41,13 +41,25 @@ def allowed(request: Request, profile: Profile):
     if request.url.path == "/v1/chat" and "sec-fetch-site" in request.headers:
         if request.headers.get("origin") != f"{request.url.scheme}://{host}":
             return False
+    embedded = request.headers.get("sec-fetch-dest") in {
+        "frame",
+        "iframe",
+        "object",
+        "embed",
+    }
+    if embedded and request.url.path != "/panel":
+        return False
     if request.url.path == "/panel":
-        referrer = request.headers.get("referer")
-        if referrer:
-            parent = urlsplit(referrer)
-            return f"{parent.scheme}://{parent.netloc}" in origins
-        if request.headers.get("sec-fetch-dest") == "iframe":
+        referrers = request.headers.getlist("referer")
+        if not referrers:
+            return not embedded
+        if len(referrers) != 1:
             return False
+        try:
+            parent = urlsplit(referrers[0])
+        except ValueError:
+            return False
+        return f"{parent.scheme}://{parent.netloc}" in origins
     return True
 
 
