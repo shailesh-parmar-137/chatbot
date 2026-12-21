@@ -1,7 +1,13 @@
+from types import SimpleNamespace
+from unittest.mock import Mock
+
 import httpx
 import pytest
 
+from app import store, sync
+from app.connectors import CatalogBatch, Counts
 from app.connectors.synnnc import collect
+from app.projects import load_project
 from app.store import validate
 
 PRODUCT = {
@@ -52,7 +58,8 @@ def test_only_staging_paths_and_clean_fields():
         )
 
     result = collect(httpx.MockTransport(route))
-    assert result == [
+    assert result.counts == Counts(2, 2, 1)
+    assert result.products == [
         {
             "slug": "novo",
             "name": "Novo Vanilla",
@@ -79,6 +86,8 @@ def test_bad_import(failure):
                 },
             )
         if r.url.path.endswith("/get-products"):
+            if failure == "missing":
+                return page(1, PRODUCT, total=1)
             if failure == "truncated":
                 return httpx.Response(
                     200,
@@ -116,3 +125,201 @@ def test_zero_price():
 
     item = dict(PRODUCT, min_price=0)
     assert normalize(item, item)["price"] == "0.00"
+
+
+def test_two_pages_five_records_only_four_details():
+    calls = []
+
+    def route(request):
+        assert request.method == "GET"
+        url = request.url
+        assert url.scheme == "https" and url.host == "api.winkies.synnnc.com"
+        if url.path == "/api/v1/product-management/get-products":
+            n = int(url.params["page"])
+            calls.append(n)
+            rows = [
+                dict(PRODUCT, slug=str(i), status="inactive" if i == 2 else "active")
+                for i in ([1, 2, 3] if n == 1 else [4, 5])
+            ]
+            return httpx.Response(
+                200,
+                json={
+                    "data": {
+                        "data": rows,
+                        "total": 5,
+                        "last_page": 2,
+                        "current_page": n,
+                        "next_page_url": "https://invalid.example/forbidden",
+                    }
+                },
+            )
+        assert url.path == "/api/v1/product-management/get-product-details"
+        slug = url.params["slug"]
+        calls.append(slug)
+        return httpx.Response(
+            200, json={"data": dict(PRODUCT, slug=slug, internal_notes="private")}
+        )
+
+    batch = collect(httpx.MockTransport(route))
+    assert calls == [1, 2, "1", "3", "4", "5"]
+    assert batch.counts == Counts(2, 5, 1)
+    assert batch.counts.accepted == 4
+    assert [p["slug"] for p in batch.products] == ["1", "3", "4", "5"]
+    assert all(p["pack"] == "" and "internal_notes" not in p for p in batch.products)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"total": 3},
+        {"last_page": 1},
+        {"current_page": 1},
+        {"current_page": True},
+        {"total": 2.0},
+        {"data": [PRODUCT]},
+        {"data": [{"status": "active"}]},
+        {"data": [dict(PRODUCT, slug="x", status="unknown")]},
+        {"data": {}},
+    ],
+)
+def test_inconsistent_list_stops_before_any_details(change):
+    requests = []
+
+    def route(request):
+        assert request.url.path.endswith("/get-products")
+        requests.append(request.url.params["page"])
+        if len(requests) == 1:
+            return page(1, PRODUCT)
+        data = page(2, dict(PRODUCT, slug="next")).json()["data"]
+        return httpx.Response(200, json={"data": data | change})
+
+    with pytest.raises(ValueError):
+        collect(httpx.MockTransport(route))
+    assert requests == ["1", "2"]
+
+
+@pytest.mark.parametrize(
+    "failure,reason",
+    [
+        ("redirect", "redirect"),
+        ("timeout", "timeout"),
+        ("certificate", "connection"),
+        ("bad_json", "invalid_catalog"),
+        ("bad_envelope", "invalid_catalog"),
+        ("missing", "http_status"),
+        ("slug", "invalid_catalog"),
+        ("status", "invalid_catalog"),
+        ("name", "invalid_catalog"),
+        ("metadata", "invalid_catalog"),
+        ("price", "invalid_catalog"),
+        ("pack", "invalid_catalog"),
+        ("interrupted", "interrupted"),
+    ],
+)
+def test_cli_failure_redacts_and_prevents_publication(
+    failure, reason, monkeypatch, capsys
+):
+    def route(request):
+        if request.url.path.endswith("/get-products"):
+            return page(1, PRODUCT, total=1)
+        assert request.url.host == "api.winkies.synnnc.com"
+        if failure == "redirect":
+            return httpx.Response(
+                302, headers={"Location": "https://invalid.example/private"}
+            )
+        if failure == "timeout":
+            raise httpx.ReadTimeout("private")
+        if failure == "certificate":
+            raise httpx.ConnectError("certificate verify failed: private")
+        if failure == "interrupted":
+            raise KeyboardInterrupt
+        if failure == "missing":
+            return httpx.Response(404, text="private")
+        if failure == "bad_json":
+            return httpx.Response(200, text="private")
+        if failure == "bad_envelope":
+            return httpx.Response(200, json={"data": ["private"]})
+        change = {
+            "slug": {"slug": "private"},
+            "status": {"status": "inactive"},
+            "name": {"name": " "},
+            "metadata": {"model_meta": [1]},
+            "price": {"min_price": -1},
+            "pack": {"weight_pack": {}},
+        }[failure]
+        return httpx.Response(200, json={"data": PRODUCT | change})
+
+    profile = SimpleNamespace(project=load_project())
+    failed, publish, provider = Mock(), Mock(), Mock()
+    monkeypatch.setattr(sync, "current_profile", Mock(return_value=profile))
+    monkeypatch.setattr(
+        sync, "connector_for", lambda _: lambda: collect(httpx.MockTransport(route))
+    )
+    monkeypatch.setattr(sync, "provider_for", Mock(return_value=provider))
+    monkeypatch.setattr(store, "begin_run", Mock(return_value=7))
+    monkeypatch.setattr(store, "fail_run", failed)
+    monkeypatch.setattr(store, "publish", publish)
+    with pytest.raises(SystemExit) as exc:
+        sync.main([])
+    assert exc.value.code == 1
+    output = capsys.readouterr()
+    assert not output.out and output.err == f"Sync failed (collect/{reason}).\n"
+    failed.assert_called_once_with(
+        profile.project.scope, 7, "collect", reason=reason, counts=None
+    )
+    provider.embed.assert_not_called()
+    publish.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "counts", [Counts(0, 1, 0), Counts(2, 1, 0), Counts(1, 2, 0), Counts(1, 1, -1)]
+)
+def test_connector_cannot_report_inconsistent_counts(counts):
+    with pytest.raises(ValueError):
+        CatalogBatch([PRODUCT], counts)
+
+
+def test_history_never_starts_a_sync(monkeypatch, capsys):
+    profile = SimpleNamespace(project=load_project())
+    monkeypatch.setattr(sync, "current_profile", Mock(return_value=profile))
+    connector, provider = Mock(), Mock()
+    monkeypatch.setattr(sync, "connector_for", connector)
+    monkeypatch.setattr(sync, "provider_for", provider)
+    monkeypatch.setattr(store, "recent_runs", Mock(return_value=[]))
+    sync.main(["--history"])
+    assert capsys.readouterr().out == "No sync runs.\n"
+    connector.assert_not_called()
+    provider.assert_not_called()
+
+
+def test_manual_success_reports_verified_counts(monkeypatch, capsys):
+    project = load_project()
+    batch = CatalogBatch(
+        [
+            dict(slug=str(n), name="Vanilla", price="10", pack="", description="")
+            for n in range(4)
+        ],
+        Counts(2, 5, 1),
+    )
+    provider = Mock(identity="local")
+    provider.embed.return_value = [[1, 0]] * 4
+    monkeypatch.setattr(
+        sync, "current_profile", Mock(return_value=SimpleNamespace(project=project))
+    )
+    monkeypatch.setattr(sync, "connector_for", lambda _: lambda: batch)
+    monkeypatch.setattr(sync, "provider_for", Mock(return_value=provider))
+    monkeypatch.setattr(store, "begin_run", Mock(return_value=4))
+    publish = Mock()
+    monkeypatch.setattr(store, "publish", publish)
+    sync.main([])
+    assert (
+        capsys.readouterr().out == "Published pages=2 fetched=5 skipped=1 accepted=4\n"
+    )
+    publish.assert_called_once_with(
+        project.scope,
+        4,
+        batch.products,
+        provider.embed.return_value,
+        "local",
+        counts=batch.counts,
+    )

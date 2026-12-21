@@ -1,15 +1,63 @@
-"""Manual sync entry point. Never called by the HTTP service."""
+"""Manual local operator tool. The HTTP service never invokes this module."""
 
+import argparse
+
+from app import store
 from app.access import current_profile
-from app.connectors import connector_for
-from app.knowledge.ingestion import refresh
+from app.connectors import Counts, connector_for
+from app.knowledge.ingestion import SyncFailure, refresh
 from app.provider import provider_for
 
 
-def main():
-    project = current_profile(importer=True).project
-    count = refresh(project.scope, connector_for(project), provider_for(project.models))
-    print(f"Published {count} active products to the local pgvector snapshot.")
+def summary(counts: Counts):
+    return (
+        f"pages={counts.pages} fetched={counts.fetched} "
+        f"skipped={counts.skipped} accepted={counts.accepted}"
+    )
+
+
+def history(scope):
+    runs = store.recent_runs(scope)
+    if not runs:
+        print("No sync runs.")
+    for row in runs:
+        info = "source counts unavailable"
+        if row["page_count"] is not None:
+            info = summary(
+                Counts(row["page_count"], row["fetched_count"], row["skipped_count"])
+            )
+        if row["product_count"] is not None:
+            info += f" products={row['product_count']}"
+        if row["failure_code"]:
+            info += (
+                f" failure={row['failure_code']}/{row['failure_reason'] or 'unknown'}"
+            )
+        print(row["started_at"].isoformat(), row["source"], row["status"], info)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Manually import the approved staging catalog."
+    )
+    parser.add_argument(
+        "--history", action="store_true", help="Only list the last ten local runs."
+    )
+    args = parser.parse_args(argv)
+    try:
+        project = current_profile(importer=True).project
+        if args.history:
+            history(project.scope)
+            return
+        counts = refresh(
+            project.scope, connector_for(project), provider_for(project.models)
+        )
+        print("Published", summary(counts))
+    except SyncFailure as exc:
+        parser.exit(1, f"{exc}\n")
+    except (Exception, KeyboardInterrupt):
+        parser.exit(
+            1, "Operation unavailable. Check local database and project permissions.\n"
+        )
 
 
 if __name__ == "__main__":

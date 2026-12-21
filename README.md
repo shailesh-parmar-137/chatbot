@@ -67,6 +67,16 @@ Agar pehle wale prototype ka `storage/winkies/current` aur snapshot file maujood
 
 Fresh clone par local data Git mein nahi aata. Pehli copy banane ke liye manual staging import use karo.
 
+## Local sync history
+
+Phase 005 ke liye existing checkout par `./scripts/local-postgres.sh migrate` ek baar chalao. Pichhle 10 runs ka status dekhne ke liye project folder se ye command chalao. Ye sirf private PostgreSQL read karti hai. Staging API aur Ollama call nahi hote.
+
+```bash
+.venv/bin/python -m app.sync --history
+```
+
+Timestamp UTC mein run ka start time hai. `legacy` purani offline copy ko dikhata hai. Purane runs mein page counts available nahi hain. `products` published snapshot ka actual size hai.
+
 ## Manual import
 
 Sirf jab naya staging data chahiye tab ye command chalao. Pehle se local snapshot hai toh app chalane ke liye sync repeat mat karo.
@@ -75,7 +85,25 @@ Sirf jab naya staging data chahiye tab ye command chalao. Pehle se local snapsho
 .venv/bin/python -m app.sync
 ```
 
-Importer sirf Synnnc staging host par paginated product list aur active product details GET karta hai. Redirects aur response mein aaye URLs follow nahi karta. Business API ko kuch write nahi karta. Snapshot, product records aur vectors ek transaction mein publish hote hain. Failure par last successful snapshot active rehta hai. Purani versions private database mein rehti hain. Operator `./scripts/local-postgres.sh psql -c "SELECT source,status,started_at,finished_at,failure_code FROM chatbot.sync_runs ORDER BY started_at DESC LIMIT 5"` se import status dekh sakta hai. App kisi doosre project ki .env read nahi karta.
+Importer pehle approved Synnnc staging host se product list ke saare pages GET karta hai. Total, page number, unique slug aur status verify hone par sirf active products ki details padhta hai. Response links aur redirects follow nahi hote. Missing pack unknown rehta hai. Private fields discard hote hain. Business API ko kuch write nahi karta.
+
+Example report from a synthetic catalog
+
+```text
+Published pages=2 fetched=5 skipped=1 accepted=4
+```
+
+`fetched` list mein mile products hain. `skipped` inactive entries hain. `accepted` validated active products hain. Embedding ya publication fail ho toh accepted count dikh sakta hai, lekin sirf `published` run ka snapshot active hota hai. Incomplete collection ke counts unknown rehte hain.
+
+| Failure | Kya check karein |
+|---|---|
+| `collect/timeout`, `collect/connection` | Staging availability aur TLS certificate check karo. |
+| `collect/redirect`, `collect/http_status` | Approved endpoint aur access verify karo. |
+| `collect/invalid_catalog` | Pagination, slug, status aur field mapping check karo. |
+| `embed/embedding` | Local Ollama aur embedding model check karo. |
+| `publish/publication` | Local PostgreSQL aur recent runs check karo. |
+
+Failed run pehle ka snapshot preserve karta hai. Error report mein raw response, URLs aur product fields nahi dikhte. App kisi doosre project ki .env read nahi karta. [Connector plan](specs/005-data-connectors/plan.md) mein scope aur tests ka detail hai.
 
 ## Chat chalao
 

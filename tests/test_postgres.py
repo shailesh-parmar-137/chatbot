@@ -10,6 +10,7 @@ import psycopg
 import pytest
 
 from app import access, chat, database, manage_project, projects, store
+from app.connectors import CatalogBatch, Counts
 from app.projects import Scope
 
 pytestmark = pytest.mark.skipif(
@@ -177,15 +178,45 @@ def test_reusable_ingestion_and_failed_refresh(isolated):
             return [[1.0, 0.0] for _ in texts]
 
     scope = Scope(tenant_id=isolated, project_id="one")
-    for collect in [lambda: [sample("20")], lambda: [sample("20.00")]]:
-        assert refresh(scope, collect, Encoder()) == 1
+    counts = Counts(2, 3, 2)
+    for price in ("20", "20.00"):
+        batch = CatalogBatch([sample(price)], counts)
+        assert refresh(scope, lambda: batch, Encoder()) == counts
         with store.session(scope) as conn:
             index = store.Index(conn, store.active(conn, scope))
             assert index.rank([1, 0])[0][0]["price"] == "20.00"
-    with pytest.raises(ValueError):
-        refresh(scope, lambda: [], Encoder())
+
+    def broken_source():
+        raise ValueError("sensitive detail")
+
+    with pytest.raises(ValueError, match="collect/invalid_catalog"):
+        refresh(scope, broken_source, Encoder())
+    encoder = Encoder()
+    encoder.embed = Mock(side_effect=RuntimeError("private"))
+    with pytest.raises(ValueError, match="embed/embedding"):
+        refresh(scope, lambda: batch, encoder)
+    encoder.embed = Mock(return_value=[[1e100, 0]])
+    with pytest.raises(ValueError, match="publish/publication"):
+        refresh(scope, lambda: batch, encoder)
     with store.session(scope) as conn:
+        assert store.active(conn, scope)["snapshot_id"] == index.snapshot["snapshot_id"]
         assert store.Index(conn, store.active(conn, scope)).products == index.products
+    runs = store.recent_runs(scope)
+    assert len(runs) == 5
+    assert [r["failure_reason"] for r in runs] == [
+        "publication",
+        "embedding",
+        "invalid_catalog",
+        None,
+        None,
+    ]
+    assert runs[2]["accepted_count"] is None
+    assert [run["product_count"] for run in runs] == [None, None, None, 1, 1]
+    for run in (runs[0], runs[1], runs[3], runs[4]):
+        assert (run["page_count"], run["fetched_count"], run["skipped_count"]) == counts
+        assert run["accepted_count"] == 1
+    assert not store.recent_runs(Scope(tenant_id=isolated, project_id="two"))
+    assert not store.recent_runs(Scope(tenant_id=isolated + "-b", project_id="one"))
 
 
 def test_operator_profile_lifecycle(owner, isolated, monkeypatch, tmp_path):

@@ -1,4 +1,5 @@
 from contextlib import nullcontext
+from unittest.mock import Mock
 
 import httpx
 import pytest
@@ -30,6 +31,8 @@ async def client(profile):
 
 @pytest.mark.anyio
 async def test_contract(monkeypatch, client):
+    collect = Mock()
+    monkeypatch.setattr("app.connectors.synnnc.collect", collect)
     monkeypatch.setattr("app.main.session", nullcontext)
     monkeypatch.setattr("app.main.active", lambda *_: None)
     monkeypatch.setattr("app.chat.session", nullcontext)
@@ -48,6 +51,8 @@ async def test_contract(monkeypatch, client):
     ]:
         assert (await c.post("/v1/chat", json=data | extra)).status_code == code
     assert (await c.post("/sync")).status_code == 404
+    assert (await c.post("/v1/sync")).status_code == 404
+    collect.assert_not_called()
     for origin, code in [
         (None, 403),
         ("http://localhost:3001", 403),

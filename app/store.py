@@ -4,10 +4,14 @@ import json
 import math
 import re
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from app.database import session
 from app.projects import Scope
+
+if TYPE_CHECKING:
+    from app.connectors import Counts
 
 
 def document(product):
@@ -58,16 +62,47 @@ def begin_run(scope: Scope, source):
     return run_id
 
 
-def fail_run(scope: Scope, run_id, stage):
+def recent_runs(scope: Scope):
+    with session(scope, importer=True) as conn:
+        return conn.execute(
+            """SELECT r.started_at, r.source, r.status, r.failure_code, r.failure_reason,
+                      r.page_count, r.fetched_count, r.skipped_count, r.accepted_count,
+                      s.product_count
+                 FROM chatbot.sync_runs r
+                 LEFT JOIN chatbot.snapshots s
+                   ON (s.tenant_id,s.project_id,s.snapshot_id) =
+                      (r.tenant_id,r.project_id,r.run_id)
+                WHERE r.tenant_id=%s AND r.project_id=%s
+                ORDER BY r.started_at DESC LIMIT 10""",
+            (scope.tenant_id, scope.project_id),
+        ).fetchall()
+
+
+def fail_run(
+    scope: Scope, run_id, stage, *, reason=None, counts: "Counts | None" = None
+):
     with session(scope, importer=True) as conn:
         conn.execute(
             """UPDATE chatbot.sync_runs SET status='failed',finished_at=clock_timestamp(),
-                        failure_code=%s WHERE run_id=%s AND status='running'""",
-            (stage, run_id),
+                        failure_code=%s, failure_reason=%s,
+                        page_count=%s, fetched_count=%s, skipped_count=%s
+                        WHERE run_id=%s AND status='running'""",
+            (stage, reason, *(counts or (None, None, None)), run_id),
         )
 
 
-def publish(scope: Scope, run_id, products, vectors, identity, *, synced_at=None):
+def publish(
+    scope: Scope,
+    run_id,
+    products,
+    vectors,
+    identity,
+    *,
+    synced_at=None,
+    counts: "Counts | None" = None,
+):
+    if counts is not None and counts.accepted != len(products):
+        raise ValueError("Catalog count mismatch")
     encoded = validate(products, vectors, identity)
     key = (scope.tenant_id, scope.project_id, run_id)
     with session(scope, importer=True) as conn:
@@ -126,9 +161,10 @@ def publish(scope: Scope, run_id, products, vectors, identity, *, synced_at=None
             if cursor.rowcount != len(products):
                 raise ValueError("Incomplete insert")
         conn.execute(
-            """UPDATE chatbot.sync_runs SET status='published',finished_at=clock_timestamp()
+            """UPDATE chatbot.sync_runs SET status='published',finished_at=clock_timestamp(),
+                       page_count=%s, fetched_count=%s, skipped_count=%s
                        WHERE run_id=%s""",
-            (run_id,),
+            (*(counts or (None, None, None)), run_id),
         )
         conn.execute(
             """UPDATE chatbot.projects SET active_snapshot=%s

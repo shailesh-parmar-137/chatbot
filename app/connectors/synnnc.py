@@ -1,4 +1,4 @@
-"""The only business API client. Invoked explicitly from the command line."""
+"""Winkies staging adapter. Only fixed, read-only paths are available."""
 
 import html
 import re
@@ -6,12 +6,18 @@ from decimal import Decimal
 
 import httpx
 
+from app.connectors import CatalogBatch, Counts
+
 BASE = "https://api.winkies.synnnc.com/api/v1/product-management/"
+PAGE_SIZE = 50
+MAX_PAGES = 100
 
 
 def clean(value):
-    if not isinstance(value, str):
+    if value is None:
         return ""
+    if not isinstance(value, str):
+        raise ValueError("Invalid text field")
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())
 
 
@@ -23,12 +29,18 @@ def normalize(row, details):
     if value is None:
         value = row.get("min_price")
     price = "" if value is None else str(value)
-    if price and not re.fullmatch(r"\d{1,9}(?:\.\d{1,2})?", price):
+    if price and not re.fullmatch(r"[0-9]{1,9}(?:\.[0-9]{1,2})?", price):
         raise ValueError("Invalid starting price")
     pack = clean(details.get("weight_pack"))
-    for item in details.get("model_meta") or []:
-        if item.get("meta_key") == "weight_pack" and not pack:
-            pack = clean(item.get("meta_value"))
+    metadata = details.get("model_meta")
+    if metadata is not None:
+        if not isinstance(metadata, list) or not all(
+            isinstance(item, dict) for item in metadata
+        ):
+            raise ValueError("Invalid product metadata")
+        for item in metadata:
+            if item.get("meta_key") == "weight_pack" and not pack:
+                pack = clean(item.get("meta_value"))
     name = clean(details.get("name"))
     if not name:
         raise ValueError("Missing name")
@@ -41,10 +53,61 @@ def normalize(row, details):
     }
 
 
-def collect(transport=None):
-    products = []
+def _data(response: httpx.Response) -> dict:
+    payload = response.raise_for_status().json()
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), dict):
+        raise ValueError("Invalid response envelope")
+    return payload["data"]
+
+
+def _listing(client: httpx.Client) -> tuple[list[dict], Counts]:
+    active = []
     seen = set()
     expected = None
+    for page in range(1, MAX_PAGES + 1):
+        envelope = _data(
+            client.get("get-products", params={"limit": PAGE_SIZE, "page": page})
+        )
+        rows = envelope.get("data")
+        total, last, current = (
+            envelope.get(k) for k in ("total", "last_page", "current_page")
+        )
+        if (
+            any(type(n) is not int for n in (total, last, current))
+            or not page <= last <= MAX_PAGES
+            or not last <= total <= last * PAGE_SIZE
+            or current != page
+            or (expected is not None and expected != (total, last))
+            or not isinstance(rows, list)
+            or not 1 <= len(rows) <= PAGE_SIZE
+            or len(seen) + len(rows) > total
+        ):
+            raise ValueError("Incomplete pagination")
+        expected = total, last
+        for row in rows:
+            if not isinstance(row, dict) or row.get("status") not in (
+                "active",
+                "inactive",
+            ):
+                raise ValueError("Invalid product status")
+            slug = row.get("slug")
+            if (
+                not isinstance(slug, str)
+                or not re.fullmatch("[a-zA-Z0-9_-]{1,200}", slug)
+                or slug in seen
+            ):
+                raise ValueError("Duplicate or invalid slug")
+            seen.add(slug)
+            if row["status"] == "active":
+                active.append(row)
+        if page == last:
+            if not active or len(seen) != total:
+                raise ValueError("Incomplete catalog")
+            return active, Counts(page, total, total - len(active))
+    raise ValueError("Too many pages")
+
+
+def collect(transport=None) -> CatalogBatch:
     with httpx.Client(
         base_url=BASE,
         timeout=20,
@@ -52,32 +115,11 @@ def collect(transport=None):
         follow_redirects=False,
         transport=transport,
     ) as client:
-
-        def read(path, **params):
-            return client.get(path, params=params).raise_for_status().json()["data"]
-
-        for page in range(1, 101):
-            envelope = read("get-products", limit=50, page=page)
-            size, last = envelope["total"], envelope["last_page"]
-            expected = expected or (size, last)
-            if (
-                expected != (size, last)
-                or not 1 <= page <= last <= 100
-                or envelope["current_page"] != page
-                or not envelope["data"]
-            ):
-                raise ValueError("Incomplete pagination")
-            for row in envelope["data"]:
-                slug = row["slug"]
-                if slug in seen or not re.fullmatch("[a-zA-Z0-9_-]{1,200}", slug):
-                    raise ValueError("Duplicate or invalid slug")
-                seen.add(slug)
-                if row["status"] == "active":
-                    products.append(
-                        normalize(row, read("get-product-details", slug=slug))
-                    )
-            if page == last:
-                break
-    if not products or len(seen) != size:
-        raise ValueError("Incomplete catalog")
-    return products
+        rows, counts = _listing(client)
+        products = []
+        for row in rows:
+            details = _data(
+                client.get("get-product-details", params={"slug": row["slug"]})
+            )
+            products.append(normalize(row, details))
+    return CatalogBatch(products, counts)

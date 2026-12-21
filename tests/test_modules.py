@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from app import chat, store
-from app.connectors import connector_for
+from app.connectors import CatalogBatch, Counts, connector_for
 from app.knowledge.ingestion import refresh
 from app.projects import Models, Project, Scope, load_project
 from app.provider import provider_for
@@ -108,8 +108,14 @@ def test_import_rejects_extra_fields_before_embedding(monkeypatch):
     monkeypatch.setattr(store, "fail_run", failed)
     embedder = Mock()
     with pytest.raises(ValueError):
-        refresh(PILOT.scope, lambda: [dict(ITEM, extra="private")], embedder)
-    failed.assert_called_once_with(PILOT.scope, 1, "collect")
+        refresh(
+            PILOT.scope,
+            lambda: CatalogBatch([dict(ITEM, extra="private")], Counts(1, 1, 0)),
+            embedder,
+        )
+    failed.assert_called_once_with(
+        PILOT.scope, 1, "collect", reason="invalid_catalog", counts=None
+    )
     embedder.embed.assert_not_called()
 
 
@@ -157,8 +163,13 @@ def test_disabled_project_cannot_start_import(monkeypatch):
 
     connector = Mock()
     monkeypatch.setattr(sync, "connector_for", connector)
-    for command in (sync, import_snapshot):
-        monkeypatch.setattr(command, "current_profile", Mock(side_effect=Unavailable))
-        with pytest.raises(Unavailable):
-            command.main()
+    monkeypatch.setattr(sync, "current_profile", Mock(side_effect=Unavailable))
+    monkeypatch.setattr(
+        import_snapshot, "current_profile", Mock(side_effect=Unavailable)
+    )
+    with pytest.raises(SystemExit) as exc:
+        sync.main([])
+    assert exc.value.code == 1
+    with pytest.raises(Unavailable):
+        import_snapshot.main()
     connector.assert_not_called()

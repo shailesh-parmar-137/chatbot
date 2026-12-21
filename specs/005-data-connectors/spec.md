@@ -1,6 +1,6 @@
 # 005 — Manual read-only data connectors
 
-**M02** · Core · Draft for review · 2026-12-20
+**M02** · Core · Local pilot implemented · 2026-12-21
 
 Operator existing staging source ko read karke clean records taiyar kar sake. Business backend ka source code ya database credentials zaroori na hon.
 
@@ -65,4 +65,4 @@ Source mein extra internal notes aur optional pack field missing hai.
 
 Pehla connector [Winkies profile](../002-chatbot-platform/projects/winkies.md) ke Synnnc staging product list aur detail reads tak limited hai. Fixtures mein product count badal sakta hai.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Offline aur local database test results [tasks.md](tasks.md) mein hain.
