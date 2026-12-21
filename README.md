@@ -175,6 +175,31 @@ Price aur pack directly record se aate hain. Description ke liye Ollama sirf ori
 
 Citation se saved source trace kar sakte ho. Us source ki accuracy aur current offer independently verify nahi hote. [HTTP contract](specs/001-local-catalog-rag/contracts/chat.md) aur [Phase 008 plan](specs/008-grounded-answers/plan.md) mein details hain.
 
+## Phase 009 mein local models check karo
+
+```bash
+.venv/bin/python -m app.models
+```
+
+Ye read-only command local PostgreSQL aur Ollama ke installed tags check karti hai. Har selected model ka exact version dikhega. `Compatible with snapshot` ka matlab hai ki search model saved vectors se match karta hai. Command inference test nahi karti. Model missing ho ya snapshot compatible na ho toh exit code 1 aata hai.
+
+- **Search** ke liye pilot mein sirf `embeddinggemma` approved hai. Usi naam par naya version aane se bhi purani copy par search rukti hai.
+- **Description** ke liye `llama3.2`, `llama3.2:latest` ya `qwen3:4b` select kar sakte ho. Sirf answer model badalne par reindex ya staging sync ki zarurat nahi hai. Agar ye model missing ho, tab bhi compatible search se price aur pack pooch sakte ho.
+- **Model switch** check karne ke liye `CHAT_MODEL=qwen3:4b .venv/bin/python -m app.models` chalao. Agar Qwen locally installed hai toh preview start karte waqt bhi command ke aage `CHAT_MODEL=qwen3:4b` lagao. Ye override sirf us process par apply hota hai. Permanent change ke liye project profile ke `[models]` section mein `chat` badal kar Phase 004 ka apply step use karo.
+
+### Search version badalne par recovery
+
+Existing checkout mein migration 005 ke liye ek baar `./scripts/local-postgres.sh migrate` chalao. Agar model check mein `Search blocked` aaye aur naya version use karna hai, tab ye commands chalao.
+
+```bash
+.venv/bin/python -m app.models --reindex
+.venv/bin/python -m app.models
+```
+
+Rebuild verified local products se nayi search copy banata hai. Source date same rehti hai. Agar model pehle se compatible hai toh koi change nahi hota. Error aaye ya beech mein naya catalog publish ho toh rebuild active copy ko overwrite nahi karta. Local history mein is run ka naam `reindex` hai.
+
+Chatbot model download, external fallback ya automatic sync nahi karta. Naya provider add karne ke liye profile validation aur provider factory mein reviewed adapter chahiye. [Phase 009 plan](specs/009-model-providers/plan.md) aur [test results](specs/009-model-providers/tasks.md) dekho.
+
 ## Backend modules
 
 Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing project ID confirm karta hai. Tenant, source aur model ki selection server par hoti hai.
@@ -185,7 +210,7 @@ Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing pr
 | [Manual sync](app/sync.py) · [connector](app/connectors/synnnc.py) | Sirf approved Synnnc staging reads. Chat server connector load nahi karta. |
 | [Ingestion](app/knowledge/ingestion.py) | Normalized fields validate karo, embeddings banao aur complete snapshot publish karo. Pilot mein approved source ke bina profile save nahi hoti. |
 | [Database](app/database.py) · [store](app/store.py) | Har transaction mein tenant aur project set karo. RLS aur active version ke andar exact cosine search hoti hai. |
-| [Provider](app/provider.py) · [Ollama](app/providers/ollama.py) | Embedding aur excerpt selection alag interfaces hain. Installed local tags check hote hain. Embedding digest badle toh manual refresh chahiye. |
+| [Provider](app/provider.py) · [Ollama](app/providers/ollama.py) | Embedding aur excerpt selection alag interfaces hain. Installed local tags check hote hain. Embedding digest badle toh local reindex chahiye. |
 | [Retrieval](app/rag/retrieval.py) | Product terms, exact identity aur similarity check. 0.20 initial heuristic hai. Unsupported wording par unavailable aa sakta hai. |
 | [Answers](app/rag/answers.py) · [chat](app/chat.py) | Source se price, pack ya validated description sentence milta hai. Description original language mein rehti hai. Snapshot badle toh stale answer rok diya jata hai. |
 | [HTTP service](app/main.py) | Widget, `POST /v1/chat` aur `GET /health`. Health storage, date aur count dikhata hai. Ollama readiness separately check karo. |
@@ -201,8 +226,6 @@ The default profile allows the preview on port 8010 and a local HTTP site on por
 ```
 
 The frame isolates styles and sends requests to its own origin. No Laravel source, user token or browser API key is needed. This is a local preview for one catalog. No edits were made to existing sites. Do not put a loopback URL on a public site. Public WordPress or Next.js deployment needs an approved HTTPS service, access controls and a reviewed origin policy.
-
-The current adapter uses Ollama. Set CHAT_MODEL=qwen3:4b when starting the API to use that installed local model instead of llama3.2. The optional CHAT_MODEL environment variable overrides the project chat model for this process. Additional adapters require a reviewed entry in the provider factory and profile validation. Profiles cannot specify arbitrary model endpoints or source URLs.
 
 ## Verify
 

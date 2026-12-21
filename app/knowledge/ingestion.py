@@ -6,7 +6,7 @@ from app import store
 from app.connectors import Connector, Counts
 from app.knowledge.passages import split
 from app.projects import Scope
-from app.provider import Embedder
+from app.provider import Embedder, compatible
 
 
 class SyncFailure(ValueError):
@@ -29,6 +29,21 @@ def _reason(stage, error):
     return "invalid_catalog"
 
 
+def _encode(products, embedder):
+    identity = embedder.identity
+    documents = [
+        part.document(product) for product in products for part in split(product)
+    ]
+    vectors = []
+    for offset in range(0, len(documents), 32):
+        texts = documents[offset : offset + 32]
+        result = embedder.embed(texts)
+        if len(result) != len(texts):
+            raise ValueError("Incomplete embedding batch")
+        vectors.extend(result)
+    return vectors, identity
+
+
 def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
     run = store.begin_run(scope, "staging")
     stage = "collect"
@@ -38,19 +53,7 @@ def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
         store.validate_products(batch.products)
         counts = batch.counts
         stage = "embed"
-        identity = embedder.identity
-        documents = [
-            part.document(product)
-            for product in batch.products
-            for part in split(product)
-        ]
-        vectors = []
-        for offset in range(0, len(documents), 32):
-            texts = documents[offset : offset + 32]
-            result = embedder.embed(texts)
-            if len(result) != len(texts):
-                raise ValueError("Incomplete embedding batch")
-            vectors.extend(result)
+        vectors, identity = _encode(batch.products, embedder)
         stage = "publish"
         store.publish(scope, run, batch.products, vectors, identity, counts=counts)
         return counts
@@ -58,3 +61,25 @@ def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
         reason = _reason(stage, error)
         store.fail_run(scope, run, stage, reason=reason, counts=counts)
         raise SyncFailure(f"Sync failed ({stage}/{reason}).") from None
+
+
+def reindex(scope: Scope, embedder: Embedder):
+    """Reuse only the verified active copy. No connector or business request."""
+    with store.session(scope) as conn:
+        base = store.active(conn, scope)
+        if not base:
+            raise SyncFailure("No local catalog to rebuild.")
+        if compatible(base["embedding_model"], embedder.identity):
+            return None
+        products = list(store.Index(conn, base).products.values())
+    run = store.begin_run(scope, "reindex")
+    stage = "embed"
+    try:
+        vectors, identity = _encode(products, embedder)
+        stage = "publish"
+        store.publish(scope, run, products, vectors, identity, base_snapshot=base)
+        return run
+    except (Exception, KeyboardInterrupt) as error:
+        reason = _reason(stage, error)
+        store.fail_run(scope, run, stage, reason=reason)
+        raise SyncFailure(f"Reindex failed ({stage}/{reason}).") from None

@@ -108,6 +108,7 @@ def publish(
     identity,
     *,
     synced_at=None,
+    base_snapshot=None,
     legacy=False,
     counts: "Counts | None" = None,
 ):
@@ -132,6 +133,12 @@ def publish(
         ).fetchone()
         if not run or legacy != (run["source"] == "legacy"):
             raise ValueError("Inactive or mismatched run")
+        if (run["source"] == "reindex") != (base_snapshot is not None):
+            raise ValueError("Invalid reindex source")
+        if base_snapshot is not None:
+            if project["active_snapshot"] != base_snapshot["snapshot_id"]:
+                raise ValueError("Catalog changed during reindex")
+            synced_at = base_snapshot["synced_at"]
         if project["active_snapshot"]:
             previous = conn.execute(
                 "SELECT started_at FROM chatbot.sync_runs WHERE run_id=%s",

@@ -1,6 +1,6 @@
 # 009 — Local models aur provider selection
 
-**M06** · Core · Draft for review · 2026-12-20
+**M06** · Core · Local pilot implemented · 2026-12-21
 
 Operator search aur answer ke liye models independent choose kar sake. Model unavailable hone par chatbot silently doosri service par data na bheje.
 
@@ -65,4 +65,4 @@ Answer model required hai lekin machine par installed nahi hai.
 
 Pilot mein local Ollama use hoga. EmbeddingGemma aur Llama 3.2 current examples hain. Additional local models compatibility review ke baad choose ho sakte hain.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

@@ -33,6 +33,8 @@ The example IDs are placeholders. Conflicting facts for the same product and pac
 | 422 | Invalid input or unsupported language |
 | 503 | Local database, index or inference unavailable |
 
+Model selection belongs to the operator. Provider, model and destination fields in a chat body return 422 before inference. Search version mismatch returns 503 and requires a local index rebuild. A missing model, timeout or malformed inference result returns 503 without raw output. A valid selection of -1 means insufficient evidence and returns `unavailable`. Price and pack queries can succeed with only the search model installed.
+
 `GET /health` reports catalog_status (verified or setup_required), product_count, passage_count, synced_at and published_at. An integrity failure returns 503. The check reads local storage without probing the model or the source.
 
 `GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.

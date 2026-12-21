@@ -1,3 +1,4 @@
+import re
 from typing import Protocol
 
 from app.projects import Models
@@ -15,7 +16,15 @@ class Selector(Protocol):
 
 
 class Provider(Embedder, Selector, Protocol):
-    pass
+    @property
+    def answer_identity(self) -> str: ...
+
+
+def compatible(stored: str, current: str) -> bool:
+    # Before phase 009 only local EmbeddingGemma was used for snapshots.
+    if re.fullmatch(r"embeddinggemma:[0-9a-f]{64}", stored):
+        stored = "ollama/embedding/embeddinggemma:latest@" + stored.split(":")[1]
+    return stored == current
 
 
 def provider_for(settings: Models) -> Provider:

@@ -9,6 +9,7 @@ import pytest
 from app.chat import answer
 from app.projects import Scope, load_project
 from app.provider import provider_for
+from app.providers import ModelUnavailable
 from app.rag.answers import verify_citations
 
 PROJECT = load_project()
@@ -192,8 +193,10 @@ def test_bad_reference_blocks_release(index, model, change):
 )
 def test_ollama_output_must_only_contain_one_valid_index(content, monkeypatch):
     provider = provider_for(PROJECT.models)
-    monkeypatch.setattr(provider, "local_model", Mock())
     monkeypatch.setattr(
-        provider, "request", Mock(return_value={"message": {"content": content}})
+        provider,
+        "_infer",
+        Mock(return_value={"done": True, "message": {"content": content}}),
     )
-    assert provider.select("Vanilla details", ["An approved sentence."]) == -1
+    with pytest.raises(ModelUnavailable):
+        provider.select("Vanilla details", ["An approved sentence."])

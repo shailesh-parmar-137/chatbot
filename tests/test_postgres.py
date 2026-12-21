@@ -510,3 +510,108 @@ def test_retrieval_uses_only_current_enabled_project(isolated, owner, monkeypatc
         chat.ask(project, "Vanilla price", "en")
     model.embed.assert_not_called()
     model.select.assert_not_called()
+
+
+def test_answer_switch_retains_prices_and_sources(isolated, monkeypatch):
+    from app.providers.ollama import Ollama
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    monkeypatch.setattr(chat, "session", store.session)
+    record = dict(sample("25"), description="Light vanilla sponge.")
+    snapshot = store.begin_run(scope, "staging")
+    store.publish(scope, snapshot, [record], [[1, 0]], "embeddinggemma:" + "a" * 64)
+    selected = []
+
+    def local(method, path, **kwargs):
+        if (method, path) == ("GET", "tags"):
+            return {
+                "models": [
+                    {"name": "embeddinggemma:latest", "digest": "a" * 64},
+                    {"name": "llama3.2:latest", "digest": "b" * 64},
+                    {"name": "qwen3:4b", "digest": "c" * 64},
+                ]
+            }
+        name = kwargs["json"]["model"]
+        if (method, path) == ("POST", "embed"):
+            return {"model": name, "embeddings": [[1, 0]]}
+        assert (method, path) == ("POST", "chat")
+        selected.append(name)
+        return {"model": name, "done": True, "message": {"content": '{"index":0}'}}
+
+    monkeypatch.setattr(Ollama, "request", staticmethod(local))
+    prices = []
+    for name in ["llama3.2", "qwen3:4b"]:
+        monkeypatch.setenv("CHAT_MODEL", name)
+        profile = projects.runtime_model(project)
+        prices.append(chat.ask(profile, "Vanilla price", "en"))
+        details = chat.ask(profile, "Vanilla details", "en")
+        assert details["answer"].endswith(record["description"])
+    assert selected == ["llama3.2", "qwen3:4b"]
+    assert prices[0] == prices[1]
+    assert prices[0]["answer"].endswith("₹25.00")
+    assert prices[0]["citations"][0]["snapshot_id"] == str(snapshot)
+    assert len(store.recent_runs(scope)) == 1
+
+
+def test_offline_reindex_recovers_search(isolated, monkeypatch):
+    from app.knowledge.ingestion import reindex
+    from app.providers import ReindexRequired
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    monkeypatch.setattr(chat, "session", store.session)
+    old = store.begin_run(scope, "staging")
+    store.publish(scope, old, [sample("25")], [[1, 0]], "embeddinggemma:" + "a" * 64)
+    with store.session(scope) as conn:
+        base = store.active(conn, scope)
+    model = Mock(identity="ollama/embedding/embeddinggemma:latest@" + "b" * 64)
+    model.embed.return_value = [[0, 1, 0]]
+    monkeypatch.setattr(chat, "provider_for", lambda _: model)
+    with pytest.raises(ReindexRequired):
+        chat.ask(project, "Vanilla price", "en")
+    model.embed.assert_not_called()
+    new = reindex(scope, model)
+    assert new and new != old
+    reply = chat.ask(project, "Vanilla price", "en")
+    assert reply["snapshot_id"] == str(new)
+    assert reply["synced_at"] == base["synced_at"].isoformat()
+    assert reply["answer"].endswith("₹25.00")
+    assert reindex(scope, model) is None
+    assert [r["source"] for r in store.recent_runs(scope)] == ["reindex", "staging"]
+    model.select.assert_not_called()
+
+
+@pytest.mark.parametrize("race", [False, True])
+def test_reindex_preserves_active_snapshot_on_failure(isolated, race, monkeypatch):
+    from app.knowledge.ingestion import SyncFailure, reindex
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    base = store.begin_run(scope, "staging")
+    store.publish(scope, base, [sample("25")], [[1, 0]], "old")
+    expected = base
+
+    def embed(_):
+        if not race:
+            raise ValueError("invalid embedding")
+        return [[0, 1]]
+
+    def begin(target, source):
+        # A new import wins between reading the base and starting the rebuild.
+        nonlocal expected
+        if race:
+            expected = original_begin(target, "staging")
+            store.publish(target, expected, [sample("30")], [[1, 0]], "old")
+        return original_begin(target, source)
+
+    original_begin = store.begin_run
+    model = Mock(identity="new")
+    model.embed.side_effect = embed
+    monkeypatch.setattr(store, "begin_run", begin)
+    with pytest.raises(SyncFailure):
+        reindex(scope, model)
+    with store.session(scope) as conn:
+        assert store.active(conn, scope)["snapshot_id"] == expected
+    report = store.recent_runs(scope)[0]
+    assert report["source"] == "reindex" and report["status"] == "failed"
+    assert report["failure_code"] == ("publish" if race else "embed")

@@ -100,7 +100,7 @@ async function ask(question, choice, display = question) {
       } else { reply.appendChild(note); }
     }
   } catch {
-    reply.textContent = 'Could not load the local catalog. Check Ollama and the manual sync, then retry.';
+    reply.textContent = 'Could not verify an answer right now. Please retry in a moment.';
     reply.appendChild(option('Retry',question,choice));
   } finally {
     reply.classList.remove('pending');

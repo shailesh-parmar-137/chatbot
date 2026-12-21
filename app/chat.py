@@ -5,7 +5,8 @@ from uuid import UUID
 from app import store
 from app.database import session
 from app.projects import Project
-from app.provider import Provider, provider_for
+from app.provider import Provider, compatible, provider_for
+from app.providers import ReindexRequired
 from app.rag.answers import render, verify_citations
 from app.rag.retrieval import CatalogIndex, retrieve
 
@@ -44,8 +45,8 @@ def ask(
         if selected_slug is not None and selected_snapshot != snapshot["snapshot_id"]:
             raise ExpiredChoice("Expired catalog choice")
         provider = provider_for(project.models)
-        if provider.identity != snapshot["embedding_model"]:
-            raise ValueError("Reindex required")
+        if not compatible(snapshot["embedding_model"], provider.identity):
+            raise ReindexRequired
         index = store.Index(conn, snapshot)
         result = answer(
             question,

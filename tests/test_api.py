@@ -198,7 +198,40 @@ async def test_no_generation_or_source_lookup_on_technical_failure(
         "/v1/chat", json={"question": "vanilla details", "project_id": "winkies"}
     )
     assert response.status_code == 503
+    if failure == "mismatch":
+        assert "rebuild the local index" in response.json()["detail"]
     assert index.call_count == int(failure == "unreadable")
     provider.select.assert_not_called()
     provider.embed.assert_not_called()
     connector.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_visitor_cannot_override_model_or_destination(client, monkeypatch):
+    ask = Mock()
+    monkeypatch.setattr("app.main.ask", ask)
+    for key, value in [
+        ("provider", "unknown"),
+        ("model", "x:cloud"),
+        ("endpoint", "https://invalid.example"),
+    ]:
+        response = await client.post(
+            "/v1/chat",
+            json={"project_id": "winkies", "question": "Vanilla price", key: value},
+        )
+        assert response.status_code == 422
+    ask.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_local_model_failure_is_temporary(client, monkeypatch):
+    from app.providers import ModelUnavailable
+
+    monkeypatch.setattr(
+        "app.main.ask", Mock(side_effect=ModelUnavailable("private detail"))
+    )
+    response = await client.post(
+        "/v1/chat", json={"project_id": "winkies", "question": "Vanilla details"}
+    )
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Local model temporarily unavailable."}

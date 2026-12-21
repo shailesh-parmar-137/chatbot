@@ -91,21 +91,25 @@ def test_provider_switch_keeps_embedding_identity(name, monkeypatch):
     model = provider_for(
         Models.model_validate(PILOT.models.model_dump() | {"chat": name})
     )
-    request = Mock(
-        side_effect=[
-            {
-                "models": [
-                    {"name": "embeddinggemma:latest", "digest": "abc"},
-                    {"name": name if ":" in name else name + ":latest"},
-                ]
-            },
-            {"message": {"content": '{"index":0}'}},
+    answer_tag = name if ":" in name else name + ":latest"
+    tags = {
+        "models": [
+            {"name": "embeddinggemma:latest", "digest": "a" * 64},
+            {"name": answer_tag, "digest": "b" * 64},
         ]
-    )
-    monkeypatch.setattr(model, "request", request)
-    assert model.identity == "embeddinggemma:abc"
+    }
+
+    def local(method, path, **kwargs):
+        if method == "GET" and path == "tags":
+            return tags
+        assert (method, path) == ("POST", "chat")
+        assert kwargs["json"]["model"] == name
+        return {"model": name, "done": True, "message": {"content": '{"index":0}'}}
+
+    monkeypatch.setattr(model, "request", local)
+    assert model.identity == "ollama/embedding/embeddinggemma:latest@" + "a" * 64
+    assert model.answer_identity == f"ollama/answer/{answer_tag}@" + "b" * 64
     assert model.select("vanilla details", ["Light sponge."]) == 0
-    assert request.call_args.kwargs["json"]["model"] == name
 
 
 def test_import_rejects_extra_fields_before_embedding(monkeypatch):

@@ -17,6 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask
 from app.database import session
+from app.providers import ModelUnavailable, ReindexRequired
 from app.store import InvalidSnapshot, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
@@ -142,6 +143,12 @@ def chat(request: Request, query: Query):
             finally:
                 if current_profile().revision != profile.revision:
                     raise Unavailable
+        except ReindexRequired:
+            raise HTTPException(
+                503, "Search model changed. The operator must rebuild the local index."
+            ) from None
+        except ModelUnavailable:
+            raise HTTPException(503, "Local model temporarily unavailable.") from None
         except ExpiredChoice:
             raise HTTPException(
                 409, "Catalog changed. Ask again for current choices."
