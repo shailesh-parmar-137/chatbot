@@ -1,0 +1,38 @@
+# Local pilot. The connector owns the only approved read-only API paths.
+name = "Winkies"
+currency = "₹"
+connector = "synnnc_catalog"
+min_similarity = 0.20
+
+[scope]
+tenant_id = "winkies"
+project_id = "winkies"
+
+[models]
+provider = "ollama"
+embedding = "embeddinggemma"
+chat = "llama3.2"
+
+[aliases]
+"cakes" = "cake"
+"rolls" = "roll"
+"vanila" = "vanilla"
+"chocolate" = "choco"
+"केक" = "cake"
+"वनीला" = "vanilla"
+"वैनिला" = "vanilla"
+"वेनिला" = "vanilla"
+"वैनिलाः" = "vanilla"
+"नोवो" = "novo"
+"फिंगर" = "finger"
+"चॉकलेट" = "choco"
+"चोको" = "choco"
+"विंकीज" = "winkies"
+"स्विस" = "swiss"
+"रोल" = "roll"
+"स्ट्रॉबेरी" = "strawberry"
+"फ्रूट" = "fruit"
+"बटर" = "butter"
+"स्लाइस" = "slice"
+"मिनी" = "mini"
+"टी" = "tea"

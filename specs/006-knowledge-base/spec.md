@@ -65,6 +65,8 @@ Next valid copy mein product X removed hai aur Y ki price updated hai.
 
 ## Assumptions
 
+[Architecture decision](../003-core-architecture/spec.md) ke mutabik chatbot ke local PostgreSQL database mein pgvector embeddings ko project, snapshot, source passage aur search model ki identity ke saath store karenge. Nayi copy ke saare records aur embeddings validate hone ke baad hi woh active hogi.
+
 Pilot mein last successful snapshot local rahega. Older copies chat ke liye searchable nahi hongi. Long-term archival policy future decision hai.
 
 [Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.

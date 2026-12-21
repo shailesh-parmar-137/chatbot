@@ -1,10 +1,8 @@
-import json
-
 import httpx
 import pytest
 
-from app.store import load, publish
-from app.sync import collect
+from app.connectors.synnnc import collect
+from app.store import validate
 
 PRODUCT = {
     "name": "Novo Vanilla",
@@ -102,14 +100,19 @@ def test_bad_import(failure):
         collect(httpx.MockTransport(route))
 
 
-def test_failed_publication_preserves_data(tmp_path):
+def test_invalid_snapshot():
     doc = {"slug": "abc", "name": "ABC", "price": "", "pack": "", "description": ""}
-    publish([doc], [[1.0, 0.0]], "one", tmp_path)
-    before = load("one", tmp_path)
     for bad in ([], [[0, 0]], [[float("nan"), 1.0]]):
         with pytest.raises(ValueError):
-            publish([doc], bad, "one", tmp_path)
-    assert load("one", tmp_path) == before
+            validate([doc], bad, "one")
     with pytest.raises(ValueError):
-        load("two", tmp_path)
-    assert json.dumps(before)
+        validate([doc, dict(doc, slug="xyz")], [[1, 2], [1]], "one")
+    with pytest.raises(ValueError):
+        validate([dict(doc, private="test")], [[1, 0]], "one")
+
+
+def test_zero_price():
+    from app.connectors.synnnc import normalize
+
+    item = dict(PRODUCT, min_price=0)
+    assert normalize(item, item)["price"] == "0.00"

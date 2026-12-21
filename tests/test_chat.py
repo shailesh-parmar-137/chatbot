@@ -1,8 +1,16 @@
 import pytest
 
 from app.chat import answer
-from app.provider import Ollama
-from app.store import Index
+from app.projects import load_project
+
+
+class FakeIndex:
+    def __init__(self, data):
+        self.synced_at = data["synced_at"]
+        self.products = {p["slug"]: p for p in data["products"]}
+
+    def rank(self, vector):
+        return [(p, vector[0]) for p in self.products.values()]
 
 
 class Model:
@@ -20,7 +28,7 @@ class Model:
 
 @pytest.fixture
 def catalog():
-    return Index(
+    return FakeIndex(
         {
             "synced_at": "2026-12-20T00:00:00Z",
             "products": [
@@ -39,7 +47,6 @@ def catalog():
                     "pack": "75g",
                 },
             ],
-            "vectors": [[1.0, 0.0], [0.9, 0.1]],
         }
     )
 
@@ -94,7 +101,7 @@ def test_weak(catalog):
 def test_local_only(monkeypatch):
     monkeypatch.setenv("CHAT_MODEL", "model:cloud")
     with pytest.raises(ValueError):
-        Ollama()
+        load_project()
 
 
 def test_missing_price(catalog):
@@ -102,3 +109,22 @@ def test_missing_price(catalog):
     model = Model()
     assert answer("vanilla price", catalog, model)["status"] == "unavailable"
     assert model.calls == 0
+
+
+def test_weak_exact_match_cannot_borrow_a_variant_score(catalog):
+    catalog.products["short"] = dict(
+        catalog.products["vanilla"], slug="short", name="Novo"
+    )
+    catalog.rank = lambda _: [
+        (catalog.products["vanilla"], 0.9),
+        (catalog.products["short"], 0.01),
+    ]
+    assert answer("Novo price", catalog, Model())["status"] == "unavailable"
+
+
+def test_uncertain_variant_does_not_get_a_guessed_price(catalog):
+    catalog.rank = lambda _: [
+        (catalog.products["choc"], 0.95),
+        (catalog.products["vanilla"], 0.05),
+    ]
+    assert answer("Novo price", catalog, Model())["status"] == "unavailable"

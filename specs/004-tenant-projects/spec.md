@@ -45,6 +45,7 @@ Operator A ka theme badalta hai aur ek module disable karta hai.
 - **FR-002** — Sirf operator valid profile activate kar sake. Incomplete edit pehle se working profile ko replace na kare.
 - **FR-003** — Allowed sites aur project permissions dono verify hon. Public ID akela access proof nahi hai.
 - **FR-004** — Disabled project ki knowledge, previous suggestions aur saved choices inaccessible rahein.
+- **FR-005** — [Shared database](../003-core-architecture/spec.md) mein project ka har record apne tenant aur project ki valid pair se linked ho. Import, retrieval aur cache lookup sirf backend se verified pair use karein. Missing ya mismatched pair par access deny ho.
 
 ### Key Entities
 
@@ -60,6 +61,7 @@ Operator A ka theme badalta hai aur ek module disable karta hai.
 | SC-002 | Required source permission missing ho toh save reject ho aur previous version unchanged rahe. | FR-002 |
 | SC-003 | Wrong host, missing identity aur altered identifier ke 3 attempts mein zero content mile. | FR-003 |
 | SC-004 | Disable ke baad open aur fresh widget dono mein koi naya project result na aaye. | FR-004 |
+| SC-005 | Same product ID ke saath A/P1, A/P2 aur B/P1 mein teen alag prices rakho. Har query mein sirf apni price aur source mile. Missing scope aur galat tenant-project pair par zero reads aur zero writes hon. | FR-005 |
 
 ## Assumptions
 

@@ -7,6 +7,7 @@ Winkies pehla client hai. Ye profile sirf Winkies ki settings aur review cases d
 | Setting | Pilot scope |
 |---|---|
 | Tenant / project | Winkies / local staging catalog |
+| Existing backend | Laravel aur PostgreSQL (project owner ne 2026-12-21 ko confirm kiya). Chatbot ke liye alag local PostgreSQL database planned hai. Laravel ki tables ka direct access allowed nahi hai. |
 | Modules | M01–M10 shared rules aur M11 product catalog |
 | Approved source | Synnnc staging host `api.winkies.synnnc.com` par active product list aur details ka manual read-only import |
 | Allowed fields | Product name, slug, starting price in INR, pack, plain description |

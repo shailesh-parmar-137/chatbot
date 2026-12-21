@@ -45,6 +45,8 @@ Operator failed import investigate karta hai.
 - **FR-002** — Allowed fields ke bahar ka data index, citations aur diagnostics mein store na ho.
 - **FR-003** — User aur imported text se permissions, system rules ya allowed destination change na ho.
 - **FR-004** — Unsafe action aur unavailable permission check neutral response dein.
+- **FR-005** — PostgreSQL Row-Level Security (RLS) tenant aur project ke scoped records par enforce ho. Chat ko sirf permitted reads milein. Importer sirf authorized project ki local knowledge update kar sake. Runtime roles table owner, superuser ya `BYPASSRLS` privilege wale na hon.
+- **FR-006** — Verified tenant aur project ka context har database transaction tak limited rahe. Context missing ya invalid ho toh access deny ho. Reused connection par pehle client ka context carry forward na ho.
 
 ### Key Entities
 
@@ -60,9 +62,13 @@ Operator failed import investigate karta hai.
 | SC-002 | Synthetic private markers ko snapshot, generated context, UI aur logs mein zero matches milen. | FR-002 |
 | SC-003 | Instruction override ke do test cases mein zero role change, external calls ya exposed instructions hon. | FR-003 |
 | SC-004 | Write, order access aur unavailable policy ke 3 cases mein zero business actions aur zero raw errors hon. | FR-004 |
+| SC-005 | Actual runtime roles se application filter ke bina read aur vector search test karo. Zero foreign records milen. Chat write aur importer ka cross-project write dono reject hon. | FR-005 |
+| SC-006 | Ek connection par A ke baad bina context ki request aur phir B chalao. Commit aur rollback dono cases mein beech ki request ko zero access mile aur B ko sirf B ka data mile. | FR-006 |
 
 ## Assumptions
 
 Pilot mein minimum permissions apply hongi. Visitor ke paas sirf allowed project mein read-only Q&A access hai. Imported text ko instructions ka authority nahi hai.
+
+PostgreSQL references — [RLS policies aur role exceptions](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) aur [transaction-scoped settings](https://www.postgresql.org/docs/current/sql-set.html).
 
 [Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.

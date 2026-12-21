@@ -23,6 +23,33 @@ ollama pull embeddinggemma
 ollama pull llama3.2
 ```
 
+## Local PostgreSQL 18 + pgvector
+
+Ubuntu mein PostgreSQL 18 ke server aur client binaries installed hone chahiye. Project folder se apne normal Linux user ke saath ye commands chalao. Docker aur sudo ki zarurat nahi hai.
+
+```bash
+./scripts/local-postgres.sh setup    # Pehli baar database aur extension taiyar karo
+./scripts/local-postgres.sh migrate  # Existing pgvector setup ko upgrade karne ke liye
+./scripts/local-postgres.sh start    # Reboot ke baad start karo
+./scripts/local-postgres.sh status
+./scripts/local-postgres.sh verify   # Expected closest match is vanilla
+./scripts/local-postgres.sh psql     # Local admin console. Exit with \q
+```
+
+Kaam khatam hone par `./scripts/local-postgres.sh stop` se sirf project ka instance band hoga. Setup Ubuntu ka `postgresql-18-pgvector` package download karke project mein extract karta hai. Pehli baar package download ke liye network chahiye. Database files, extension aur logs Git se excluded `storage/postgres18/` mein hain.
+
+`chatbot_db` private Unix socket `storage/postgres18/.s.PGSQL.55432` par available hai. TCP listener aur system instance par koi dependency nahi hai. Console ka owner database admin hai. FastAPI ka `chatbot_reader` sirf active project ki current copy read karta hai. Manual refresh `chatbot_importer` se hota hai. Local Linux user ki peer mapping in dono roles ko allow karti hai. App ko database owner ki permissions nahi chahiye. Yeh local development configuration hai.
+
+### Purani local copy ka migration
+
+Agar pehle wale prototype ka `storage/winkies/current` aur snapshot file maujood hain, ek baar ye command chalao. Ye offline import old timestamp aur embedding identity preserve karta hai. Existing active snapshot ko overwrite nahi karta.
+
+```bash
+.venv/bin/python -m app.import_snapshot
+```
+
+Fresh clone par local data Git mein nahi aata. Pehli copy banane ke liye manual staging import use karo.
+
 ## Manual import
 
 Sirf jab naya staging data chahiye tab ye command chalao. Pehle se local snapshot hai toh app chalane ke liye sync repeat mat karo.
@@ -31,7 +58,7 @@ Sirf jab naya staging data chahiye tab ye command chalao. Pehle se local snapsho
 .venv/bin/python -m app.sync
 ```
 
-Importer sirf Synnnc staging host par paginated product list aur active product details GET karta hai. Redirects aur response mein aaye URLs follow nahi karta. Business API ko kuch write nahi karta. Local snapshots `storage/winkies/<version>/snapshot.json` mein rehte hain. Sirf complete import par `current` pointer update hota hai. Purane snapshots local disk par rehte hain. App kisi doosre project ki .env read nahi karta.
+Importer sirf Synnnc staging host par paginated product list aur active product details GET karta hai. Redirects aur response mein aaye URLs follow nahi karta. Business API ko kuch write nahi karta. Snapshot, product records aur vectors ek transaction mein publish hote hain. Failure par last successful snapshot active rehta hai. Purani versions private database mein rehti hain. Operator `./scripts/local-postgres.sh psql -c "SELECT source,status,started_at,finished_at,failure_code FROM chatbot.sync_runs ORDER BY started_at DESC LIMIT 5"` se import status dekh sakta hai. App kisi doosre project ki .env read nahi karta.
 
 ## Chat chalao
 
@@ -50,13 +77,22 @@ Open http://127.0.0.1:8010/ and try these questions.
 
 Chat ke time server sirf loopback Ollama aur local snapshot use karta hai. Har chat request independent hai. Product ka naam question mein include karo. Snapshot price current offer ya stock ki guarantee nahi hai.
 
-## Code ka flow
+## Backend modules
 
-1. `app/sync.py` normalizes the staging product responses. Only name, slug, starting price, pack and plain description survive.
-2. `app/provider.py` embeds each record with local EmbeddingGemma. `app/store.py` stores vectors with model digest and UTC time. Chat builds an in-memory Chroma collection from this snapshot. A changed digest requires another sync.
-3. `app/chat.py` recognizes supported fields and product terms, then ranks by vector similarity. The 0.20 cutoff is an initial heuristic. Name matching deliberately rejects unfamiliar wording. Multiple plausible names are shown as choices.
-4. Starting prices and packs come directly from records. For a description, Llama 3.2 selects a sentence from retrieved text. The server checks the index and displays only that source sentence. Descriptions retain the original language. Hindi and Hinglish support covers common phrases and product aliases. No general chat, live stock, order lookup, database writes or on-demand business API calls.
-5. `app/main.py` serves the widget and /v1/chat. /health reports whether a snapshot pointer exists. A 503 can mean a missing snapshot, an Ollama problem or an incompatible embedding digest.
+Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing project ID confirm karta hai. Tenant, source aur model ki selection server par hoti hai.
+
+| Module | Responsibility |
+|---|---|
+| [Project profile](projects/winkies.toml) · [validation](app/projects.py) | Winkies IDs, currency, aliases, local model tags aur similarity cutoff. Settings restart par load hoti hain. |
+| [Manual sync](app/sync.py) · [connector](app/connectors/synnnc.py) | Sirf approved Synnnc staging reads. Chat server connector load nahi karta. |
+| [Ingestion](app/knowledge/ingestion.py) | Normalized fields validate karo, embeddings banao aur complete snapshot publish karo. Connector configuration omit karne par manual sync unavailable rahega. |
+| [Database](app/database.py) · [store](app/store.py) | Har transaction mein tenant aur project set karo. RLS aur active version ke andar exact cosine search hoti hai. |
+| [Provider](app/provider.py) · [Ollama](app/providers/ollama.py) | Embedding aur excerpt selection alag interfaces hain. Installed local tags check hote hain. Embedding digest badle toh manual refresh chahiye. |
+| [Retrieval](app/rag/retrieval.py) | Product terms, exact identity aur similarity check. 0.20 initial heuristic hai. Unsupported wording par unavailable aa sakta hai. |
+| [Answers](app/rag/answers.py) · [chat](app/chat.py) | Source se price, pack ya validated description sentence milta hai. Description original language mein rehti hai. Snapshot badle toh stale answer rok diya jata hai. |
+| [HTTP service](app/main.py) | Widget, `POST /v1/chat` aur `GET /health`. Health storage, date aur count dikhata hai. Ollama readiness separately check karo. |
+
+Current rollout mein sirf Winkies aur local Ollama enabled hain. Doosra project enable karne ke liye trusted profile, reviewed connector mapping, database membership aur isolation tests chahiye. Sirf browser mein project ID change karne se access nahi milega. See [003 technical plan](specs/003-core-architecture/plan.md).
 
 ## Reuse on another local site
 
@@ -68,7 +104,7 @@ Add this tag to a local HTTP page on localhost or 127.0.0.1 that permits scripts
 
 The frame isolates styles and sends requests to its own origin. No Laravel source, user token or browser API key is needed. This is a local preview for one catalog. No edits were made to existing sites. Do not put a loopback URL on a public site. Public WordPress or Next.js deployment needs an approved HTTPS service, access controls and a reviewed origin policy.
 
-The current adapter uses Ollama. Set CHAT_MODEL=qwen3:4b when starting the API to use that installed local model instead of llama3.2. For a different provider implement the Provider protocol and wire it into sync and chat. For another project add a connector, isolated storage, a server-owned project identity, product vocabulary and branding. A project ID alone grants no access to other catalogs.
+The current adapter uses Ollama. Set CHAT_MODEL=qwen3:4b when starting the API to use that installed local model instead of llama3.2. The optional CHAT_MODEL environment variable overrides the project chat model for this process. Additional adapters require a reviewed entry in the provider factory and profile validation. Profiles cannot specify arbitrary model endpoints or source URLs.
 
 ## Verify
 
@@ -76,10 +112,10 @@ The current adapter uses Ollama. Set CHAT_MODEL=qwen3:4b when starting the API t
 .venv/bin/python -m pytest -q
 .venv/bin/ruff check app tests
 node tests/widget.test.mjs
-.specify/scripts/bash/check-prerequisites.sh --require-spec --require-tasks --include-tasks --json
+TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-Tests use synthetic fixtures, temporary storage and a simulated DOM. With the local service running, the separate smoke test checks seven cases against the current Winkies snapshot without triggering a sync.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks seven cases against the current Winkies snapshot without triggering a sync.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

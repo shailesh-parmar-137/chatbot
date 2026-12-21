@@ -63,6 +63,8 @@ Do sizes ke liye same product name aur alag prices hain.
 
 ## Assumptions
 
+[Architecture decision](../003-core-architecture/spec.md) ke mutabik pgvector search sirf chatbot ke local PostgreSQL database mein hogi. Sirf authorized project ke active snapshot aur compatible search model ki embeddings eligible hongi. Search unavailable ho toh Laravel database, staging API ya cloud se fallback answer nahi liya jayega.
+
 Har domain apne aliases aur allowed fields define karega. Similarity cutoff evaluation set se decide hoga. Koi universal threshold assume nahi kiya gaya.
 
 [Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.

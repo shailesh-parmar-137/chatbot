@@ -1,33 +1,25 @@
 import re
-from contextlib import asynccontextmanager
 from pathlib import Path
 from threading import Lock
 from typing import Literal
 
 import httpx
+import psycopg
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.chat import answer
-from app.provider import Ollama
-from app.store import PROJECT, Index, load, root
+from app.chat import ask
+from app.database import session
+from app.projects import PILOT
+from app.store import active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LOCAL = r"http://(?:127\.0\.0\.1|localhost)(?::[0-9]+)?"
 
 
-@asynccontextmanager
-async def lifespan(app):
-    app.state.index = None
-    app.state.version = None
-    yield
-    if app.state.index is not None:
-        app.state.index.close()
-
-
-app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 lock = Lock()
 
@@ -56,26 +48,29 @@ class Query(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"project_id": PROJECT, "snapshot_present": (root() / "current").is_file()}
+    try:
+        with session(PILOT.scope) as conn:
+            snapshot = active(conn, PILOT.scope)
+        return {
+            "project_id": PILOT.scope.project_id,
+            "snapshot_present": bool(snapshot),
+            "storage": "pgvector",
+            "synced_at": snapshot["synced_at"] if snapshot else None,
+            "product_count": snapshot["product_count"] if snapshot else 0,
+        }
+    except (ValueError, psycopg.Error):
+        raise HTTPException(503, "Local catalog database unavailable.") from None
 
 
 @app.post("/v1/chat")
 def chat(query: Query):
-    if query.project_id != PROJECT:
+    if query.project_id != PILOT.scope.project_id:
         raise HTTPException(404, "Unknown project")
     with lock:
         try:
-            version = (root() / "current").read_text()
-            provider = Ollama()
-            key = (version, provider.identity)
-            if app.state.version != key:
-                fresh = Index(load(provider.identity))
-                if app.state.index is not None:
-                    app.state.index.close()
-                app.state.index = fresh
-                app.state.version = key
-            return answer(query.question, app.state.index, provider, query.language)
+            return ask(PILOT, query.question, query.language)
         except (
+            psycopg.Error,
             httpx.HTTPError,
             ValueError,
             KeyError,
@@ -85,7 +80,7 @@ def chat(query: Query):
             IndexError,
         ):
             raise HTTPException(
-                503, "Check local Ollama models and run the manual catalog sync."
+                503, "Check local PostgreSQL, catalog snapshot and Ollama models."
             ) from None
 
 

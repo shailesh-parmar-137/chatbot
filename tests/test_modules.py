@@ -1,0 +1,130 @@
+"""Contract tests use local doubles and never contact a business service."""
+
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from app import chat, store
+from app.connectors import connector_for
+from app.knowledge.ingestion import refresh
+from app.projects import PILOT, Models, Project, Scope
+from app.provider import provider_for
+
+ITEM = dict(
+    name="Vanilla Cake",
+    slug="vanilla",
+    price="20.00",
+    pack="",
+    description="Light sponge.",
+)
+
+
+def test_scoped_vocabulary_and_currency():
+    other = Project.model_validate(
+        PILOT.model_dump()
+        | {
+            "name": "Example",
+            "currency": "€",
+            "aliases": {"sponge": "cake"},
+            "scope": {"tenant_id": "test", "project_id": "demo"},
+            "connector": None,
+        }
+    )
+    model = Mock()
+    model.embed.return_value = [[1, 0]]
+    idx = SimpleNamespace(
+        synced_at="test", products={"vanilla": ITEM}, rank=lambda _: [(ITEM, 0.9)]
+    )
+    assert (
+        "€20.00"
+        in chat.answer("example sponge price", idx, model, project=other)["answer"]
+    )
+    assert (
+        chat.answer("example sponge price", idx, model, project=PILOT)["status"]
+        == "unavailable"
+    )
+    model.select.assert_not_called()
+    with pytest.raises(ValueError):
+        connector_for(other)
+    with pytest.raises(ValueError):
+        connector_for(other.model_copy(update={"connector": PILOT.connector}))
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    [
+        {"provider": "cloud"},
+        {"chat": "llama3.2:cloud"},
+        {"embedding": "unknown"},
+        {"endpoint": "https://invalid.example"},
+    ],
+)
+def test_reject_unapproved_models(unsafe):
+    with pytest.raises(ValueError):
+        Models.model_validate(PILOT.models.model_dump() | unsafe)
+
+
+def test_local_model_guard(monkeypatch):
+    model = provider_for(PILOT.models)
+    remote = Mock(
+        return_value={
+            "models": [{"name": "embeddinggemma:latest", "remote_host": "example"}]
+        }
+    )
+    monkeypatch.setattr(model, "request", remote)
+    with pytest.raises(ValueError):
+        model.embed(["example"])
+    remote.assert_called_once_with("GET", "tags")
+
+
+@pytest.mark.parametrize("name", ["llama3.2", "qwen3:4b"])
+def test_provider_switch_keeps_embedding_identity(name, monkeypatch):
+    model = provider_for(
+        Models.model_validate(PILOT.models.model_dump() | {"chat": name})
+    )
+    request = Mock(
+        side_effect=[
+            {
+                "models": [
+                    {"name": "embeddinggemma:latest", "digest": "abc"},
+                    {"name": name if ":" in name else name + ":latest"},
+                ]
+            },
+            {"message": {"content": '{"index":0}'}},
+        ]
+    )
+    monkeypatch.setattr(model, "request", request)
+    assert model.identity == "embeddinggemma:abc"
+    assert model.select("vanilla details", ["Light sponge."]) == 0
+    assert request.call_args.kwargs["json"]["model"] == name
+
+
+def test_import_rejects_extra_fields_before_embedding(monkeypatch):
+    monkeypatch.setattr(store, "begin_run", lambda scope, source: 1)
+    failed = Mock()
+    monkeypatch.setattr(store, "fail_run", failed)
+    embedder = Mock()
+    with pytest.raises(ValueError):
+        refresh(PILOT.scope, lambda: [dict(ITEM, extra="private")], embedder)
+    failed.assert_called_once_with(PILOT.scope, 1, "collect")
+    embedder.embed.assert_not_called()
+
+
+def test_changed_snapshot_aborts_answer(monkeypatch):
+    snapshot = {"embedding_model": "test"}
+    monkeypatch.setattr(chat, "session", nullcontext)
+    monkeypatch.setattr(store, "active", Mock(side_effect=[snapshot, None]))
+    monkeypatch.setattr(
+        chat, "provider_for", lambda _: SimpleNamespace(identity="test")
+    )
+    monkeypatch.setattr(store, "Index", lambda *_: None)
+    monkeypatch.setattr(chat, "answer", lambda *_args, **_kwargs: {"answer": "stale"})
+    with pytest.raises(ValueError, match="Snapshot changed"):
+        chat.ask(PILOT, "vanilla price", "en")
+
+
+def test_invalid_scope_rejected():
+    with pytest.raises(ValueError):
+        Scope(tenant_id="", project_id="example")

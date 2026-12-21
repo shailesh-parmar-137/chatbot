@@ -12,6 +12,30 @@ Platform owner ek hi chatbot core ko alag businesses ke liye use kar sake. Brand
 | Master requirements | FR-001, FR-002, FR-004, FR-005, FR-008, FR-009, FR-010, FR-011, FR-012 |
 | Scope ke bahar | Live deployment, customer onboarding portal, billing aur source data edits. |
 
+## Clarifications
+
+### Session 2026-12-21
+
+**Backend architecture — Option B, Modular Monolith (confirmed).** Chatbot ka backend ek application ke roop mein release hoga. Project access, data import, knowledge base, retrieval, answer verification aur model providers ki responsibilities alag modules mein rahengi. Har module doosre module ka kaam uske defined interface se use karega.
+
+- Operator manual import alag command se chala sakega. Sirf importer ko approved staging source padhne ki permission hogi. Chat local snapshot se jawab dega.
+- Website widget aur local Ollama apne existing roles mein rahenge. Pilot mein ek active Winkies project hoga.
+- Module boundaries ko ek hi backend release mein test karenge. Acceptance check SC-002 verify karega ki sync fail hone par bhi chat business source ko call nahi karta.
+
+**Chatbot database — Option B, PostgreSQL (confirmed).** Pilot ke liye local PostgreSQL mein chatbot ki project settings aur sync status rakhenge. Chatbot sirf apne records manage karega. Catalog import ke liye approved staging API ke read-only rules apply honge. Laravel ki business tables ka direct access scope se bahar hai.
+
+**Local development — Native Linux (confirmed).** Docker optional hai. Local pilot ke liye [project setup script](../../scripts/local-postgres.sh) private PostgreSQL 18 instance aur pgvector ke saath `chatbot_db` taiyar karti hai. Existing system cluster alag rahega.
+
+**Future hosting proposal** — [Winkies profile](../002-chatbot-platform/projects/winkies.md) ke mutabik Laravel backend bhi PostgreSQL use karta hai. Hosting permissions aur capacity allow karein toh usi PostgreSQL server par chatbot ke liye alag database aur restricted user rakh sakte hain. Hosting arrangement abhi finalize nahi hua hai. Deployment ke liye chatbot ki settings migrate karenge aur approved target source se knowledge dobara build karenge.
+
+**Vector storage aur search — Option B, PostgreSQL + pgvector (confirmed).** Chatbot ke apne local PostgreSQL database mein embeddings store aur search karne ke liye pgvector use karenge. [Knowledge base](../006-knowledge-base/spec.md) snapshot publish karega aur [retrieval](../007-rag-retrieval/spec.md) usi project ki active copy mein search karega. Local pilot ab pgvector use karta hai. Purane ChromaDB prototype ki saved copy [offline import](../../app/import_snapshot.py) se migrate hoti hai. Future deployment par target database mein pgvector availability aur permissions verify karni hongi.
+
+**Multi-tenancy — Option A, shared PostgreSQL + Row-Level Security (confirmed).** Future clients chatbot ka PostgreSQL database share kar sakenge. Laravel ka business database alag rahega. Tenant ke records par `tenant_id` aur har project ke records par `tenant_id` ke saath `project_id` bhi required hoga. Ye rule snapshots, passages aur pgvector embeddings par bhi apply hoga.
+
+Backend har operation ke liye [approved tenant aur project](../004-tenant-projects/spec.md) verify karega. Database ki [Row-Level Security policies](../012-privacy-safety/spec.md) usi scope mein read aur permitted import writes allow karengi. Pilot mein sirf Winkies active rahega.
+
+**Abhi open decision** — Future hosting arrangement.
+
 ## User Scenarios & Testing
 
 ### User Story 1 — Project ke hisaab se configure karna (P1)
