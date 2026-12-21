@@ -22,6 +22,8 @@ class Selector(Protocol):
 
 
 class Provider(Embedder, Selector, Protocol):
+    def choose_faq(self, question: str, titles: list[str]) -> int: ...
+
     @property
     def answer_identity(self) -> str: ...
 

@@ -839,3 +839,29 @@ def test_public_sections_share_catalog_scope_integrity_and_reindex(isolated, own
     )
     with store.session(scope) as conn, pytest.raises(store.InvalidSnapshot):
         store.active(conn, scope)
+
+
+def test_removed_page_and_failed_publication(isolated):
+    from app.knowledge.ingestion import SyncFailure, refresh
+    from app.knowledge.sections import Section
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    model = Mock(identity="v1")
+    model.embed.side_effect = lambda texts: [[1, 0] for _ in texts]
+    faq = Section(slug="faqs", title="Where?", body="At the bakery.")
+    batch = CatalogBatch([sample("20")], Counts(1, 1, 0), (faq,))
+    refresh(scope, lambda: batch, model)
+    model.embed.side_effect = lambda texts: [[1, 0], [1, 2, 3]]
+    with pytest.raises(SyncFailure):
+        refresh(scope, lambda: batch, model)
+    with store.session(scope) as conn:
+        idx = store.Index(conn, store.active(conn, scope))
+        assert idx.sections() == [faq]
+    model.embed.side_effect = lambda texts: [[1, 0] for _ in texts]
+    refresh(scope, lambda: CatalogBatch(batch.products, batch.counts), model)
+    with store.session(scope) as conn:
+        current = store.Index(conn, store.active(conn, scope))
+        assert current.snapshot_id != idx.snapshot_id
+        assert (
+            current.sections() == [] and current.rank_sections([1, 0], ["faqs"]) == []
+        )

@@ -165,6 +165,7 @@ def collect(transport=None, *, include_site=False) -> CatalogBatch:
         rows, counts = _listing(client)
         products = []
         sections = []
+        report = []
         for row in rows:
             details = _data(
                 client.get("get-product-details", params={"slug": row["slug"]})
@@ -196,5 +197,5 @@ def collect(transport=None, *, include_site=False) -> CatalogBatch:
         if include_site:
             from app.connectors.pages import collect_pages
 
-            sections.extend(collect_pages(client))
-    return CatalogBatch(products, counts, tuple(sections))
+            sections.extend(collect_pages(client, report=report))
+    return CatalogBatch(products, counts, tuple(sections), tuple(report))

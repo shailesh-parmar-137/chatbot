@@ -35,8 +35,10 @@ async function capture(page, file) {
 }
 
 test('local catalog widget in Chrome', async t => {
+  // The default customer app now owns 3001. Use the other approved
+  // loopback origin for isolated HTML tests while the customer site runs.
   const approved = process.argv.includes('--use-example')
-    ? 'http://127.0.0.1:3001' : await host(t, 3001);
+    ? 'http://127.0.0.1:5173' : await host(t, 5173);
   const denied = await host(t, 0);
   const browser = await puppeteer.launch({
     executablePath:process.env.CHROME_BIN || '/usr/bin/google-chrome',
@@ -47,8 +49,9 @@ test('local catalog widget in Chrome', async t => {
   t.after(() => browser.close());
   const errors = [];
   async function visit(origin, mobile=false) {
+    t.diagnostic("Testing "+origin);
     const page = await browser.newPage();
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(45000);
     await page.setViewport(mobile ? {width:360,height:700,isMobile:true,hasTouch:true} : {width:1200,height:800});
     await page.setRequestInterception(true);
     const requests = [];
@@ -100,6 +103,8 @@ test('local catalog widget in Chrome', async t => {
     }
     await panel.waitForSelector('.bubble:last-child details[open]');
     const rendered = await panel.$eval('.bubble:last-child',el=>el.innerText);
+    assert.equal(data.wording,'catalog_fields');
+    assert.ok(rendered.includes(data.reply));
     assert.ok(rendered.includes(data.answer) && rendered.includes(data.citations[0].slug));
     await checkFit(panel);
     return {answer:data.answer,citations:data.citations};

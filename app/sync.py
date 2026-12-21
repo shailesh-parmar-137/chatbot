@@ -48,13 +48,24 @@ def main(argv=None):
         if args.history:
             history(project.scope)
             return
+        collect = connector_for(project)
+        report = []
+
+        def collect_with_report():
+            batch = collect()
+            if "description" in project.allowed_fields:
+                report.extend(batch.page_report)
+            return batch
+
         counts = refresh(
             project.scope,
-            connector_for(project),
+            collect_with_report,
             provider_for(project.models),
             allowed_fields=project.allowed_fields,
         )
         print("Published", summary(counts))
+        for line in report:
+            print(line)
     except SyncFailure as exc:
         parser.exit(1, f"{exc}\n")
     except (Exception, KeyboardInterrupt):

@@ -123,15 +123,15 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <div class="lane">
 <div class="tag">B &nbsp; / &nbsp; Customer chat</div><h2>Jawab kaise milta hai?</h2>
 <div class="step"><b>1 &nbsp; Widget sawaal bhejta hai</b>FastAPI site aur project check karta hai. Order aur update requests ruk jaati hain.</div>
-<div class="step"><b>2 &nbsp; Local search hoti hai</b>Naam aur pack filter ke baad pgvector sawaal aur product ke vectors milata hai.</div>
+<div class="step"><b>2 &nbsp; Local search hoti hai</b>pgvector product ya public page dhoondhta hai. FAQ ki wording alag ho toh Llama matching title bhi check karta hai.</div>
 <div class="step"><b>3 &nbsp; Product ka match check hota hai</b>Budget aur minimum price ke liye saved products compare hote hain.</div>
-<div class="step"><b>4 &nbsp; Source verify hota hai</b>Backend product aur data version verify karke jawab, naam, slug aur date dikhata hai.</div>
+<div class="step"><b>4 &nbsp; Source verify hota hai</b>Backend saved facts aur data version check karta hai. Source mein naam, slug aur date dekho.</div>
 </div></div>
 <div class="db"><h3>PostgreSQL + pgvector &nbsp; / &nbsp; Chatbot ka apna database</h3><p>Sync yahan data save karta hai. Chat isi copy ko padhti hai. Chat ke dauran staging API, live API aur Laravel ki business tables par koi request nahi jaati.</p></div>
 <h2>AI kya karta hai?</h2>
 <div class="duo">
 <p><strong>Price aur pack</strong><br>Backend saved fields se starting price aur pack dikhata hai. Missing pack ko guess nahi karta.</p>
-<p><strong>Description</strong><br>Llama 3.2 approved sentences mein se ek chunta hai. Backend original wording dikhata hai.</p>
+<p><strong>Description aur FAQ</strong><br>Llama sentence ya FAQ title chunta hai. Approved English text original wording mein dikhta hai.</p>
 </div>
 <div class="note rose"><strong>114 examples par intent classifier train hua.</strong> Ye sawaal samajhne mein madad karta hai. Llama unchanged hai. Product facts manual sync se update hote hain.</div>
 </main>
@@ -142,7 +142,7 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <main>
 <div class="kicker">03 &nbsp; / &nbsp; Khud verify karo</div>
 <h1>Ek sawaal, do flavours</h1>
-<p class="lede">Isi PC par <a href="http://127.0.0.1:5173/">Winkies preview</a> kholo. Neeche ka example 21 Dec 2026 ki saved staging copy ka hai. Aaj ki live price alag ho sakti hai.</p>
+<p class="lede">Isi PC par <a href="http://localhost:3001/">Winkies preview</a> kholo. Neeche ka example 21 Dec 2026 ki saved staging copy ka hai. Aaj ki live price alag ho sakti hai.</p>
 <div class="bubble user">Novo ki price?</div>
 <div class="bubble">Kaunsa product chahiye?<br><span class="choice">Vanilla</span><span class="choice">Choco</span><small>Widget mein dono products ke full names milenge.</small></div>
 <div class="bubble user">Vanilla select kiya</div>
@@ -154,6 +154,7 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <tbody>
 <tr><td>Choco Swiss Roll kitne gram ka hai?</td><td>165GM aur product ka source.</td></tr>
 <tr><td>Novo Vanilla ki price aur pack kya hai?</td><td>Starting price ₹150.00 aur pack 198GM.</td></tr>
+<tr><td>Winkies ke cake kaha bante hai?</td><td>Manufacturing FAQ aur uska source dekho.</td></tr>
 <tr><td>Mango cheesecake price</td><td>Verified match nahi mila toh amount nahi aayega.</td></tr>
 <tr><td>Update Novo Vanilla price</td><td>Request reject hogi. Business data nahi badlega.</td></tr>
 </tbody></table>
@@ -175,7 +176,7 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <div class="steps">
 <div class="item"><div><h3>Pehle product answers review karo</h3><p>Common sawaal, spelling, pack aur amount test karo. Wrong answer, missing data aur unsupported request ki alag lists banao. Product facts mein gap ho toh source owner se verify karao.</p></div></div>
 <div class="item"><div><h3>Source aur hosting approve karo</h3><p>Live source abhi enabled nahi hai. Hosting par Laravel ke saath PostgreSQL server share karna possible ho sakta hai. Chatbot ka database aur permissions alag rakho. Capacity, pgvector aur model hosting pehle check karo.</p></div></div>
-<div class="item"><div><h3>Test site par widget verify karo</h3><p>HTTPS, approved domain, access controls, request limits, load aur rollback test karo. Abhi <a href="http://127.0.0.1:3001/">local embed example</a> hai. Public WordPress installation Phase 022 mein planned hai. Live rollout alag approval ke baad hoga.</p></div></div>
+<div class="item"><div><h3>Test site par widget verify karo</h3><p>HTTPS, approved domain, access controls, request limits, load aur rollback test karo. Abhi <a href="http://localhost:3001/?chat=open">local Winkies chat</a> hai. Public WordPress installation Phase 022 mein planned hai. Live rollout alag approval ke baad hoga.</p></div></div>
 </div>
 <h2>FAQ ka alag demo kaise chalega?</h2>
 <p>Ollama aur EmbeddingGemma ready hon toh isi folder se chalao. Demo fictional policies aur 21 Dec 2026 ki fixed date use karta hai.</p>

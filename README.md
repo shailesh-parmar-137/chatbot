@@ -2,11 +2,11 @@
 
 Reusable local RAG chatbot. Winkies is the first staging catalog.
 
-[Open local preview](http://127.0.0.1:8010/) · [Embed example](http://127.0.0.1:3001/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [19 modules aur specs](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
+[Open local preview](http://127.0.0.1:8010/) · [Ask Winkies](http://localhost:3001/?chat=open) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [19 modules aur specs](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
 
 ## Winkies conversation pilot
 
-[Local Winkies site](http://127.0.0.1:5173/) · [Training, manual test aur measured results](specs/002-chatbot-platform/results.md) · [Code audit](specs/002-chatbot-platform/audit.md) · [023–032 roadmap](specs/002-chatbot-platform/roadmap.md)
+[Local Winkies site](http://localhost:3001/) · [Training, manual test aur measured results](specs/002-chatbot-platform/results.md) · [Code audit](specs/002-chatbot-platform/audit.md) · [023–032 roadmap](specs/002-chatbot-platform/roadmap.md)
 
 114 synthetic sawaalon par local intent classifier train hua. Llama 3.2 aur EmbeddingGemma unchanged hain. Chat mein `₹100 tak chocolate dikhao`, phir `Inme sabse sasta konsa hai?`, phir `Uska weight?` poochho. Prices aur packs local PostgreSQL ki approved staging copy se milte hain. Fresh clone mein classifier weights nahi hote. [Training aur activation steps](specs/002-chatbot-platform/results.md#reproduce-ya-rollback) dekho.
 
@@ -32,7 +32,11 @@ flowchart TD
     K -->|Original sawaal + signed choice| G
     J -->|Price ya pack| L["Saved fields se values lo"]
     J -->|Description| M["Llama 3.2 approved sentence chunta hai"]
-    J -->|Public page| O
+    J -->|Public page| S["Poore sawaal ka vector aur section heading check karo"]
+    S -->|FAQ paraphrase| T["Ollama se matching FAQ title verify karao"]
+    T -->|Match| O
+    T -->|Mismatch| N
+    S -->|Verified excerpt| O
     J -->|Unmatched ya budget follow-up| Q["Local intent classifier + product aur amount checks"]
     Q -->|Budget ya minimum| R["Saved catalog mein starting prices compare karo"]
     R --> O
@@ -111,7 +115,7 @@ Fresh clone par local data Git mein nahi aata. Pehli copy banane ke liye manual 
 
 ## Winkies customer preview aur public pages
 
-[Customer preview](http://127.0.0.1:5173/) ke liye customer repo mein `npm run dev:chat` chalao.
+[Customer site](http://localhost:3001/) ke liye `winkies-customer` ki `shailesh` branch par staging settings ke saath `npm run dev` use karo. Agar site chal rahi hai toh [chat seedha kholo](http://localhost:3001/?chat=open). Doosra dev server zaroori nahi hai.
 Chat service port 8010 par chalegi. Existing local installation ko upgrade karne ke liye
 `./scripts/local-postgres.sh migrate` chalao. Approved origins, greeting aur suggestions
 ko `projects/winkies.toml` se compare karke zarurat ho toh `.venv/bin/python -m app.manage_project apply`
@@ -131,6 +135,22 @@ Reindex saved text ko preserve karta hai.
 Try `Winkies Choco Swiss Roll kitne gram ka hai`, `Tutti Frutti Slice Cake iski prize kya hai`,
 `Winkies kab launch hua tha`, `Eggless cake kaise pehchane` aur `Privacy policy kya hai`.
 Jawab ke neeche source khol kar product ya page slug aur snapshot date dekho.
+
+### Website answers kaise verify karein?
+
+| Sawaal | 21 December 2026 ki local copy mein kya dekhna hai |
+|---|---|
+| Winkies ke cake kaha bante hai? | Manufacturing FAQ mein Kolkata, Siliguri aur Bangalore |
+| Winkies ki shuruaat kis saal hui? | Brand launch ka 2016 milestone |
+| Swiss Roll kab launch hua tha? | Swiss Roll ke liye alag 2011 milestone |
+| What happened in 2022? | Ek hi saal ke dono public milestones |
+| Shipping policy kya hai? | Saved text missing hai, isliye delivery date ya fee ka guess nahi hoga |
+
+`.venv/bin/python tests/smoke_site.py` localhost par 14 website cases aur teen languages mein product price, pack aur launch year check karta hai. Is test ko current saved copy ke liye likha gaya hai. Naya import karne ki zaroorat nahi hai.
+
+`.venv/bin/python -m app.knowledge` mein `no_saved_text` ka matlab current snapshot mein us page ka usable section nahi hai. Purane imports ka skip reason maloom nahi hai. Agle approved manual sync par per-page counts mein empty, placeholder, blocked ya unsupported content ka breakdown milega. Raw excluded text report mein save nahi hota.
+
+[Answer wording, source checks aur test evidence](specs/002-chatbot-platform/results.md#website-answers) dekho.
 
 ## Local sync history
 
@@ -301,13 +321,13 @@ Current rollout mein sirf Winkies aur local Ollama enabled hain. Doosra project 
 
 ## Phase 011 mein widget dusri local site par test karo
 
-Chatbot service port 8010 par running rehni chahiye. [Example page](examples/embed/index.html) ko alag terminal mein isi repo se serve karo. Agar port 3001 par ye page pehle se chal raha hai toh command skip karo.
+Chatbot service port 8010 par running rehni chahiye. [Example page](examples/embed/index.html) ko alag terminal mein isi repo se serve karo. Winkies site port 3001 par hi chalti hai. Ye optional HTML test sirf 5173 free hone par chalao.
 
 ```bash
-.venv/bin/python -m http.server 3001 --bind 127.0.0.1 --directory examples/embed
+.venv/bin/python -m http.server 5173 --bind 127.0.0.1 --directory examples/embed
 ```
 
-1. [Example page](http://127.0.0.1:3001/) kholo. Neeche **Ask Winkies** se panel kholo.
+1. [Example page](http://127.0.0.1:5173/) kholo. Neeche **Ask Winkies** se panel kholo.
 2. `Novo Vanilla price` poochho. Answer ke neeche source expand karo. [Original preview](http://127.0.0.1:8010/) par bhi usi product ka amount, date aur slug check karo.
 3. `Novo ki price?` bhejo. Tab aur Enter ya touch se product choose karo. Escape se band karne par focus launcher par aayega.
 4. Answer aane tak send disabled rahega. Temporary error par **Retry** wahi request dobara bhejta hai. Evidence missing ho toh doosra sawaal poochho.
@@ -319,7 +339,7 @@ Chatbot service port 8010 par running rehni chahiye. [Example page](examples/emb
 ```
 
 - Page par ek hi widget mount hota hai. Default mein launcher dikhta hai. Page load par panel kholne ke liye `data-open="true"` add kar sakte ho.
-- Default profile mein local HTTP ke liye `127.0.0.1` aur `localhost` par 8010 aur 3001 approved hain. Agar kisi aur local port ki zarurat ho toh exact origin ko project profile mein add karke Phase 004 ka apply step use karo. Service origin enabled rakho.
+- Default profile mein local HTTP ke liye `127.0.0.1` aur `localhost` par 8010, 3001 aur 5173 approved hain. Agar kisi aur local port ki zarurat ho toh exact origin ko project profile mein add karke Phase 004 ka apply step use karo. Service origin enabled rakho.
 - Agar launcher na dikhe toh service, project ID aur allowed origin check karo. Host ko script aur iframe load karne aur origin referrer bhejne ki permission chahiye. HTML file ko directly disk se open karne par approved origin nahi milta.
 - Widget iframe mein apni styling aur same-origin chat requests use karta hai. Browser mein private key ya Laravel credentials nahi chahiye. Public WordPress ya Next.js deployment ke liye approved HTTPS service aur access policy alag chahiye. Public page par localhost snippet use mat karo.
 
@@ -434,7 +454,7 @@ By default the database tests are skipped. The opt-in command checks runtime rol
 .venv/bin/python tests/smoke_local.py
 ```
 
-The optional Chrome test uses Node.js, `puppeteer-core` (tested with 25.16.0), and Chrome at `/usr/bin/google-chrome` or `CHROME_BIN`. Make the package available to Node through your local dependencies or `NODE_PATH`. It starts the example on loopback port 3001 and an unapproved temporary port, then closes both. If the provided example is already running at 3001, append `--use-example`. Keep the chatbot on 8010 running throughout.
+The optional Chrome test uses Node.js, `puppeteer-core` (tested with 25.16.0), and Chrome at `/usr/bin/google-chrome` or `CHROME_BIN`. Make the package available to Node through your local dependencies or `NODE_PATH`. It starts the example on loopback port 5173 and an unapproved temporary port, then closes both. If the provided example is already running at 5173, append `--use-example`. Keep the chatbot on 8010 running throughout.
 
 ```bash
 node tests/widget.browser.cjs

@@ -10,6 +10,7 @@ from app.projects import Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
+from app.rag.plans import catalog_reply
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
 from app.rag.shopping import interpret
@@ -40,6 +41,7 @@ def introduction(project: Project, question: str, language: str):
 def profile_reply(project, lang):
     return {
         "status": "introduction",
+        "wording": "profile",
         "language": lang,
         "answer": INTRO[lang].format(name=project.name),
         "sources": [],
@@ -153,4 +155,5 @@ def ask(
             raise ValueError("Stale answer")
         if page is None:
             verify_citations(result, index, project)
+            catalog_reply(result, index, project)
         return result

@@ -8,18 +8,22 @@ import psycopg
 from app import store
 from app.access import current_profile
 from app.database import session
+from app.knowledge.sections import coverage
 from app.privacy import BlockedContent
 
 
 def main():
     try:
-        scope = current_profile().project.scope
+        project = current_profile().project
+        scope = project.scope
         with session(scope) as conn:
             snapshot = store.active(conn, scope)
             if snapshot:
                 # Check older copies against current field rules.
                 index = store.Index(conn, snapshot)
-                sections = index.sections()
+                sections = (
+                    index.sections() if "description" in project.allowed_fields else []
+                )
         if not snapshot:
             sys.exit("Setup required. Import an approved catalog before enabling chat.")
         if not re.fullmatch(
@@ -34,6 +38,8 @@ def main():
         print(
             f"Pack sizes={sum(bool(product['pack']) for product in index.products.values())} sections={len(sections)} FAQ entries={sum(section.slug == 'faqs' for section in sections)}"
         )
+        for line in coverage(sections, project.allowed_fields):
+            print(line)
         print(f"Source date={snapshot['synced_at'].isoformat()}")
         print(f"Published={snapshot['published_at'].isoformat()}")
         print(

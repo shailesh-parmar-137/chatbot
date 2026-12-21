@@ -10,6 +10,14 @@ Each response also includes `citations` and `missing_fields`. Each source has on
 
 A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
 
+### Verified wording and public pages
+
+The original `answer` remains available. For a single verified response the panel can display optional plain text `reply`. It displays the underlying product fields or milestone in the expandable source. Clients can ignore the new fields. Keep using the original labels for options, conflicts, partial results and explicit pack price caveats.
+
+When present, `wording` identifies the source of the wording. `catalog_fields` uses a localized sentence with the cited product fields. `brand_milestone` uses a checked year from a launch heading. `profile` is approved introduction copy. `source_excerpt` preserves original source text and may include a localized introduction. No raw model text is displayed.
+
+A website citation includes zero-based `section_ids` scoped to the cited snapshot, plus `selection` of `section_search` or `model_confirmed`. The latter indicates that the local model's choice from at most four FAQ titles agreed with the section checks. It does not certify the content itself. A disagreement produces no answer. A malformed model response is a service error.
+
 ### Optional conversation fields
 
 A direct introduction has status `introduction`, language and approved wording, empty sources, citations and missing fields, and no snapshot identity. The optional boolean `show_question` allows the widget to show an already submitted question when evidence is absent. Never echo input from the server.

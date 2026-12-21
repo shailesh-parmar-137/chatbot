@@ -23,6 +23,7 @@ class CatalogBatch:
     products: list[dict[str, str]]
     counts: Counts
     sections: tuple[Section, ...] = ()
+    page_report: tuple[str, ...] = ()
 
     def __post_init__(self):
         pages, fetched, skipped = self.counts

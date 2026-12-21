@@ -14,7 +14,7 @@
 
 ## Khud test karo
 
-[Winkies preview](http://127.0.0.1:5173/) par **Ask Winkies** kholo. Ye chaar sawaal same chat mein poochho. Product options ka button dabana zaroori nahi hai.
+[Winkies preview](http://localhost:3001/) par **Ask Winkies** kholo. Ye chaar sawaal same chat mein poochho. Product options ka button dabana zaroori nahi hai.
 
 | Sawaal | 21 Dec ki saved copy se expected result |
 |---|---|
@@ -88,3 +88,44 @@ node tests/widget.test.mjs
 - Answer model badalne par same embeddings ke saath classifier rakh sakte ho. Embedding digest badle toh local index rebuild aur classifier retrain karo. TSV badle toh bhi retrain karo. Kisi external model API ko examples, user text ya data export nahi hua.
 
 **Next review** · Hinglish comparisons aur unknown variants par independent evaluation badhao. Har public page ki coverage, missing policies, natural wording verification, alternate providers aur hosted installations ka kaam baaki hai. Abhi LLM fine-tuning ka decision defer hai. Separate model training ke liye pehle larger evaluation mein repeatable errors aur safe examples chahiye.
+
+## Website answers
+
+21 December 2026 · Local work on [028](../028-grounded-language/tasks.md) and [029](../029-public-knowledge/tasks.md). Same staging snapshot as the original audit. No refresh or model training ran for this change.
+
+### Jawab ka source kaise check karein?
+
+[Winkies preview](http://localhost:3001/) par chat kholo. Sawaal bhejne ke baad source expand karo. [API contract](../001-local-catalog-rag/contracts/chat.md) mein wording aur selection ka meaning diya hai.
+
+| Example | Change verified on this copy |
+|---|---|
+| Winkies ke cake kaha bante hai? | Pehle pest control ka FAQ mila tha. Ab manufacturing ka FAQ milta hai. Local Llama ne matching question confirm kiya aur section 72 ka saved text dikha. |
+| Winkies ki shuruaat kis saal hui? | About Us ke section 50 mein brand launch ka year 2016 hai. |
+| Swiss Roll kab launch hua tha? | Section 49 mein product ka milestone 2011 hai. |
+| What happened in 2022? | Sections 54 aur 55 dono dikhte hain. |
+| How do you protect my information? | Privacy clause ke dono paragraphs 80 aur 81 ek saath dikhte hain. |
+| Winkies Choco Swiss Roll mein egg hai kya? | Product ki ingredient list confirm nahi hoti. General FAQ se product-specific claim nahi banta. |
+
+[Website retrieval](../../app/rag/site.py) allowed page, poore sawaal ka embedding, title aur content check karta hai. FAQ mein meaningful title words directly match na karein toh local Llama ko allowed sawaal aur maximum chaar candidate titles milte hain. Model sirf index select kar sakta hai. Model aur source checks agree karein tabhi answer milta hai. Section ID, title, body aur snapshot verify hote hain.
+
+[Product reply](../../app/rag/plans.py) aur brand milestone ke liye English, Hindi aur Hinglish sentence patterns likhe gaye hain. Dates, amounts aur units saved record se aate hain. Intro approved profile se banta hai. FAQ aur policy ka English text original wording mein rehta hai. Llama ne free-form copy nahi likhi. Har paraphrase, product aur website topic ki coverage guaranteed nahi hai.
+
+### Saved public content
+
+| Page group | Saved sections |
+|---|---|
+| Home / About Us / FAQs | 2 / 24 / 20 |
+| Privacy / Terms / CSR | 27 / 39 / 33 |
+| Contact / Blogs / Campaign | 1 / 1 / 8 |
+| Shipping / Refund / new-blogs | 0 / 0 / 0 |
+| Product categories and highlights | 32 |
+
+Total 187 sections. Product index mein 16 products hain aur 16 ke pack labels hain. Page coverage dobara dekhne ke liye `.venv/bin/python -m app.knowledge` chalao. Missing rows ka historical reason stored nahi tha. Agla successful manual import fixed reason counts print karega. Counts mein excluded text nahi aata. Is change ke liye ingestion synthetic transports se test hua.
+
+### Verification
+
+- [Local website smoke](../../tests/smoke_site.py) mein 14 cases pass hue. Price, weight aur brand year ko teen languages mein same citation ke saath verify kiya.
+- [Site tests](../../tests/test_site.py) mein wrong FAQ, mismatched ordinal, changed year, negative statement, conflicting years, invalid model output, hidden content, private marker aur link checks hain.
+- [PostgreSQL tests](../../tests/test_postgres.py) mein synthetic section publish fail hone par previous active copy bachi. Successful replacement se removed page search mein nahi aaya. Fixtures rollback hue.
+- 395 Python aur 21 simulated widget tests pass hue. Shopping conversation mein 9/9 audit checks pass hue. Ye regression checks hain. Customer accuracy ka estimate alag evaluation se milega.
+- Chrome desktop aur mobile par [default Winkies site](http://localhost:3001/) ka launcher, direct chat link, About Us citation, product weight, product choices, close aur reopen verify kiye. Standalone HTML widget test bhi pass hua.

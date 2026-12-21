@@ -233,3 +233,24 @@ def test_manual_model_promotion(tmp_path, monkeypatch):
     assert artifact.read_text() == model.model_dump_json()
     assert artifact.with_suffix(".previous.json").read_text() == "prior"
     assert not candidate.exists()
+
+
+@pytest.mark.parametrize("lang", ["hi", "hinglish", "en"])
+def test_reply_uses_changed_snapshot_and_approved_profile(pilot, lang):
+    from app.chat import introduction
+
+    project = pilot.project.model_copy(
+        update={"name": "Example Bakery", "currency": "€"}
+    )
+    intro = introduction(project, "Who are you?", lang)
+    assert intro["wording"] == "profile" and project.name in intro["answer"]
+    assert "Winkies" not in intro["answer"] and not intro["sources"]
+    for price, pack in [("12.34", "98 g"), ("0.00", "2 kg")]:
+        pilot.products["a"].update(price=price, pack=pack)
+        result = ask(project, "Choco Slice price and weight", lang)
+        assert result["wording"] == "catalog_fields"
+        assert "€" + price in result["reply"] and pack in result["reply"]
+        assert result["reply"].count("€") == 1
+        assert result["citations"][0]["slug"] == "a"
+    pilot.products["a"]["pack"] = ""
+    assert "reply" not in ask(project, "Choco Slice price and weight", lang)

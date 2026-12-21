@@ -14,7 +14,7 @@ Winkies pehla client hai. Ye profile sirf Winkies ki settings aur review cases d
 | Evidence | Product name, slug aur snapshot date. Price ko starting price batana hai. |
 | Languages | English, Hindi aur Hinglish. Verified description apni original language mein reh sakti hai. |
 | Model policy | Local Ollama only. Search aur answer models alag ho sakte hain. |
-| Integration | Local customer preview on port 5173 aur approved local test pages. Admin aur live API untouched rahenge. |
+| Integration | Default local customer site on port 3001 aur approved local test pages. Admin aur live API untouched rahenge. |
 
 ## Current local pilot
 

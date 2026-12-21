@@ -6,10 +6,11 @@ from app.knowledge.sections import PAGES
 from app.privacy import normalized, unsafe_request, unsafe_text
 from app.projects import WINKIES
 from app.rag.answers import refused
-from app.rag.query import FILLER, parse, tokens
+from app.rag.plans import LAUNCH
+from app.rag.query import DIGITS, FILLER, parse, tokens
 
 TOPICS = {
-    "privacy-policy": "privacy cookie cookies data protection प्राइवेसी गोपनीयता कुकीज़",
+    "privacy-policy": "privacy cookie cookies data protection security प्राइवेसी गोपनीयता कुकीज़",
     "term-and-conditions": "terms conditions eligibility नियम शर्तें",
     "shipping-policy": "shipping delivery डिलीवरी शिपिंग",
     "refund-policy": "refund return रिफंड वापसी",
@@ -18,10 +19,28 @@ TOPICS = {
     "blogs": "blogs blog fondant ब्लॉग",
     "campaign": "campaign campaigns ads advertisement अभियान",
     "home": "home homepage होम",
-    "about-us": "history journey brand company started start founded launch launched mission factories milestones statistics story shuru kab शुरुआत इतिहास ब्रांड कंपनी कब",
+    "about-us": "stores outlets tonnes history journey brand company started start founded launch launched mission factories milestones statistics story shuru kab शुरुआत इतिहास ब्रांड कंपनी कब",
 }
 ALIASES = {
     "केक": "cakes",
+    "cake": "cakes",
+    "rolls": "roll",
+    "स्विस": "swiss",
+    "रोल": "roll",
+    "store": "stores",
+    "outlet": "outlets",
+    "protect": "security",
+    "secure": "security",
+    "shuruaat": "launch",
+    "shuruat": "launch",
+    "गरम": "warm",
+    "गर्म": "warm",
+    "garam": "warm",
+    "allergens": "allergy",
+    "nuts": "nut",
+    "cooked": "manufactured",
+    "produced": "manufactured",
+    "baked": "manufactured",
     "विंकीज": "winkies",
     "विंकीज़": "winkies",
     "विंकिज": "winkies",
@@ -40,6 +59,10 @@ ALIASES = {
     "banate": "manufactured",
     "banaye": "manufactured",
     "manufacturing": "manufactured",
+    "heat": "warm",
+    "microwave": "warm",
+    "microwaving": "warm",
+    "warming": "warm",
     "safety": "safe",
     "एगलेस": "eggless",
     "अंडा": "egg",
@@ -57,17 +80,40 @@ ALIASES = {
 FAQ_WORDS = set(
     """faq faqs egg eggless gelatin oven allergy preservatives fssai iso hygiene
 manufactured certified audits bpa packaging wrapper taste tastes looks nut pest fats oils
-children jelly warm untouched employees checks smaller quality ingredients non""".split()
+children jelly heat microwave bake bakery warm untouched employees checks smaller quality ingredients non""".split()
 )
 PAGE_NAMES = set(
     """faq faqs blog campaign contact support reach csr home homepage ads privacy
 terms conditions shipping refund delivery return history milestones इतिहास नियम शर्तें प्राइवेसी
 गोपनीयता रिफंड शिपिंग डिलीवरी अभियान ब्लॉग सीएसआर होम वापसी""".split()
 )
-REQUIRED = set("launch brand cookie eggless fssai category highlights".split())
+REQUIRED = set(
+    "launch brand cookie eggless fssai category highlights security factories stores outlets tonnes".split()
+)
+LOCATION = {"where", "kaha", "kahan", "kidhar", "कहाँ", "कहां"}
+FAQ_GENERIC = {
+    "cakes",
+    "roll",
+    "swiss",
+    "fruit",
+    "products",
+    "use",
+    "your",
+    "cake",
+    "veg",
+    "non",
+    "bake",
+    "manufactured",
+}
+YEAR = re.compile(r"^(?:19|20)[0-9]{2}$")
+BRAND_EVENT = re.compile(
+    r"^(?:the )?(?P<brand>winkies) brand (?:is |was )?(?:officially )?launched[.!](?: |$)",
+    re.I,
+)
+
 SKIP = set(
     """winkies where when can does did why if or up us our to from their contain contains was were bana bataye made
-with my any how me many about site website policy policies please may on like want us contact pe
+saal year happened during kidhar aapke jaate mein with my any how me many about site website policy policies please may on like want us contact pe
 कब कहाँ कैसे बारे बताएं kya kab kahan kaha kaise kis hote hoti hota karte bata tha thi and pehchane kare karu
 company brand history story journey shuru hui hua start started founded जानकारी क्या पॉलिसी""".split()
 )
@@ -97,7 +143,7 @@ def keywords(text):
 
 
 def route(question, index, project, query):
-    words = tokens(question, ALIASES)
+    words = tokens(question.translate(DIGITS), ALIASES)
     extra = query.terms & {
         "features",
         "highlights",
@@ -143,7 +189,70 @@ def route(question, index, project, query):
         "fruit",
         "chocoluv",
     }
+    years = {w for w in words if YEAR.fullmatch(w)}
+    if years and words & {
+        "history",
+        "milestones",
+        "happened",
+        "during",
+        "mein",
+        "में",
+        "hua",
+        "हुआ",
+    }:
+        # Only an explicit timeline query can select a year. Do not discard named variants.
+        if len(years) != 1 or query.terms & specific or query.fields:
+            return None
+        terms = keywords(question.translate(DIGITS)) - {"हुआ", "mein"}
+        if terms == years:
+            return "about-us", years
+        return None
+    if words & {"launch", "started", "start", "shuru", "founded"} and not words & {
+        "delivery",
+        "shipping",
+        "privacy",
+        "refund",
+        "return",
+    }:
+        # A brand launch is different from the company history and individual product events.
+        subject = keywords(question) - {
+            "launch",
+            "saal",
+            "हुआ",
+            "था",
+            "हुई",
+            "है",
+            "in",
+            "को",
+            "साल",
+            "किस",
+            "वर्ष",
+        }
+        if subject - {"cakes", "roll", "slice", "veg", "fruit"} and any(
+            subject <= keywords(row["name"]) for row in index.products.values()
+        ):
+            return "about-us", subject | {"launch"}
+        if (
+            not subject
+            and words & {"winkies", "brand"}
+            and not words & {"company", "कंपनी", "founded"}
+        ):
+            return "about-us", {"launch", "brand"}
+        return None
     if query.terms & specific:
+        return None
+    if words & {"swiss", "roll", "chocoluv", "fruit"} and words & {
+        "egg",
+        "eggless",
+        "nut",
+        "allergy",
+        "gelatin",
+        "preservatives",
+        "ingredients",
+        "fats",
+        "oils",
+    }:
+        # General FAQ guidance cannot establish a variant or family ingredient claim.
         return None
     if "pack" in query.fields and not words & {
         "smaller",
@@ -152,7 +261,24 @@ def route(question, index, project, query):
         "packaging",
     }:
         return None
-    if words & FAQ_WORDS:
+    if words & {
+        "shipping",
+        "delivery",
+        "return",
+        "refund",
+        "रिफंड",
+        "वापसी",
+        "शिपिंग",
+        "डिलीवरी",
+    }:
+        slug = (
+            "shipping-policy"
+            if words & {"shipping", "delivery", "शिपिंग", "डिलीवरी"}
+            else "refund-policy"
+        )
+    elif words & {"privacy", "security", "cookie", "data", "गोपनीयता", "प्राइवेसी"}:
+        slug = "privacy-policy"
+    elif words & FAQ_WORDS:
         slug = "faqs"
     elif "factories" in words and not words & {
         "many",
@@ -177,22 +303,28 @@ def route(question, index, project, query):
         )
     if not slug:
         return None
+    if (
+        slug == "about-us"
+        and words & {"kab", "कब"}
+        and not words & {"history", "journey", "milestones", "mission", "statistics"}
+    ):
+        return None
     keys = keywords(question) - keywords(PAGES[slug]) - PAGE_NAMES
-    if slug == "about-us" and words & {
-        "launch",
-        "shuru",
-        "started",
-        "founded",
-        "start",
-        "कब",
-        "kab",
-        "when",
-    }:
-        if not words & {"winkies", "brand"}:
-            return None
-        # Distinguish the launch of the brand from launches of individual cakes.
-        keys.add("launch")
-        keys.add("brand")
+    if (
+        slug == "faqs"
+        and words & LOCATION
+        and words & {"bake", "manufactured", "factories", "bakery"}
+    ):
+        keys = (keys - {"bake", "bakery", "factories"}) | {"manufactured"}
+    if slug == "privacy-policy" and "security" in words:
+        keys -= {"information", "personal"}
+    if (
+        slug == "about-us"
+        and words & {"company", "founded"}
+        and not keys
+        and not words & {"about", "story", "history", "baare"}
+    ):
+        return None
     return slug, keys
 
 
@@ -209,8 +341,24 @@ def select(rows, slug, keys, threshold):
     for page, score, _ in rows:
         if score < threshold:
             continue
-        if "brand" in keys and not re.search(
-            r"\bwinkies\s+brand\b.{0,40}\blaunch(?:ed)?\b", page.body, re.I
+        if "brand" in keys and not BRAND_EVENT.search(page.body):
+            continue
+        if "launch" in keys and "brand" not in keys:
+            # Match the subject in the same sentence as an affirmative launch.
+            if not re.match(r"^\d{4} · ", page.title):
+                continue
+            event = page.body.split(".", 1)[0]
+            if not re.search(
+                r"\b(?:launch(?:ed)?|rolls? out)\b", event, re.I
+            ) or re.search(
+                r"\b(?:not|never|may|might|planned|cancelled)\b", event, re.I
+            ):
+                continue
+            if keys - {"launch"} <= keywords(event):
+                return page
+            continue
+        if any(
+            YEAR.fullmatch(k) and not page.title.startswith(k + " · ") for k in keys
         ):
             continue
         title = keywords(page.title)
@@ -222,14 +370,79 @@ def select(rows, slug, keys, threshold):
             continue
         if (keys & REQUIRED) - matched:
             continue
-        if slug == "faqs" and not (
-            matched & title - {"cake", "cakes", "products", "rolls", "swiss", "fruit"}
-        ):
-            continue
+        if slug == "faqs":
+            if "manufactured" in keys and not LOCATION.intersection(
+                tokens(page.title, ALIASES)
+            ):
+                if not keys & {"pest", "hygiene", "certified", "iso", "fssai"}:
+                    continue
+            if not (matched & title - FAQ_GENERIC or "manufactured" in title & keys):
+                continue
+            if (
+                keys
+                - evidence
+                - FAQ_GENERIC
+                - {
+                    "artificial",
+                    "identify",
+                    "daily",
+                    "pack",
+                    "check",
+                    "back",
+                    "before",
+                    "eating",
+                    "free",
+                }
+            ):
+                continue
         value = score + len(matched) / len(keys) + 0.4 * len(title & keys) / len(keys)
         if value > best_score:
             best_score, best = value, page
     return best
+
+
+def confirm_faq(question, page, rows, threshold, provider):
+    """For paraphrases require model agreement with the checked retrieval result."""
+    literal = (
+        (tokens(question, {}) & tokens(page.title, {})) - FILLER - SKIP - FAQ_GENERIC
+    )
+    if literal:
+        return page, "section_search"
+    candidates = tuple(item for item, score, _ in rows if score >= threshold)[:4]
+    if page in candidates:
+        choice = provider.choose_faq(
+            normalized(question), [item.title for item in candidates]
+        )
+        if (
+            type(choice) is int
+            and 0 <= choice < len(candidates)
+            and candidates[choice] == page
+        ):
+            return page, "model_confirmed"
+    return None, None
+
+
+def verified_sections(index, rows, page, listing, year, threshold):
+    """Bind every displayed paragraph to the verified snapshot, including qualifiers."""
+    selected = [(item, n) for item, _, n in rows if item == page][:1]
+    if listing:
+        selected = [(item, n) for item, score, n in rows if score >= threshold]
+    elif year:
+        selected = [
+            (item, n) for item, _, n in rows if item.title.startswith(year + " · ")
+        ]
+    elif page.slug in {"privacy-policy", "term-and-conditions", "csr"} and re.match(
+        r"^\d+\.", page.title
+    ):
+        # Keep all paragraphs of a numbered clause together, including exceptions.
+        selected = [(item, n) for item, _, n in rows if item.title == page.title]
+    saved = index.sections()
+    if not selected or any(
+        type(n) is not int or not 0 <= n < len(saved) or saved[n] != item
+        for item, n in selected
+    ):
+        raise ValueError("Unverified page reference")
+    return sorted(selected, key=lambda pair: pair[1])
 
 
 def site_answer(question, index, project, provider, language):
@@ -249,33 +462,88 @@ def site_answer(question, index, project, provider, language):
         return refused(query.language, index.snapshot) | {
             "answer": NO_PAGE[query.language]
         }
-    prompt = (PAGES.get(slug, slug) + " " + " ".join(sorted(keys))).strip()
-    rows = index.rank_sections(provider.embed([prompt])[0], [slug])
+    # Preserve word order for local pgvector search. Any subsequent model
+    # confirmation is limited to approved input and a small set of FAQ titles.
+    rows = index.rank_sections(provider.embed([normalized(question)])[0], [slug])
+    if any(page.slug != slug or unsafe_text(page.document()) for page, _, _ in rows):
+        raise ValueError("Page mismatch")
+    if slug.startswith("products/"):
+        record = index.products[slug.split("/", 1)[1]]
+        label = "Category" if "category" in keys else "Highlights"
+        rows = [row for row in rows if row[0].title == record["name"] + " · " + label]
     page = select(rows, slug, keys, project.min_similarity)
     listing = slug == "faqs" and not keys
-    if listing and page:
-        titles = [
-            item.title
-            for item, score, _ in sorted(rows, key=lambda row: row[2])
-            if score >= project.min_similarity and item.slug == slug
-        ]
-
+    chosen_by = "section_search"
+    if page and slug == "faqs" and not listing:
+        page, chosen_by = confirm_faq(
+            question, page, rows, project.min_similarity, provider
+        )
     result = refused(query.language, index.snapshot)
     if not page:
         return result | {"answer": NO_PAGE[query.language]}
-    if page.slug != slug or unsafe_text(page.document()):
-        raise ValueError("Page mismatch")
+    if (
+        keys == {"brand", "launch"}
+        and len(
+            {item.title[:4] for item, _, _ in rows if BRAND_EVENT.search(item.body)}
+        )
+        > 1
+    ):
+        return result | {"status": "conflict", "answer": NO_PAGE[query.language]}
+    year = (
+        next((k for k in keys if YEAR.fullmatch(k)), None)
+        if slug == "about-us"
+        else None
+    )
+    selected = verified_sections(
+        index, rows, page, listing, year, project.min_similarity
+    )
     name = PAGES.get(slug, page.title)
     heading = " ".join(
         (page.title if name == page.title else name + " · " + page.title).split()
     )
     source = {"slug": slug, "name": heading}
-    wording = heading + "\n" + page.body
+    body = "\n\n".join(item.body for item, _ in selected)
+    wording = heading + "\n" + body
     if listing:
         source["name"] = name
-        wording = name + "\n" + "\n".join("• " + title for title in titles)
+        wording = name + "\n" + "\n".join("• " + item.title for item, _ in selected)
+    elif year:
+        source["name"] = name + " · " + year
+        wording = "\n\n".join(item.title + "\n" + item.body for item, _ in selected)
     if slug == "contact":
         wording += "\n/contact"
+    if (
+        slug == "about-us"
+        and keys == {"launch", "brand"}
+        and (event := BRAND_EVENT.search(page.body))
+        and YEAR.fullmatch(page.title[:4])
+        and re.match(r"^\d{4}(?: · |$)", page.title)
+    ):
+        result["reply"] = LAUNCH[query.language].format(
+            name=event["brand"], year=page.title[:4]
+        )
+        result["wording"] = "brand_milestone"
+    else:
+        result["wording"] = "source_excerpt"
+        if (
+            not listing
+            and not year
+            and slug in {"faqs", "privacy-policy", "term-and-conditions", "csr"}
+        ):
+            result["reply"] = (
+                body
+                if query.language == "en"
+                else (
+                    ("FAQ" if slug == "faqs" else name)
+                    + (
+                        " mein likha hai"
+                        if query.language == "hinglish"
+                        else " में लिखा है"
+                    )
+                    + "\n"
+                    + body
+                )
+            )
     return result | {
         "status": "answered",
         "answer": wording,
@@ -288,6 +556,8 @@ def site_answer(question, index, project, provider, language):
                 "snapshot_id": str(index.snapshot_id),
                 "synced_at": index.synced_at,
                 "fields": ["title"] if listing else ["title", "body"],
+                "section_ids": [n for _, n in selected],
+                "selection": chosen_by,
             }
         ],
     }

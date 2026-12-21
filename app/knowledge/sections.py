@@ -37,3 +37,19 @@ class Section(BaseModel):
 
     def document(self):
         return f"{PAGES.get(self.slug, 'Product')} {self.title}\n{self.body}"
+
+
+def coverage(sections, allowed_fields):
+    """Count verified records. A missing row cannot explain a prior import decision."""
+    from collections import Counter
+
+    counts = Counter(s.slug for s in sections)
+    for slug in PAGES:
+        if "description" not in allowed_fields:
+            yield f"{slug} disabled"
+        elif counts[slug]:
+            yield f"{slug} sections={counts[slug]}"
+        else:
+            yield f"{slug} no_saved_text"
+    if "description" in allowed_fields:
+        yield f"Product sections={sum(count for slug, count in counts.items() if slug.startswith('products/'))}"

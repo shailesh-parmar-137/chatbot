@@ -324,3 +324,16 @@ test('context travels only in the current panel and is discarded on reset', asyn
   await ui.submit('Choco price');
   for (const i of [0,2,3,4]) assert.equal(ui.requests[i].context,undefined);
 });
+
+test('short reply preserves the verified fields under its source',async()=>{
+  const data=choices();
+  data.status='answered';
+  data.answer='Vanilla\nPack · 50 g';
+  data.reply='Vanilla comes in a 50 g pack.';
+  data.sources.pop();
+  data.citations.pop();
+  const ui=panel(()=>ok(data));
+  await ui.submit('Vanilla weight');
+  assert.equal(ui.last().textContent,data.reply);
+  assert.equal(ui.last().children[0].children[1].textContent,data.answer);
+});

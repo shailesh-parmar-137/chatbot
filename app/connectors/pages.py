@@ -1,6 +1,7 @@
 """Read only known storefront CMS fields. Never follow links or import form data."""
 
 import re
+from collections import Counter
 from html.parser import HTMLParser
 
 from app.connectors.synnnc import _data, clean
@@ -103,9 +104,10 @@ def fields(slug, item):
         yield "Blogs", " • ".join(clean(entry["title"]) for entry in data["BlogList"])
 
 
-def collect_pages(client):
+def collect_pages(client, *, report=None):
     pages = []
     for slug in PAGES:
+        counts = Counter()
         page = _data(client.get(CMS, params={"slug": slug, "lang": "en"}))
         if (
             page.get("slug") != slug
@@ -114,12 +116,24 @@ def collect_pages(client):
         ):
             raise ValueError("Page identity or visibility changed")
         for item in page["en"]:
+            if item.get("status", "active") != "active" or item.get("deleted_at"):
+                counts["inactive"] += 1
+                continue
+            found = False
             for title, body in fields(slug, item):
-                if re.search(
-                    r"lorem ipsum|pellentesque|suspendisse blandit", body, re.I
+                found = True
+                if not title.strip() or not body.strip():
+                    counts["empty"] += 1
+                elif re.search(
+                    r"lorem ipsum|pellentesque|suspendisse blandit",
+                    title + " " + body,
+                    re.I,
                 ):
-                    continue
-                if title and body and not unsafe_text(title + " " + body):
+                    counts["placeholder"] += 1
+                elif unsafe_text(title + " " + body):
+                    counts["blocked"] += 1
+                else:
+                    counts["usable"] += 1
                     pages.append(
                         Section(
                             slug=slug,
@@ -127,6 +141,14 @@ def collect_pages(client):
                             body=body,
                         )
                     )
+            if not found:
+                counts["no_supported_text"] += 1
+        if not counts:
+            counts["empty_page"] += 1
+        if report is not None:
+            report.append(
+                slug + " " + " ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+            )
     if not {"about-us", "faqs"} <= {page.slug for page in pages}:
         raise ValueError("Missing public site content")
     return pages

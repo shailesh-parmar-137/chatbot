@@ -166,6 +166,11 @@ function sourceNote(result) {
   });
   summary.textContent = result.citations[0].source + ' · ' + date;
   note.appendChild(summary);
+  if (result.reply && result.wording !== "source_excerpt") {
+    const evidence = document.createElement('small');
+    evidence.textContent = result.answer;
+    note.appendChild(evidence);
+  }
   for (const citation of result.citations) {
     const record = document.createElement('small');
     record.textContent = citation.name + '\n' + citation.slug;
@@ -240,7 +245,8 @@ async function ask(question, choice, display = question) {
       mine.textContent = display;
       mine.hidden = false;
     }
-    reply.textContent = result.answer;
+    reply.textContent = hasEvidence && typeof result.reply === 'string' && result.reply.trim()
+      ? result.reply : result.answer;
     if (result.sources.length > 1) {
       reply.textContent = result.answer.split('\n')[0];
       offer(reply, text, result.sources.map(source => ({
