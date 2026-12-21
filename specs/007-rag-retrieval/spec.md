@@ -1,6 +1,6 @@
 # 007 — RAG search aur evidence retrieval
 
-**M04** · Core · Draft for review · 2026-12-20
+**M04** · Core · Local pilot implemented · 2026-12-21
 
 Visitor alag wording mein pooche tab bhi relevant record mile. Sirf similar naam hone se kisi doosre product ka fact return na ho.
 
@@ -67,4 +67,4 @@ Do sizes ke liye same product name aur alag prices hain.
 
 Har domain apne aliases aur allowed fields define karega. Similarity cutoff evaluation set se decide hoga. Koi universal threshold assume nahi kiya gaya.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

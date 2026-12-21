@@ -7,6 +7,8 @@ import httpx
 cases = [
     ("Novo Vanilla ki price kya hai?", "answered"),
     ("नोवो वनीला की कीमत क्या है?", "answered"),
+    ("Novo Vnailla price", "answered"),
+    ("Novo Vanila price", "answered"),
     ("Show Swiss rolls", "answered"),
     ("Novo cake price", "clarify"),
     ("Mango cheesecake price", "unavailable"),
@@ -20,7 +22,8 @@ with httpx.Client(
     assert health["catalog_status"] == "verified"
     assert health["passage_count"] >= health["product_count"] > 0
     snapshot = None
-    for q, expected in cases:
+    reference = None
+    for i, (q, expected) in enumerate(cases):
         result = (
             client.post("/v1/chat", json={"project_id": "winkies", "question": q})
             .raise_for_status()
@@ -33,3 +36,28 @@ with httpx.Client(
         assert result["synced_at"] == health["synced_at"]
         if expected == "answered":
             assert result["sources"]
+        if expected == "clarify":
+            assert len(result["sources"]) > 1
+            for source in result["sources"]:
+                follow_up = (
+                    client.post(
+                        "/v1/chat",
+                        json={
+                            "project_id": "winkies",
+                            "question": q,
+                            "choice": {
+                                "slug": source["slug"],
+                                "snapshot_id": result["snapshot_id"],
+                            },
+                        },
+                    )
+                    .raise_for_status()
+                    .json()
+                )
+                assert follow_up["status"] == "answered"
+                assert [s["slug"] for s in follow_up["sources"]] == [source["slug"]]
+                assert UUID(follow_up["snapshot_id"]) == snapshot
+                print("Choice verified", source["name"], flush=True)
+        if i < 4:  # Original, Hindi and two spelling variants.
+            reference = reference or result["sources"]
+            assert result["sources"] == reference and len(reference) == 1

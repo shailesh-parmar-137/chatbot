@@ -155,3 +155,50 @@ async def test_health_distinguishes_empty_and_damaged(client, monkeypatch):
     response = await client.get("/health")
     assert response.status_code == 503
     assert "app.knowledge" in response.json()["detail"]
+
+
+@pytest.mark.anyio
+async def test_choice_requires_current_snapshot(client, monkeypatch):
+    from uuid import uuid4
+
+    snapshot_id = uuid4()
+    monkeypatch.setattr("app.chat.session", nullcontext)
+    monkeypatch.setattr(
+        "app.chat.store.active", Mock(return_value={"snapshot_id": snapshot_id})
+    )
+    provider = Mock()
+    monkeypatch.setattr("app.chat.provider_for", provider)
+    data = {"question": "vanilla price", "project_id": "winkies"}
+    for choice, code in [
+        ({"slug": "a"}, 422),
+        ({"snapshot_id": str(snapshot_id), "slug": "a", "provider": "remote"}, 422),
+        ({"snapshot_id": str(uuid4()), "slug": "a"}, 409),
+    ]:
+        response = await client.post("/v1/chat", json=data | {"choice": choice})
+        assert response.status_code == code
+    provider.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("failure", ["mismatch", "unreadable"])
+async def test_no_generation_or_source_lookup_on_technical_failure(
+    client, monkeypatch, failure
+):
+    provider = Mock(identity="wrong" if failure == "mismatch" else "expected")
+    connector = Mock()
+    index = Mock(side_effect=ValueError("corrupt"))
+    monkeypatch.setattr("app.chat.session", nullcontext)
+    monkeypatch.setattr(
+        "app.chat.store.active", Mock(return_value={"embedding_model": "expected"})
+    )
+    monkeypatch.setattr("app.chat.store.Index", index)
+    monkeypatch.setattr("app.chat.provider_for", lambda _: provider)
+    monkeypatch.setattr("app.connectors.synnnc.collect", connector)
+    response = await client.post(
+        "/v1/chat", json={"question": "vanilla details", "project_id": "winkies"}
+    )
+    assert response.status_code == 503
+    assert index.call_count == int(failure == "unreadable")
+    provider.select.assert_not_called()
+    provider.embed.assert_not_called()
+    connector.assert_not_called()

@@ -454,3 +454,59 @@ def test_legacy_import_preserves_single_vector_and_date(isolated):
             store.Index(conn, snapshot).rank([1, 0])[0][0]["description"]
             == record["description"].strip()
         )
+
+
+def test_retrieval_uses_only_current_enabled_project(isolated, owner, monkeypatch):
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    model = Mock(identity="fixture")
+    model.embed.return_value = [[1, 0]]
+    monkeypatch.setattr(chat, "session", store.session)
+    monkeypatch.setattr(chat, "provider_for", lambda _: model)
+    for tenant, site, price in [
+        (isolated + "-b", "one", "75"),
+        (isolated, "two", "85"),
+        (isolated, "one", "95"),
+    ]:
+        target = Scope(tenant_id=tenant, project_id=site)
+        store.publish(
+            target,
+            store.begin_run(target, "staging"),
+            [sample(price)],
+            [[1, 0]],
+            model.identity,
+        )
+    current = store.begin_run(scope, "staging")
+    store.publish(
+        scope,
+        current,
+        [dict(sample("10"), pack="50g"), dict(sample("20"), pack="100g", slug="b")],
+        [[1, 0], [1, 0]],
+        model.identity,
+    )
+    choices = chat.ask(project, "Vanilla price", "en")
+    assert choices["status"] == "clarify"
+    assert [s["label"] for s in choices["sources"]] == [
+        "Vanilla · 100g",
+        "Vanilla · 50g",
+    ]
+    for slug, amount in [("same", "10.00"), ("b", "20.00")]:
+        reply = chat.ask(
+            project,
+            "Vanilla price",
+            "en",
+            selected_slug=slug,
+            selected_snapshot=current,
+        )
+        assert reply["snapshot_id"] == str(current)
+        assert reply["answer"].endswith("₹" + amount)
+        assert [s["slug"] for s in reply["sources"]] == [slug]
+    owner.execute(
+        "UPDATE chatbot.projects SET enabled=false WHERE tenant_id=%s AND project_id=%s",
+        (isolated, "one"),
+    )
+    model.embed.reset_mock()
+    with pytest.raises(ValueError, match="No catalog"):
+        chat.ask(project, "Vanilla price", "en")
+    model.embed.assert_not_called()
+    model.select.assert_not_called()

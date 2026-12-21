@@ -132,3 +132,127 @@ def test_uncertain_variant_does_not_get_a_guessed_price(catalog):
         (catalog.products["vanilla"], 0.05),
     ]
     assert answer("Novo price", catalog, Model())["status"] == "unavailable"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Novo Chocolate Cake weight",
+        "Novo Choco pack",
+        "नोवो चॉकलेट केक का वजन क्या है।",
+        "Choco ka wajan kya hai?",
+        "Choco cake size",
+    ],
+)
+def test_equivalent_pack_queries(catalog, question):
+    model = Model()
+    response = answer(question, catalog, model)
+    assert response["status"] == "answered"
+    assert [source["slug"] for source in response["sources"]] == ["choc"]
+    assert "75g" in response["answer"]
+    assert model.calls == 0
+
+
+@pytest.mark.parametrize("term", ["vanila", "vanillla", "vanilla", "vnailla"])
+def test_conservative_spelling(catalog, term):
+    response = answer(f"Novo {term} price", catalog, Model())
+    assert response["sources"][0]["slug"] == "vanilla"
+
+
+@pytest.fixture
+def sizes(catalog):
+    small = dict(catalog.products["vanilla"], pack="50 GM")
+    catalog.products["vanilla"] = small
+    catalog.products["large"] = dict(small, slug="large", price="90.00", pack="100g")
+    return catalog
+
+
+def test_clarify_preserves_field_and_resolves_only_selected_size(sizes):
+    question = "Novo Vanilla price"
+    model = Model()
+    result = answer(question, sizes, model)
+    assert result["status"] == "clarify"
+    assert [s["label"] for s in result["sources"]] == [
+        "Novo Vanilla Cake · 50 GM",
+        "Novo Vanilla Cake · 100g",
+    ]
+    assert "₹" not in result["answer"]
+    chosen = answer(question, sizes, model, selected_slug="large")
+    assert chosen["status"] == "answered" and "₹90.00" in chosen["answer"]
+    assert [s["slug"] for s in chosen["sources"]] == ["large"]
+    for invalid in ["choc", "not-from-this-catalog"]:
+        assert (
+            answer(question, sizes, model, selected_slug=invalid)["status"]
+            == "unavailable"
+        )
+    assert model.calls == 0
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Vanilla 100g price",
+        "Novo 100 gm pack ki price",
+        "वनीला १०० ग्राम की कीमत",
+        "Vanilla 0.1 kg price",
+    ],
+)
+def test_explicit_size(sizes, question):
+    result = answer(question, sizes, Model())
+    assert result["status"] == "answered"
+    assert result["sources"][0]["slug"] == "large"
+    assert "₹90.00" in result["answer"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Vanilla 100 ml price",
+        "Vanilla 10g price",
+        "mango 50g price",
+        "Vanilla 50gm 100gm price",
+    ],
+)
+def test_wrong_pack_or_flavor_never_embedded(sizes, question):
+    from unittest.mock import Mock
+
+    model = Mock()
+    result = answer(question, sizes, model)
+    assert result["status"] == "unavailable" and not result["sources"]
+    model.embed.assert_not_called()
+    model.select.assert_not_called()
+
+
+def test_conflicting_same_pack_cannot_be_resolved_by_slug(sizes):
+    sizes.products["duplicate"] = dict(
+        sizes.products["vanilla"], slug="duplicate", pack="50 grams", price="999.00"
+    )
+    model = Model()
+    for slug in [None, "duplicate", "vanilla"]:
+        result = answer("Novo Vanilla 50g price", sizes, model, selected_slug=slug)
+        assert result["status"] == "conflict" and not result["sources"]
+        assert "999" not in result["answer"] and "₹" not in result["answer"]
+    assert model.calls == 0
+
+
+def test_missing_exact_fact_does_not_fall_back(catalog):
+    catalog.products["short"] = dict(
+        catalog.products["vanilla"], name="Novo", price="", slug="short"
+    )
+    assert answer("Novo price", catalog, Model())["status"] == "unavailable"
+
+
+def test_disabled_fields_are_not_disclosed(sizes):
+    restricted = load_project().model_copy(update={"allowed_fields": ["price"]})
+    for question in [
+        "Vanilla weight",
+        "Vanilla 50g price",
+        "Vanilla price",
+        "Choco details",
+    ]:
+        result = answer(question, sizes, Model(), project=restricted)
+        assert result["status"] == "unavailable" and not result["sources"]
+    assert (
+        answer("Novo Choco price", sizes, Model(), project=restricted)["status"]
+        == "answered"
+    )

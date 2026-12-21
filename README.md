@@ -140,6 +140,26 @@ Open http://127.0.0.1:8010/ and try these questions.
 
 Chat ke time server sirf loopback Ollama aur local snapshot use karta hai. Har chat request independent hai. Product ka naam question mein include karo. Snapshot price current offer ya stock ki guarantee nahi hai.
 
+## Phase 007 search manually test karo
+
+[Local preview](http://127.0.0.1:8010/) mein ye questions try karo. Examples 20 December wale saved catalog ke hain. Naye import ke baad values badal sakti hain.
+
+| Question | Expected behavior |
+|---|---|
+| Novo Vanila price | Approved alias se Vanilla ka record milega. |
+| Novo Vnailla price | Ek adjacent letter swap se wahi product milega. |
+| नोवो वनीला की कीमत बताओ। | Usi record ki starting price Hindi mein milegi. |
+| Novo cake price | Vanilla aur Choco ke options milenge. Ek select karne par sirf uski price aayegi. |
+| Double Caramel Swiss Roll 228 g price | Catalog ke 228GM pack ki starting price milegi. |
+| Double Caramel Swiss Roll 200 g price | Doosre pack ki price use nahi hogi. |
+| Novo Vanilla pack | Pack missing hai, isliye unavailable aayega. |
+
+Same product aur pack ke do conflicting prices milen toh chatbot `conflict` return karta hai. Same name ke alag packs ke liye choice buttons par size dikhta hai. Snapshot badalne par purani choice expire ho jaati hai. **Ask again** se latest options le sakte ho.
+
+Project profile ka optional `allowed_fields` top-level setting hai. Default `["price", "pack", "description"]` hai. Explicit size matching ke liye pack enabled hona chahiye. Ye setting retrieval ke requested fields control karti hai. Approved description text mein embedded facts ko redact nahi karti.
+
+Spelling correction sirf 5 ya usse zyada letters ke English words par ek adjacent swap ya extra repeated letter ke liye hai. Sirf ek valid correction milne par use hoti hai. Hindi aur Hinglish ke product words ke liye approved aliases use hote hain. Simple gram, kilogram, ml aur litre quantities supported hain. Multi-pack expressions ke liye guess nahi hota. [Retrieval plan](specs/007-rag-retrieval/plan.md) mein scope aur checks hain.
+
 ## Backend modules
 
 Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing project ID confirm karta hai. Tenant, source aur model ki selection server par hoti hai.
@@ -178,7 +198,7 @@ node tests/widget.test.mjs
 TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks seven cases against the current Winkies snapshot without triggering a sync.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks nine questions and the resulting product choices against the current Winkies snapshot without triggering a sync.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

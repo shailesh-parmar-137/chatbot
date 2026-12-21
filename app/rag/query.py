@@ -1,0 +1,110 @@
+"""Canonical terms for catalog identity, requested facts and explicit pack sizes."""
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+from app.projects import Project
+
+FILLER = set(
+    """a the is are there about which tell me show i want list all please do you have
+of how what s for in give your products product options catalogue catalog flavours flavors available
+ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse se sa wale wala
+wali mujhe mein mai aur milta milti milega chahiye baare bare
+की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी दिखाओ""".split()
+)
+FIELDS = {
+    "price": set(
+        "price prices cost rate much daam dam kimat keemat rupaye कीमत क़ीमत दाम रेट प्राइस".split()
+    ),
+    "pack": set(
+        "pack packet weight size wajan vajan grams वजन वज़न पैक साइज ग्राम".split()
+    ),
+    "description": set(
+        "info information detail details description describe jankari जानकारी विवरण".split()
+    ),
+}
+SIZE = re.compile(
+    r"(?<![\w.])([0-9]+(?:\.[0-9]+)?)\s*(kg|kilograms?|किलो|g|gms?|grams?|ग्राम|ml|l|litres?)(?!\w)"
+)
+DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+
+
+def _quantity(match):
+    number, unit = match.groups()
+    amount = Decimal(number)
+    if unit in {"kg", "kilogram", "kilograms", "किलो", "l", "litre", "litres"}:
+        amount *= 1000
+    return amount, "ml" if unit in {"ml", "l", "litre", "litres"} else "g"
+
+
+def pack_key(value):
+    normalized = " ".join(value.lower().translate(DIGITS).split())
+    match = SIZE.fullmatch(normalized)
+    return _quantity(match) if match else normalized
+
+
+def tokens(text, aliases):
+    words = re.findall(r"[a-z0-9]+|[\u0900-\u0963\u0966-\u097f]+", text.lower())
+    return {term for word in words for term in aliases.get(word, word).lower().split()}
+
+
+def correct(term, vocabulary):
+    """Only an adjacent swap or accidental repeated letter, never a guessed flavor."""
+    if term in vocabulary or len(term) < 5 or not term.isascii() or not term.isalpha():
+        return term
+    variants = set()
+    for i in range(len(term) - 1):
+        left, right = term[i : i + 2]
+        replacement = left if left == right else right + left
+        variants.add(term[:i] + replacement + term[i + 2 :])
+    candidates = variants & vocabulary
+    return candidates.pop() if len(candidates) == 1 else term
+
+
+@dataclass(frozen=True)
+class Query:
+    language: str
+    terms: set[str]
+    field: str | None
+    size: tuple[Decimal, str] | None
+    browse: bool
+    valid: bool
+
+
+def parse(question: str, project: Project, language: str) -> Query:
+    text = question.lower().translate(DIGITS)
+    sizes = list(SIZE.finditer(text))
+    words = tokens(SIZE.sub(" ", text), project.aliases)
+    if language == "auto":
+        if re.search(r"[\u0900-\u097f]", question):
+            language = "hi"
+        elif words.intersection(
+            "ka ki ke hai hain batao kya kitna dikhao mujhe".split()
+        ):
+            language = "hinglish"
+        else:
+            language = "en"
+    if language not in project.languages:
+        language = project.languages[0]
+
+    fields = [key for key, vocab in FIELDS.items() if words & vocab]
+    if sizes and "pack" in fields and "price" in fields:
+        fields.remove("pack")
+    terms = words.difference(
+        FILLER, tokens(project.name, project.aliases), *FIELDS.values()
+    )
+    browse = bool(
+        not terms
+        and not fields
+        and not sizes
+        and words & {"products", "catalog", "catalogue", "flavours", "flavors"}
+    )
+    return Query(
+        language,
+        terms,
+        fields[0] if fields else None,
+        _quantity(sizes[0]) if sizes else None,
+        browse,
+        len(fields) <= 1 and len(sizes) <= 1 and bool(terms or browse),
+    )

@@ -4,6 +4,7 @@ from string import Template
 from threading import Lock
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 import httpx
 import psycopg
@@ -14,7 +15,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.access import Profile, Unavailable, current_profile
-from app.chat import ask
+from app.chat import ExpiredChoice, ask
 from app.database import session
 from app.store import InvalidSnapshot, active
 
@@ -73,9 +74,16 @@ async def local(request: Request, call_next):
     return response
 
 
+class Choice(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    slug: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,200}$")
+    snapshot_id: UUID
+
+
 class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: str | None = None
+    choice: Choice | None = None
     revision: int | None = Field(default=None, strict=True, gt=0)
     question: str = Field(min_length=1, max_length=400, pattern=r"\S")
     language: Literal["auto", "en", "hi", "hinglish"] = "auto"
@@ -122,10 +130,22 @@ def chat(request: Request, query: Query):
             # RLS can hide a snapshot while an answer is being prepared.
             # Treat revocation as a denial even when retrieval itself failed.
             try:
+                if query.choice:
+                    return ask(
+                        project,
+                        query.question.strip(),
+                        query.language,
+                        selected_slug=query.choice.slug,
+                        selected_snapshot=query.choice.snapshot_id,
+                    )
                 return ask(project, query.question.strip(), query.language)
             finally:
                 if current_profile().revision != profile.revision:
                     raise Unavailable
+        except ExpiredChoice:
+            raise HTTPException(
+                409, "Catalog changed. Ask again for current choices."
+            ) from None
         except Unavailable:
             raise HTTPException(404, DENIED) from None
         except (

@@ -40,6 +40,9 @@ class Project(Settings):
     currency: str = Field(min_length=1, max_length=4)
     min_similarity: float = Field(gt=0, le=1)
     aliases: dict[str, str]
+    allowed_fields: list[Literal["price", "pack", "description"]] = Field(
+        default_factory=lambda: ["price", "pack", "description"], min_length=1
+    )
 
     origins: list[Origin] = Field(min_length=1, max_length=16)
     languages: list[Literal["en", "hi", "hinglish"]] = Field(min_length=1, max_length=3)

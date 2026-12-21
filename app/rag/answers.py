@@ -4,6 +4,12 @@ from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
 from app.provider import Selector
 from app.rag.retrieval import Matches
 
+CONFLICT = {
+    "en": "The catalog has conflicting details for this product. I can’t verify the answer.",
+    "hi": "इस प्रोडक्ट की जानकारी कैटलॉग में अलग-अलग है। जवाब की पुष्टि नहीं हो सकी।",
+    "hinglish": "Catalog mein is product ki details alag-alag hain. Jawab verify nahi ho paya.",
+}
+
 MESSAGES = {
     "en": (
         "I couldn't verify that in this catalog. Try a product name, starting price or pack size.",
@@ -43,16 +49,23 @@ def render(
         }
 
     docs = matches.docs
+    if matches.reason == "conflict":
+        return result("conflict", CONFLICT[matches.language])
     if not docs:
         return result()
-    if len(docs) > 1 or matches.browse:
-        return result(
-            "clarify" if matches.field else "answered",
-            (clarify if matches.field else catalog)
+    if matches.reason in {"ambiguous", "browse"}:
+        clarify_needed = matches.reason == "ambiguous"
+        labels = [p["name"] + (" · " + p["pack"] if p["pack"] else "") for p in docs]
+        response = result(
+            "clarify" if clarify_needed else "answered",
+            (clarify if clarify_needed else catalog)
             + "\n"
-            + "\n".join("• " + p["name"] for p in docs),
+            + "\n".join("• " + label for label in labels),
             docs,
         )
+        for source, label in zip(response["sources"], labels, strict=True):
+            source["label"] = label
+        return response
     p = docs[0]
     field = matches.field or "description"
     value = p[field]
@@ -68,4 +81,7 @@ def render(
         if type(choice) is not int or not 0 <= choice < len(excerpts):
             return result()
         text = excerpts[choice]
-    return result("answered", p["name"] + "\n" + text, [p])
+    label = p["name"]
+    if matches.reason == "selected" and p["pack"] and field != "pack":
+        label += " · " + p["pack"]
+    return result("answered", label + "\n" + text, [p])

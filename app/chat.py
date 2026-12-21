@@ -1,11 +1,17 @@
 """Read-only orchestration. Business connectors are not part of the chat path."""
 
+from uuid import UUID
+
 from app import store
 from app.database import session
 from app.projects import Project
 from app.provider import Provider, provider_for
 from app.rag.answers import render
 from app.rag.retrieval import CatalogIndex, retrieve
+
+
+class ExpiredChoice(ValueError):
+    """The visitor must choose again against the current catalog."""
 
 
 def answer(
@@ -15,21 +21,40 @@ def answer(
     language="auto",
     *,
     project: Project,
+    selected_slug: str | None = None,
 ):
-    matches = retrieve(question, index, provider, project, language)
+    matches = retrieve(question, index, provider, project, language, selected_slug)
     return render(question, matches, provider, index.synced_at, project.currency)
 
 
-def ask(project: Project, question: str, language: str):
+def ask(
+    project: Project,
+    question: str,
+    language: str,
+    *,
+    selected_slug: str | None = None,
+    selected_snapshot: UUID | None = None,
+):
+    if not project.connector:
+        raise ValueError("Source unavailable")
     with session(project.scope) as conn:
         snapshot = store.active(conn, project.scope)
         if not snapshot:
             raise ValueError("No catalog")
+        if selected_slug is not None and selected_snapshot != snapshot["snapshot_id"]:
+            raise ExpiredChoice("Expired catalog choice")
         provider = provider_for(project.models)
         if provider.identity != snapshot["embedding_model"]:
             raise ValueError("Reindex required")
         index = store.Index(conn, snapshot)
-        result = answer(question, index, provider, language, project=project)
+        result = answer(
+            question,
+            index,
+            provider,
+            language,
+            project=project,
+            selected_slug=selected_slug,
+        )
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
         return result | {"snapshot_id": str(snapshot["snapshot_id"])}

@@ -48,12 +48,15 @@ test('panel submits, renders plain text, handles choices and recovers after fail
       assert.equal(JSON.parse(opt.body).project_id,'winkies');
       assert.equal(JSON.parse(opt.body).revision,7);
       calls++;
-      if(calls===4) return {ok:false,status:404};
+      if(calls===4) return {ok:false,status:409};
+      if(calls===5) assert.equal(JSON.parse(opt.body).choice,undefined);
+      if(calls===6) return {ok:false,status:404};
       if(calls===1) return {ok:false,status:503};
-      const result={synced_at:'2026-12-20T00:00:00Z',status:'clarify',answer:'Which product?',
-        sources:[{name:'Vanilla',slug:'a'},{name:'Choco',slug:'b'}]};
+      const result={snapshot_id:'snapshot-1',synced_at:'2026-12-20T00:00:00Z',status:'clarify',answer:'Which product?',
+        sources:[{name:'Vanilla',label:'Vanilla · 50 g',slug:'a'},{name:'Vanilla',label:'Vanilla · 100 g',slug:'b'}]};
       if (calls===3) {
-        assert.match(JSON.parse(opt.body).question,/Vanilla.*price/);
+        assert.equal(JSON.parse(opt.body).question,'Novo price');
+        assert.deepEqual(JSON.parse(opt.body).choice,{slug:'a',snapshot_id:'snapshot-1'});
         Object.assign(result,{status:'answered',answer:'<b>₹50</b>',sources:result.sources.slice(0,1)});
       }
       return {ok:true,json:async()=>result};
@@ -68,9 +71,16 @@ test('panel submits, renders plain text, handles choices and recovers after fail
   assert.match(last().textContent,/Could not/);
   await last().children[0].onclick();
   assert.equal(last().textContent,'Which product?');
-  await last().children[0].children[0].onclick();
+  assert.equal(last().children[0].children[0].textContent,'Vanilla · 50 g');
+  const buttons=last().children[0].children;
+  await buttons[0].onclick();
+  assert.equal(nodes['#log'].children.at(-2).textContent,'Vanilla · 50 g');
   assert.equal(last().textContent,'<b>₹50</b>');
   assert.equal(nodes.input.disabled,false);
+  await buttons[1].onclick();
+  assert.match(last().textContent,/catalog changed/);
+  await last().children[0].onclick();
+  assert.equal(last().textContent,'Which product?');
   nodes.input.value='Another price';
   nodes.form.onsubmit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));

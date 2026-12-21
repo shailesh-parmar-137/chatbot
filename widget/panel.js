@@ -27,32 +27,37 @@ function bubble(message, who = '') {
   log.scrollTop = log.scrollHeight;
   return item;
 }
-function option(label, question = label) {
+function option(label, question = label, choice) {
   const button = document.createElement('button');
   button.textContent = label;
-  button.onclick = () => ask(question);
+  button.onclick = () => ask(question, choice, choice ? label : question);
   return button;
 }
 find('#suggestions').querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent));
 form.onsubmit = e => { e.preventDefault(); ask(field.value.trim()); };
-async function ask(question) {
+async function ask(question, choice, display = question) {
   if (!question || field.disabled) return;
   field.value = '';
   field.disabled = true;
   form.querySelector('button').disabled = true;
   find('#suggestions').hidden = true;
-  bubble(question, 'mine');
+  bubble(display, 'mine');
   const reply = bubble('Checking the local catalog…','pending');
   try {
     const response = await fetch('/v1/chat', {
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question,project_id:params.get('project'),revision:Number(document.body.dataset.revision)}),
+      body:JSON.stringify({question,choice,project_id:params.get('project'),revision:Number(document.body.dataset.revision)}),
       signal:AbortSignal.timeout(150000)
     });
     if (response.status === 403 || response.status === 404) {
       log.replaceChildren();
       bubble('Catalog unavailable. Reload to check access.');
       form.hidden = true;
+      return;
+    }
+    if (response.status === 409) {
+      reply.textContent = 'The catalog changed. Check the current options.';
+      reply.appendChild(option('Ask again', question));
       return;
     }
     if (!response.ok) throw new Error(String(response.status));
@@ -66,8 +71,9 @@ async function ask(question) {
         const choices = document.createElement('div');
         choices.className = 'choices';
         for (const source of result.sources) {
-          choices.appendChild(option(source.name, result.status === 'clarify'
-            ? source.name + ' ' + question : source.name + ' details'));
+          choices.appendChild(option(source.label || source.name, question, {
+            slug:source.slug, snapshot_id:result.snapshot_id
+          }));
         }
         reply.textContent = result.answer.split('\n')[0];
         reply.append(choices,note);
@@ -75,7 +81,7 @@ async function ask(question) {
     }
   } catch {
     reply.textContent = 'Could not load the local catalog. Check Ollama and the manual sync, then retry.';
-    reply.appendChild(option('Retry',question));
+    reply.appendChild(option('Retry',question,choice));
   } finally {
     reply.classList.remove('pending');
     field.disabled = form.hidden;

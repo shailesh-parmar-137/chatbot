@@ -1,11 +1,11 @@
-"""Match approved product terms before asking the local index for neighbors."""
+"""Filter the active catalog by identity before accepting vector evidence."""
 
-import re
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from app.projects import Project
 from app.provider import Embedder
+from app.rag.query import FILLER, correct, pack_key, parse, tokens
 
 
 class CatalogIndex(Protocol):
@@ -19,31 +19,10 @@ class CatalogIndex(Protocol):
 class Matches:
     language: str
     docs: list[dict[str, str]]
-    field: str | None = None
-    browse: bool = False
-
-
-FILLER = set(
-    """a the is are there about which tell me show i want list all please do you have
-of how what s for in give your products product options catalogue catalog flavours flavors available
-ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse se sa wale wala
-wali mujhe mein mai aur milta milti milega chahiye baare bare
-की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी दिखाओ""".split()
-)
-FIELDS = {
-    "price": set(
-        "price prices cost rate much daam dam kimat keemat rupaye कीमत दाम रेट प्राइस".split()
-    ),
-    "pack": set("pack weight size wajan vajan grams वजन पैक".split()),
-    "description": set(
-        "info information detail details description describe jankari जानकारी विवरण".split()
-    ),
-}
-
-
-def tokens(text, aliases):
-    words = re.findall(r"[a-z0-9]+|[\u0900-\u097f]+", text.lower())
-    return {aliases.get(w, w) for w in words}
+    field: str | None
+    reason: Literal[
+        "absent", "exact", "terms", "browse", "ambiguous", "conflict", "selected"
+    ]
 
 
 def retrieve(
@@ -52,48 +31,39 @@ def retrieve(
     embedder: Embedder,
     project: Project,
     language: str,
+    selected_slug: str | None = None,
 ) -> Matches:
-    words = tokens(question, project.aliases)
-    if language == "auto":
-        language = (
-            "hi"
-            if re.search(r"[\u0900-\u097f]", question)
-            else (
-                "hinglish"
-                if words.intersection(
-                    "ka ki ke hai hain batao kya kitna dikhao mujhe".split()
-                )
-                else "en"
-            )
-        )
+    query = parse(question, project, language)
+    empty = Matches(query.language, [], query.field, "absent")
+    if not query.valid:
+        return empty
+    field = query.field or "description"
+    if query.size and "pack" not in project.allowed_fields:
+        return empty
+    if query.field and field not in project.allowed_fields:
+        return empty
 
-    if language not in project.languages:
-        language = project.languages[0]
-
-    empty = Matches(language, [])
-    fields = [key for key, vocab in FIELDS.items() if words & vocab]
     filler = FILLER | tokens(project.name, project.aliases)
-    query = words.difference(filler, *FIELDS.values())
-    if len(fields) > 1 or not words:
-        return empty
-    browse = (
-        not query
-        and not fields
-        and bool(words & {"products", "catalog", "catalogue", "flavours", "flavors"})
-    )
-    if not query and not browse:
-        return empty
     names = {
         slug: tokens(p["name"], project.aliases) - filler
         for slug, p in index.products.items()
     }
-    possible = {slug for slug, name in names.items() if query <= name}
-    if not possible:
-        return empty
-    exact = {slug for slug in possible if names[slug] == query}
-    if query and exact:
+    vocabulary = set().union(*names.values())
+    terms = {correct(term, vocabulary) for term in query.terms}
+    possible = {slug for slug, name in names.items() if terms <= name}
+    exact = {slug for slug in possible if names[slug] == terms}
+    if terms and exact:
         possible = exact
-    vector = embedder.embed([" ".join(sorted(query)) or f"{project.name} products"])[0]
+    if query.size:
+        possible = {
+            slug
+            for slug in possible
+            if pack_key(index.products[slug]["pack"]) == query.size
+        }
+    if not possible or (selected_slug is not None and selected_slug not in possible):
+        return empty
+
+    vector = embedder.embed([" ".join(sorted(terms)) or f"{project.name} products"])[0]
     eligible = [
         p
         for p, score in index.rank(vector)
@@ -101,7 +71,51 @@ def retrieve(
     ]
     if not eligible:
         return empty
-    # A weak runner-up must not silently resolve an ambiguous price to one product.
-    if len(possible) > 1 and len(eligible) == 1 and not browse:
+    # A weak runner-up must never turn an ambiguous fact into a single answer.
+    if (
+        not query.browse
+        and len(eligible) != len(possible)
+        and (query.field or len(eligible) == 1)
+    ):
         return empty
-    return Matches(language, eligible, fields[0] if fields else None, browse)
+
+    # Group identical variants before honoring a choice. A slug cannot resolve
+    # inconsistent facts about the same product and pack.
+    groups = {}
+    for p in eligible:
+        key = (frozenset(names[p["slug"]]), pack_key(p["pack"]))
+        groups.setdefault(key, []).append(p)
+    docs = []
+    for group in groups.values():
+        if len(group) > 1:
+            values = {index.products[p["slug"]][field] for p in group}
+            if "" in values and len(values) > 1:
+                return empty
+            if field == "pack":
+                values = {pack_key(value) for value in values}
+            if len(values) > 1:
+                return Matches(query.language, [], query.field, "conflict")
+        docs.append(group[0])
+
+    if selected_slug is not None:
+        if len(docs) < 2:
+            return empty
+        docs = [p for p in docs if p["slug"] == selected_slug]
+        if not docs:
+            return empty
+        reason = "selected"
+    elif query.browse or (len(docs) > 1 and not query.field):
+        reason = "browse"
+    elif len(docs) > 1:
+        reason = "ambiguous"
+    else:
+        reason = "exact" if exact else "terms"
+    if reason not in {"ambiguous", "browse"} and (
+        field not in project.allowed_fields or not docs[0][field]
+    ):
+        return empty
+    if "pack" not in project.allowed_fields:
+        docs = [dict(doc, pack="") for doc in docs]
+        if len({doc["name"] for doc in docs}) != len(docs):
+            return empty
+    return Matches(query.language, docs, query.field, reason)
