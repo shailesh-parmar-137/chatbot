@@ -8,7 +8,7 @@ Reusable local RAG chatbot. Winkies is the first staging catalog.
 
 [Hinglish guide PDF](output/pdf/winkies-chatbot-guide.pdf) · [Mobile aur desktop ke liye HTML](docs/chatbot-guide.html) · [Flow diagram](docs/rag-flow.png)
 
-**21 Dec 2026, Phase 015 tak** — 11 modules local Winkies pilot mein hain. FAQ ek alag synthetic demo hai. Phases 016-022 ke 7 modules planning mein hain. Winkies par live deployment abhi baaki hai. Guide mein status, manual tests, code map aur launch se pehle ke checks milenge.
+**21 Dec 2026, Phase 015 tak** — 11 modules local Winkies pilot mein hain. Winkies ke public CMS FAQs local search mein hain. Phase 015 ka versioned policy demo alag hai. Phases 016-022 ke 7 modules planning mein hain. Winkies par live deployment abhi baaki hai. Guide mein status, manual tests, code map aur launch se pehle ke checks milenge.
 
 ```mermaid
 flowchart TD
@@ -96,6 +96,29 @@ Agar pehle wale prototype ka `storage/winkies/current` aur snapshot file maujood
 ```
 
 Fresh clone par local data Git mein nahi aata. Pehli copy banane ke liye manual staging import use karo.
+
+## Winkies customer preview aur public pages
+
+[Customer preview](http://127.0.0.1:5173/) ke liye customer repo mein `npm run dev:chat` chalao.
+Chat service port 8010 par chalegi. Existing local installation ko upgrade karne ke liye
+`./scripts/local-postgres.sh migrate` chalao. Approved origins, greeting aur suggestions
+ko `projects/winkies.toml` se compare karke zarurat ho toh `.venv/bin/python -m app.manage_project apply`
+chalao. Ye poora local profile replace karta hai. Naye code ke liye chatbot restart karo.
+
+Manual `.venv/bin/python -m app.sync` products aur [public CMS pages](app/connectors/pages.py)
+ko ek saath local pgvector mein publish karta hai. Chat request sirf us copy ko read karti hai.
+`.venv/bin/python -m app.knowledge` se pack, section aur FAQ counts verify karo.
+Page sections bhi snapshot checksum, active project permissions aur description setting ke under hain.
+Reindex saved text ko preserve karta hai.
+
+- Pack ke liye product ka weight_pack, phir active variant ka Weight aur phir product attributes check hote hain. Ek se zyada active weights par single size guess nahi hota. Starting price kisi specific pack ki guaranteed price nahi hai.
+- Product descriptions, highlights aur categories product slug se match hote hain. Hidden quick-commerce links import nahi hote.
+- Home, About Us, FAQs, CSR, campaigns, blog titles, contact page, privacy aur terms se selected public text search hota hai. FAQ ke question aur answer saath store hote hain. English CMS excerpts original wording mein dikhte hain. Contact ke liye form ka path milta hai.
+- Empty refund/shipping text, placeholder content, private contact details, form submissions, links, account aur orders se facts nahi bante. General FAQs se specific product ke ingredients ya dietary claims infer nahi hote. Greeting widget mein locally dikhai jaati hai.
+
+Try `Winkies Choco Swiss Roll kitne gram ka hai`, `Tutti Frutti Slice Cake iski prize kya hai`,
+`Winkies kab launch hua tha`, `Eggless cake kaise pehchane` aur `Privacy policy kya hai`.
+Jawab ke neeche source khol kar product ya page slug aur snapshot date dekho.
 
 ## Local sync history
 
@@ -305,7 +328,7 @@ Existing checkout par `./scripts/local-postgres.sh migrate` se migration 006 app
 
 Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catalog se match hue words use hote hain. Description selector ko verified product ka naam aur candidate sentences milte hain. Sirf verified answer ya product options milne par panel visitor ka sawaal dikhata hai. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
 
-**Import aur recovery.** Connector public product fields hi leta hai. Agar public text mein suspected contact details, payment number, login secret, URL ya rule override mile toh poori batch reject hoti hai. Last active snapshot preserve hota hai. `.venv/bin/python -m app.sync --history` se failure category aur `.venv/bin/python -m app.knowledge` se current copy check karo. Agar purani copy current checks fail kare toh chatbot us copy se facts serve nahi karega. Operator approved source review karne ke baad hi nayi copy import kare.
+**Import aur recovery.** Product connector public product fields hi leta hai. Agar public text mein suspected contact details, payment number, login secret, URL ya rule override mile toh poori batch reject hoti hai. Last active snapshot preserve hota hai. `.venv/bin/python -m app.sync --history` se failure category aur `.venv/bin/python -m app.knowledge` se current copy check karo. Agar purani copy current checks fail kare toh chatbot us copy se facts serve nahi karega. Operator approved source review karne ke baad hi nayi copy import kare.
 
 **Field permissions.** Nayi copy banate waqt disabled fields empty rakhi jaati hain. Agar existing profile mein `allowed_fields` narrow karo toh `.venv/bin/python -m app.models --reindex` se local copy rebuild kar sakte ho. Isse purane snapshots delete nahi hote. Removed values dobara chahiye toh approved source se nayi copy chahiye. Restricted profile mein legacy vector import blocked hai.
 
@@ -362,7 +385,7 @@ Catalog mein product dikhne se live stock confirm nahi hota. Missing price unkno
 
 ## Phase 015 ka FAQ demo
 
-**Winkies par FAQ disabled hai.** Ye alag fictional project ka local demo hai. Iske sample rules kisi store ki actual policy nahi hain. Iske liye staging sync ya PostgreSQL migration ki zarurat nahi hai.
+**Phase 015 ka synthetic policy demo Winkies par disabled hai.** Ye alag fictional project ka local demo hai. Iske sample rules kisi store ki actual policy nahi hain. Iske liye staging sync ya PostgreSQL migration ki zarurat nahi hai.
 
 Local Ollama aur EmbeddingGemma ready hon toh project folder se chalao.
 

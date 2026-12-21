@@ -7,7 +7,7 @@ from decimal import Decimal
 from app.projects import Project
 
 HINGLISH = set(
-    """ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
+    """kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
     wale wala wali mujhe mein aur milta milti milega chahiye baare daam dam kimat keemat
     rupaye wajan vajan jankari""".split()
 )
@@ -24,18 +24,18 @@ FILLER = (
     | AVAILABILITY
     | set(
         """a the is are there about which tell me i want all please do you have
-of how what s for in give your product
-ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
+of how many what does s for in give your product saare sare sabhi sab
+kis iska iski iske ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
 wali mujhe mein mai aur chahiye baare bare
-की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
+इसका इसकी इसके की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
     )
 )
 FIELDS = {
     "price": set(
-        "price prices cost rate much daam dam kimat keemat rupaye कीमत क़ीमत दाम रेट प्राइस".split()
+        "price prices prize cost rate much daam dam kimat keemat rupaye कीमत क़ीमत दाम रेट प्राइस".split()
     ),
     "pack": set(
-        "pack packet weight size wajan vajan grams वजन वज़न पैक साइज ग्राम".split()
+        "pack packet weight weigh weighs size wajan vajan g gram grams gm gms वजन वज़न पैक साइज ग्राम".split()
     ),
     "description": set(
         "info information detail details description describe jankari जानकारी विवरण".split()
@@ -104,6 +104,8 @@ def parse(question: str, project: Project, language: str) -> Query:
         language = project.languages[0]
 
     fields = [key for key, vocab in FIELDS.items() if words & vocab]
+    if words & {"weigh", "weighs"} and words & FIELDS["price"] == {"much"}:
+        fields.remove("price")
     if (
         sizes
         and "pack" in fields

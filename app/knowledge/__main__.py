@@ -18,7 +18,8 @@ def main():
             snapshot = store.active(conn, scope)
             if snapshot:
                 # Check older copies against current field rules.
-                store.Index(conn, snapshot)
+                index = store.Index(conn, snapshot)
+                sections = index.sections()
         if not snapshot:
             sys.exit("Setup required. Import an approved catalog before enabling chat.")
         if not re.fullmatch(
@@ -29,6 +30,9 @@ def main():
         print(f"Verified snapshot {snapshot['snapshot_id']}")
         print(
             f"Products={snapshot['product_count']} passages={snapshot['passage_count']}"
+        )
+        print(
+            f"Pack sizes={sum(bool(product['pack']) for product in index.products.values())} sections={len(sections)} FAQ entries={sum(section.slug == 'faqs' for section in sections)}"
         )
         print(f"Source date={snapshot['synced_at'].isoformat()}")
         print(f"Published={snapshot['published_at'].isoformat()}")

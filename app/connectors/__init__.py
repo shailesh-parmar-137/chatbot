@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from app.knowledge.sections import Section
 from app.projects import WINKIES, Project
 
 
@@ -21,6 +22,7 @@ class Counts(NamedTuple):
 class CatalogBatch:
     products: list[dict[str, str]]
     counts: Counts
+    sections: tuple[Section, ...] = ()
 
     def __post_init__(self):
         pages, fetched, skipped = self.counts
@@ -40,5 +42,5 @@ def connector_for(project: Project) -> Connector:
     if project.connector == "synnnc_catalog" and project.scope == WINKIES:
         from app.connectors.synnnc import collect
 
-        return collect
+        return lambda: collect(include_site=True)
     raise ValueError("No approved staging source for this project")

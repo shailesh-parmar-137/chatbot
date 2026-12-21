@@ -50,6 +50,7 @@ def verify_role(conn, *, importer=False):
         "products",
         "passages",
         "snapshot_checks",
+        "sections",
     ]
     row = conn.execute(
         """SELECT current_user AS principal, count(*) AS protected

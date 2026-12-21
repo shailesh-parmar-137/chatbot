@@ -812,3 +812,30 @@ def test_status_inspection_transaction_is_read_only():
             ]
             == "repeatable read"
         )
+
+
+def test_public_sections_share_catalog_scope_integrity_and_reindex(isolated, owner):
+    from app.knowledge.ingestion import refresh, reindex
+    from app.knowledge.sections import Section
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    model = Mock(identity="v1")
+    model.embed.side_effect = lambda texts: [[1, 0] for _ in texts]
+    section = Section(slug="about-us", title="History", body="Started in 2014.")
+    batch = CatalogBatch([sample("20")], Counts(1, 1, 0), (section,))
+    refresh(scope, lambda: batch, model)
+    model.identity = "v2"
+    reindex(scope, model)
+    with store.session(scope) as conn:
+        index = store.Index(conn, store.active(conn, scope))
+        assert index.sections() == [section]
+        assert index.rank_sections([1, 0], ["about-us"]) == [(section, 1.0, 0)]
+        assert index.rank_sections([1, 0], ["faqs"]) == []
+    with store.session(Scope(tenant_id=isolated, project_id="two")) as conn:
+        assert not conn.execute("SELECT * FROM chatbot.sections").fetchall()
+    owner.execute(
+        "UPDATE chatbot.sections SET body='tampered' WHERE tenant_id=%s AND project_id=%s",
+        (isolated, "one"),
+    )
+    with store.session(scope) as conn, pytest.raises(store.InvalidSnapshot):
+        store.active(conn, scope)

@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from app.database import session
 from app.knowledge.passages import Passage, excerpt, split
+from app.knowledge.sections import Section
 from app.privacy import BlockedContent, require_public
 from app.projects import Scope
 
@@ -113,6 +114,7 @@ def publish(
     *,
     synced_at=None,
     base_snapshot=None,
+    sections=(),
     legacy=False,
     counts: "Counts | None" = None,
 ):
@@ -200,6 +202,31 @@ def publish(
             )
             if cursor.rowcount != len(encoded):
                 raise ValueError("Incomplete passage index")
+        if sections:
+            if (
+                project["allowed_fields"] is not None
+                and "description" not in project["allowed_fields"]
+            ):
+                raise BlockedContent
+            with conn.cursor() as cursor:
+                cursor.executemany(
+                    """INSERT INTO chatbot.sections
+                       (tenant_id,project_id,snapshot_id,ordinal,slug,title,body,embedding)
+                       VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)""",
+                    [
+                        (
+                            *key,
+                            n,
+                            page.slug,
+                            page.title,
+                            page.body,
+                            vector_text(vector, len(vectors[0])),
+                        )
+                        for n, (page, vector) in enumerate(sections)
+                    ],
+                )
+                if cursor.rowcount != len(sections):
+                    raise ValueError("Incomplete page index")
         rows = conn.execute(
             """SELECT slug, ordinal, start_offset, end_offset FROM chatbot.passages
                WHERE (tenant_id,project_id,snapshot_id)=(%s,%s,%s)""",
@@ -234,6 +261,9 @@ def active(conn, scope: Scope):
     row = conn.execute(
         """SELECT s.tenant_id,s.project_id,s.snapshot_id,s.synced_at,s.embedding_model,s.dimensions,s.product_count,
                   c.passage_count,c.published_at,
+                  ARRAY(SELECT DISTINCT slug FROM chatbot.sections sec
+                        WHERE (sec.tenant_id,sec.project_id,sec.snapshot_id) =
+                              (s.tenant_id,s.project_id,s.snapshot_id) ORDER BY slug) AS page_slugs,
                   c.checksum=chatbot.snapshot_checksum(s.tenant_id,s.project_id,s.snapshot_id)
                   AND c.passage_count=(SELECT count(*) FROM chatbot.passages a
                       WHERE (a.tenant_id,a.project_id,a.snapshot_id) =
@@ -290,3 +320,31 @@ class Index:
         if len(matches) != len(self.products):
             raise InvalidSnapshot("Incomplete passage index")
         return sorted(matches, key=lambda match: -match[1])
+
+    def sections(self):
+        rows = self.conn.execute(
+            """SELECT slug,title,body FROM chatbot.sections
+               WHERE snapshot_id=%s ORDER BY ordinal""",
+            (self.snapshot_id,),
+        )
+        return [Section(**row) for row in rows]
+
+    def rank_sections(self, vector, slugs):
+        rows = self.conn.execute(
+            """SELECT slug,title,body,ordinal,1 - (embedding <=> %s::vector) AS score
+               FROM chatbot.sections WHERE snapshot_id=%s AND slug=ANY(%s)
+               ORDER BY score DESC,ordinal""",
+            (
+                vector_text(vector, self.snapshot["dimensions"]),
+                self.snapshot_id,
+                list(slugs),
+            ),
+        )
+        return [
+            (
+                Section(slug=r["slug"], title=r["title"], body=r["body"]),
+                r["score"],
+                r["ordinal"],
+            )
+            for r in rows
+        ]

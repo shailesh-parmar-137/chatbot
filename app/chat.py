@@ -4,13 +4,13 @@ from uuid import UUID
 
 from app import store
 from app.database import session
-from app.privacy import unsafe_request
 from app.projects import Project
 from app.provider import Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
+from app.rag.site import NO_PAGE, REFUND_POLICY, permitted, phrase, site_answer
 
 
 class ExpiredChoice(ValueError):
@@ -46,8 +46,13 @@ def ask(
             raise ValueError("No catalog")
         if selected_slug is not None and selected_snapshot != snapshot["snapshot_id"]:
             raise ExpiredChoice("Expired catalog choice")
-        if unsafe_request(question):
+        if not permitted(question):
             return refused(parse(question, project, language).language, snapshot)
+        if REFUND_POLICY.fullmatch(
+            phrase(question)
+        ) and "refund-policy" not in snapshot.get("page_slugs", ()):
+            lang = parse(question, project, language).language
+            return refused(lang, snapshot) | {"answer": NO_PAGE[lang]}
         provider = provider_for(project.models)
         if not compatible(snapshot["embedding_model"], provider.identity):
             raise ReindexRequired
@@ -60,6 +65,15 @@ def ask(
             project=project,
             selected_slug=selected_slug,
         )
+        page = None
+        if (
+            selected_slug is None
+            and result.get("status") == "unavailable"
+            and not result.get("missing_fields")
+        ):
+            page = site_answer(question, index, project, provider, language)
+            if page:
+                result = page
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
         if (
@@ -67,5 +81,6 @@ def ask(
             or result["synced_at"] != snapshot["synced_at"].isoformat()
         ):
             raise ValueError("Stale answer")
-        verify_citations(result, index, project)
+        if page is None:
+            verify_citations(result, index, project)
         return result

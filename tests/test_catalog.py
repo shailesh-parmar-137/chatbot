@@ -172,3 +172,49 @@ def test_named_product_can_be_described_without_inferred_pack_or_claims(model):
     assert partial["missing_fields"] == ["pack"]
     assert "100g" not in partial["answer"] and "₹45.00" in partial["answer"]
     assert partial["citations"][0]["fields"] == ["name", "price"]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "# Winkies Choco Swiss Roll kitne gram ka hai",
+        "How many grams in Winkies Choco Swiss Roll?",
+        "Winkies Choco Swiss Roll kitne gm ka hai?",
+        "How much does Choco Swiss Roll weigh?",
+        "विंकीज चोको स्विस रोल कितने ग्राम का है",
+    ],
+)
+def test_gram_questions_use_active_variant_only(question, model):
+    row = product("choco", "Winkies Choco Swiss Roll", 100)
+    row["attributes"] = [
+        {"attribute_name": "Weight", "attribute_values": ["25GM", "175GM"]}
+    ]
+    row["variations"] = [
+        {
+            "status": "inactive",
+            "attribute_options": [{"name": "Weight", "value": "25GM"}],
+        },
+        {
+            "status": "active",
+            "attribute_options": [{"name": "Weight", "value": "175GM"}],
+        },
+    ]
+    index = catalog([normalize(row, row)])
+    result = ask(question, index, model)
+    assert "175GM" in result["answer"]
+    assert result["citations"][0]["fields"] == ["name", "pack"]
+    model.select.assert_not_called()
+    row["variations"][0]["status"] = "active"
+    assert normalize(row, row)["pack"] == ""
+
+
+def test_pack_attributes_and_price_typo(model):
+    row = product("fruit", "Winkies Tutti Frutti Slice Cake", 73)
+    row["attributes"] = [{"attribute_name": "Weight", "attribute_values": ["140"]}]
+    record = normalize(row, row)
+    assert record["pack"] == "140GM"
+    result = ask(
+        "# Winkies Tutti Frutti Slice Cake iski prize kya hai", catalog([record]), model
+    )
+    assert "₹73.00" in result["answer"]
+    assert result["citations"][0]["fields"] == ["name", "price"]

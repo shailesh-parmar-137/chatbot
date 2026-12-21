@@ -16,18 +16,18 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', auto:'Auto', language:'Reply language', chat:'Catalog chat', close:'Close chat',
-    greeting:'Hi! Ask me about a product, starting price or pack size.',
-    prompt:'Ask a question…', send:'Send question', footer:'Catalog only · Don’t share personal or payment details',
-    pending:'Checking the local catalog…', denied:'Catalog unavailable. Reload to check access.',
+    lang:'en', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat',
+    greeting:'Hi! Ask about products, prices, pack sizes, FAQs or policies.',
+    prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
+    pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
     expired:'These choices have expired. Check the current options.', again:'Ask again',
     failure:'Could not verify an answer right now. Please retry in a moment.', retry:'Retry',
     cancel:'Cancel', cancelled:'Selection cancelled.'
   },
   hi: {
     lang:'hi', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें',
-    greeting:'नमस्ते! प्रोडक्ट, शुरुआती कीमत या पैक के साइज़ के बारे में पूछें।',
-    prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'सिर्फ़ कैटलॉग · निजी या भुगतान की जानकारी न भेजें',
+    greeting:'नमस्ते! प्रोडक्ट, कीमत, पैक, आम सवाल या नीतियों के बारे में पूछें।',
+    prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
     expired:'ये विकल्प अब मान्य नहीं हैं। नए विकल्प देखें।', again:'फिर से पूछें',
     failure:'अभी जवाब की पुष्टि नहीं हो सकी। थोड़ी देर बाद कोशिश करें।', retry:'फिर कोशिश करें',
@@ -35,9 +35,9 @@ const messages = {
   },
   hinglish: {
     lang:'hi-Latn', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo',
-    greeting:'Namaste! Product, shuruaati price ya pack size ke baare mein poochho.',
-    prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Sirf catalog · Personal ya payment details mat bhejo',
-    pending:'Catalog mein dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
+    greeting:'Namaste! Products, price, pack, FAQs ya policies ke baare mein poochho.',
+    prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
+    pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
     expired:'Ye options expire ho gaye hain. Naye options dekho.', again:'Dobara poochho',
     failure:'Abhi jawab verify nahi ho paya. Thodi der baad try karo.', retry:'Phir try karo',
     cancel:'Cancel karo', cancelled:'Selection cancel ho gaya.'
@@ -176,6 +176,12 @@ async function ask(question, choice, display = question) {
   pending = controller;
   let text = localize(preferred(question));
   field.value = '';
+  if (!choice && /^(hi|hello|hey|namaste|नमस्ते|हेलो)( winkies)?[.!?]*$/i.test(question)) {
+    pending = null;
+    bubble(display, 'mine');
+    bubble(greeting.textContent);
+    return;
+  }
   busy(true);
   suggestions.hidden = true;
   // Only show a question after it has been accepted against catalog evidence.
