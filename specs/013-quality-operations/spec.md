@@ -1,6 +1,6 @@
 # 013 — Quality checks aur operator status
 
-**M10** · Core · Draft for review · 2026-12-20
+**M10** · Core · Local pilot implemented · 2026-12-21
 
 Operator samajh sake ki chatbot ke paas kaunsa data hai, last refresh kab hua aur answer kyun unavailable hai. Reviewer model badalne se pehle aur baad mein quality compare kar sake.
 
@@ -65,4 +65,4 @@ Ek unknown product query aur ek model outage simulate kiya jata hai.
 
 Tests ka reference synthetic fixture hoga. Operator-only diagnostics aur visitor ke short messages alag honge. First release ke liye zero unsupported facts acceptance target hai.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

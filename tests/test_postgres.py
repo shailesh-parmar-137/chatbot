@@ -750,3 +750,60 @@ def test_publication_rechecks_changed_field_permissions(isolated, owner):
     with store.session(scope) as conn:
         assert store.active(conn, scope) is None
     assert store.recent_runs(scope)[0]["failure_reason"] == "blocked_content"
+
+
+def test_operator_status_preserves_success_after_later_failures(isolated):
+    from datetime import UTC, datetime
+
+    from app import status
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    first = store.begin_run(scope, "staging")
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    store.publish(scope, first, [sample("10")], [[1, 0]], "fixture", synced_at=stamp)
+    for _ in range(11):
+        store.fail_run(
+            scope, store.begin_run(scope, "staging"), "collect", reason="timeout"
+        )
+    other = Scope(tenant_id=isolated + "-b", project_id="one")
+    store.fail_run(
+        other, store.begin_run(other, "staging"), "collect", reason="blocked_content"
+    )
+    with store.session(scope, importer=True) as conn:
+        active, snapshot = status.catalog(conn, scope, datetime(2026, 1, 2, tzinfo=UTC))
+        runs = status.history(conn, scope)
+    report = status.summarize(
+        project, active, runs, {"search": "ready", "answer": "ready"}
+    )
+    assert snapshot["snapshot_id"] == first
+    assert report["search_usable"] and report["state"] == "degraded"
+    assert active["products"] == active["passages"] == 1 and active["age_hours"] == 24
+    assert active["source_date"] == stamp.isoformat()
+    assert report["last_success"]["status"] == "published"
+    assert report["last_attempt"]["reason"] == "timeout"
+    assert report["last_success"]["finished_at"] <= report["last_attempt"]["started_at"]
+    assert "blocked_content" not in str(report) and other.tenant_id not in str(report)
+    store.fail_run(
+        scope, store.begin_run(scope, "reindex"), "embed", reason="embedding"
+    )
+    with store.session(scope, importer=True) as conn:
+        runs = status.history(conn, scope)
+        assert runs["last_attempt"]["reason"] == "timeout"
+        assert runs["last_reindex"]["reason"] == "embedding"
+
+
+def test_status_inspection_transaction_is_read_only():
+    with database.session(projects.WINKIES, importer=True, inspect=True) as conn:
+        assert (
+            conn.execute("SHOW transaction_read_only").fetchone()[
+                "transaction_read_only"
+            ]
+            == "on"
+        )
+        assert (
+            conn.execute("SHOW transaction_isolation").fetchone()[
+                "transaction_isolation"
+            ]
+            == "repeatable read"
+        )

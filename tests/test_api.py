@@ -154,7 +154,7 @@ async def test_health_distinguishes_empty_and_damaged(client, monkeypatch):
     monkeypatch.setattr("app.main.active", Mock(side_effect=InvalidSnapshot))
     response = await client.get("/health")
     assert response.status_code == 503
-    assert "app.knowledge" in response.json()["detail"]
+    assert response.json() == {"detail": "Catalog temporarily unavailable."}
 
 
 @pytest.mark.anyio
@@ -198,8 +198,7 @@ async def test_no_generation_or_source_lookup_on_technical_failure(
         "/v1/chat", json={"question": "vanilla details", "project_id": "winkies"}
     )
     assert response.status_code == 503
-    if failure == "mismatch":
-        assert "rebuild the local index" in response.json()["detail"]
+    assert response.json() == {"detail": "Catalog temporarily unavailable."}
     assert index.call_count == int(failure == "unreadable")
     provider.select.assert_not_called()
     provider.embed.assert_not_called()
@@ -234,7 +233,7 @@ async def test_local_model_failure_is_temporary(client, monkeypatch):
         "/v1/chat", json={"project_id": "winkies", "question": "Vanilla details"}
     )
     assert response.status_code == 503
-    assert response.json() == {"detail": "Local model temporarily unavailable."}
+    assert response.json() == {"detail": "Catalog temporarily unavailable."}
 
 
 @pytest.mark.anyio
@@ -409,3 +408,9 @@ async def test_policy_unavailable_suppresses_answer_and_details(
     assert response.status_code == 503 and "private-value" not in response.text
     assert "fixture-policy-secret" not in response.text + caplog.text
     assert ask.call_count == int(during)
+
+
+@pytest.mark.anyio
+async def test_operator_reports_are_not_http_routes(client):
+    for path in ["/status", "/quality", "/v1/status", "/v1/quality"]:
+        assert (await client.get(path)).status_code == 404

@@ -283,6 +283,36 @@ Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catal
 
 [Phase 012 plan](specs/012-privacy-safety/plan.md) · [Privacy tests](specs/012-privacy-safety/tasks.md)
 
+## Phase 013 mein status aur quality check karo
+
+Repo ke andar operator terminal se ye commands chalao. Dono local PostgreSQL ki approved profile aur loopback Ollama use karti hain. Koi staging sync, download ya automatic repair nahi hota.
+
+```bash
+.venv/bin/python -m app.status
+.venv/bin/python -m app.quality
+```
+
+**Status samjho.** `app.status` saved catalog, run history aur dono models check karta hai. `source_date` aur `age_hours` se data ki age samjho. `published_at` local copy publish hone ka time hai. Timestamps UTC mein hain. `last_success` aur `last_attempt` source import ke hain. `last_reindex` alag hai. `legacy` ka matlab purani saved copy se import hai. `ready` ka matlab current checks pass hue. Latest source data ki guarantee nahi hai.
+
+| State | Kya karein |
+|---|---|
+| `ready` | Source date dekho aur quality suite chalao. |
+| `degraded` | Search chal sakti hai. Failed import ya unavailable answer model ke liye `next_actions` dekho. |
+| `blocked` | Catalog ya search model ko check karo. Empty database par approved setup chahiye. Model mismatch par Phase 009 ki recovery dekho. |
+
+**Quality samjho.** `app.quality` English, Hindi aur Hinglish mein 6 scenarios each chalata hai. Ye fixed synthetic catalog par price aur description, unknown product, missing pack, multiple choices, unsafe request aur invalid citation check karta hai. Search ke liye local embeddings aur in-memory cosine ranking use hote hain. Pilot ki teen languages aur price, pack, description enabled hone chahiye. 18/18 ka matlab ye cases pass hue. Real customer accuracy ya current Winkies prices measure karne ke liye ye score use mat karo. Actual saved catalog ke liye neeche wala smoke test use karo.
+
+**Model comparison.** Pehle baseline banao. Phir doosri run ko usi file se compare karo.
+
+```bash
+.venv/bin/python -m app.quality --json > storage/baseline.json
+.venv/bin/python -m app.quality --compare storage/baseline.json
+```
+
+Doosra approved model locally installed ho toh comparison command ke aage `CHAT_MODEL=qwen3:4b` laga sakte ho. `regression` ka matlab pehle pass hua case ab fail hai. `fixed` mein pehle fail hua case ab pass hai. `changed` mein failure reason badla. `temporary_failure` model issue hai. `no_evidence` unknown product ka expected outcome ho sakta hai. Project, settings, fixture ya suite mismatch par warning aati hai aur comparison rukta hai.
+
+Status aur quality commands ka exit code 0 success, 1 degraded/blocked status ya failed cases, aur 2 setup ya baseline error ke liye hai. Reports mein visitor messages, raw replies aur source records nahi hote. Browser ke liye koi operator route nahi hai. [Phase 013 plan](specs/013-quality-operations/plan.md) · [Results](specs/013-quality-operations/tasks.md)
+
 ## Verify
 
 ```bash

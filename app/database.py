@@ -65,9 +65,11 @@ def verify_role(conn, *, importer=False):
 
 
 @contextmanager
-def session(scope: Scope, *, importer=False):
+def session(scope: Scope, *, importer=False, inspect=False):
     with connect(importer=importer) as conn:
-        if not importer:
+        if inspect:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        elif not importer:
             conn.execute("SET TRANSACTION READ ONLY")
         verify_role(conn, importer=importer)
         set_scope(conn, scope.tenant_id, scope.project_id)

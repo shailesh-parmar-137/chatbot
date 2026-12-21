@@ -20,9 +20,8 @@ from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask
 from app.choices import choice_token
 from app.database import session
-from app.providers import ModelUnavailable, ReindexRequired
 from app.rag.query import HINGLISH
-from app.store import Index, InvalidSnapshot, active
+from app.store import Index, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
@@ -136,13 +135,8 @@ def health(request: Request):
             "synced_at": snapshot["synced_at"] if snapshot else None,
             "product_count": snapshot["product_count"] if snapshot else 0,
         }
-    except InvalidSnapshot:
-        raise HTTPException(
-            503,
-            "Catalog integrity check failed. Run python -m app.knowledge for recovery guidance.",
-        ) from None
     except (ValueError, psycopg.Error):
-        raise HTTPException(503, "Local catalog database unavailable.") from None
+        raise HTTPException(503, "Catalog temporarily unavailable.") from None
 
 
 @app.post("/v1/chat")
@@ -194,12 +188,6 @@ def chat(request: Request, query: Query):
             finally:
                 if current_profile() != profile:
                     raise Unavailable
-        except ReindexRequired:
-            raise HTTPException(
-                503, "Search model changed. The operator must rebuild the local index."
-            ) from None
-        except ModelUnavailable:
-            raise HTTPException(503, "Local model temporarily unavailable.") from None
         except ExpiredChoice:
             raise HTTPException(
                 409, "Catalog changed. Ask again for current choices."
@@ -216,9 +204,7 @@ def chat(request: Request, query: Query):
             RuntimeError,
             IndexError,
         ):
-            raise HTTPException(
-                503, "Check local PostgreSQL, catalog snapshot and Ollama models."
-            ) from None
+            raise HTTPException(503, "Catalog temporarily unavailable.") from None
 
 
 def page(filename: str, profile: Profile):
