@@ -443,3 +443,55 @@ async def test_pilot_cannot_enable_synthetic_policies(client, monkeypatch):
     assert (await client.get("/v1/faq")).status_code == 404
     panel = (await client.get("/panel?project=winkies")).text
     assert "Demo handbook" not in panel and "Refund policy" not in panel
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "question,language,expected,fragment",
+    [
+        ("tum kon ho", "auto", "hinglish", "Main Winkies ka AI chatbot hoon"),
+        ("Hi, aap kaun hain?", "auto", "hinglish", "Main Winkies"),
+        ("तुम कौन हो?", "auto", "hi", "मैं Winkies"),
+        ("Who are you?", "auto", "en", "AI chatbot for Winkies"),
+        ("tumhara naam kya hai", "en", "en", "AI chatbot for Winkies"),
+    ],
+)
+async def test_profile_introduction(
+    client, monkeypatch, question, language, expected, fragment
+):
+    ask = Mock()
+    monkeypatch.setattr("app.main.ask", ask)
+    result = (
+        await client.post(
+            "/v1/chat",
+            json={"project_id": "winkies", "question": question, "language": language},
+        )
+    ).json()
+    assert result["status"] == "introduction" and result["show_question"] is True
+    assert result["language"] == expected and fragment in result["answer"]
+    assert result["sources"] == result["citations"] == []
+    ask.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "question,visible",
+    [
+        ("Mango cheesecake price", True),
+        ("tum kon ho aur cake ki price kya hai?", True),
+        ("Refund policy kya hai?", True),
+        ("tum kon ho test@example.invalid", False),
+        ("otp 123456", False),
+    ],
+)
+async def test_question_visibility_is_separate_from_match(
+    client, monkeypatch, question, visible
+):
+    ask = Mock(return_value={"status": "unavailable", "sources": [], "citations": []})
+    monkeypatch.setattr("app.main.ask", ask)
+    response = await client.post(
+        "/v1/chat", json={"project_id": "winkies", "question": question}
+    )
+    ask.assert_called_once()
+    assert response.json()["show_question"] is visible
+    assert question not in response.text

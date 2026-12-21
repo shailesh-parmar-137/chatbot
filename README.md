@@ -326,7 +326,7 @@ Existing checkout par `./scripts/local-postgres.sh migrate` se migration 006 app
 | `Mera order kahan hai?` | Koi order lookup nahi |
 | `Vanilla price test@example.invalid` | Neutral reply. Test address transcript mein nahi dikhega. |
 
-Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catalog se match hue words use hote hain. Description selector ko verified product ka naam aur candidate sentences milte hain. Sirf verified answer ya product options milne par panel visitor ka sawaal dikhata hai. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
+Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catalog se match hue words use hote hain. Description selector ko verified product ka naam aur candidate sentences milte hain. Privacy check pass hone par panel visitor ka sawaal dikhata hai, chahe jawab ke liye source na mile. `tum kon ho`, `आप कौन हैं?` aur `who are you?` par approved project name se introduction milta hai. Iske liye catalog search ya model call nahi hoti. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
 
 **Import aur recovery.** Product connector public product fields hi leta hai. Agar public text mein suspected contact details, payment number, login secret, URL ya rule override mile toh poori batch reject hoti hai. Last active snapshot preserve hota hai. `.venv/bin/python -m app.sync --history` se failure category aur `.venv/bin/python -m app.knowledge` se current copy check karo. Agar purani copy current checks fail kare toh chatbot us copy se facts serve nahi karega. Operator approved source review karne ke baad hi nayi copy import kare.
 

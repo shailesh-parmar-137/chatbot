@@ -291,3 +291,20 @@ test('unverified visitor inputs never enter the transcript',async()=>{
   assert.doesNotMatch(displayed(),/test-marker/);
   assert.equal(ui.last().textContent,'No evidence');
 });
+
+for(const [status,question,answer] of [
+  ['introduction','tum kon ho','Main Winkies ka AI chatbot hoon.'],
+  ['unavailable','Mango cheesecake price','No match'],
+  ['conflict','Vanilla price','Conflicting records']
+]){
+  test(status+' shows a safe question without inventing a source',async()=>{
+    const ui=panel(()=>ok({status,answer,language:'hinglish',sources:[],citations:[],show_question:true}));
+    await ui.submit(question);
+    const mine=ui.nodes['#log'].children.at(-2);
+    assert.equal(mine.className,'bubble mine');
+    assert.equal(mine.hidden,false);
+    assert.equal(mine.textContent,question);
+    assert.equal(ui.last().textContent,answer);
+    assert.equal(ui.last().children.length,0);
+  });
+}

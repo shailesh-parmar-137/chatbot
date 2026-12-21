@@ -9,7 +9,7 @@ from app.projects import Project
 HINGLISH = set(
     """kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
     wale wala wali mujhe mein aur milta milti milega chahiye baare daam dam kimat keemat
-    rupaye wajan vajan jankari""".split()
+    rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera""".split()
 )
 
 CATALOG = set(

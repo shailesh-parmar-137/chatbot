@@ -17,10 +17,11 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.access import Profile, Unavailable, current_profile
-from app.chat import ExpiredChoice, ask
+from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
 from app.database import session
 from app.rag.query import HINGLISH
+from app.rag.site import permitted
 from app.store import Index, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
@@ -174,7 +175,13 @@ def chat(request: Request, query: Query):
                         selected_slug=query.choice.slug,
                         selected_snapshot=query.choice.snapshot_id,
                     )
-                result = ask(project, question, query.language)
+                result = introduction(project, question, query.language) or ask(
+                    project, question, query.language
+                )
+                # A missing answer is independent of whether the visitor's
+                # question can be displayed. Don't echo raw input in the API.
+                if result.get("status") in {"unavailable", "conflict", "introduction"}:
+                    result["show_question"] = permitted(question)
                 if len(result["sources"]) > 1:
                     for source in result["sources"]:
                         source["token"] = choice_token(

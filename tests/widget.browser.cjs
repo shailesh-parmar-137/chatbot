@@ -106,6 +106,12 @@ test('local catalog widget in Chrome', async t => {
   }
 
   const demo = await visit(service);
+  await demo.panel.type('input','tum kon ho');
+  await demo.page.keyboard.press('Enter');
+  await demo.panel.waitForSelector('.mine',{visible:true});
+  assert.equal(await demo.panel.$eval('.mine',el=>el.innerText),'tum kon ho');
+  assert.match(await demo.panel.$eval('.bubble:last-child',el=>el.innerText),/Main Winkies ka AI chatbot hoon/);
+  assert.equal(await demo.panel.$('.bubble:last-child summary'),null);
   const reference = await price(demo);
   await capture(demo.page,'demo');
   const listing = demo.page.waitForResponse(r=>r.url()===service+'/v1/chat');
@@ -159,6 +165,7 @@ test('local catalog widget in Chrome', async t => {
   await panel.waitForSelector('input:not(:disabled)');
   assert.equal(await panel.$('.bubble:last-child button'),null);
   assert.match(await panel.$eval('.bubble:last-child',el=>el.innerText),/couldn't verify/);
+  assert.equal(await panel.$eval('.bubble:nth-last-child(2)',el=>el.innerText),'Mango cheesecake price');
   const marker = 'privacy-test@example.invalid';
   const refused = page.waitForResponse(r=>r.url()===service+'/v1/chat');
   await panel.type('input','Vanilla price ' + marker);

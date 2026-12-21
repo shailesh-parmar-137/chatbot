@@ -184,7 +184,7 @@ async function ask(question, choice, display = question) {
   }
   busy(true);
   suggestions.hidden = true;
-  // Only show a question after it has been accepted against catalog evidence.
+  // Wait for the server's privacy check before displaying free-form text.
   const mine = bubble('', 'mine');
   mine.hidden = true;
   const reply = bubble(text.pending, 'pending');
@@ -217,7 +217,7 @@ async function ask(question, choice, display = question) {
     text = localize(result.language);
     reply.lang = text.lang;
     const hasEvidence = ['answered','clarify'].includes(result.status);
-    if ((!hasEvidence && !['unavailable','conflict'].includes(result.status)) ||
+    if ((!hasEvidence && !['unavailable','conflict','introduction'].includes(result.status)) ||
         typeof result.answer !== 'string' || !result.answer.trim() ||
         !Array.isArray(result.sources) || !Array.isArray(result.citations) ||
         result.sources.length !== result.citations.length ||
@@ -227,7 +227,7 @@ async function ask(question, choice, display = question) {
       throw new Error('Invalid catalog response');
     }
     const note = hasEvidence ? sourceNote(result) : null;
-    if (hasEvidence) {
+    if (hasEvidence || result.show_question === true) {
       mine.textContent = display;
       mine.hidden = false;
     }

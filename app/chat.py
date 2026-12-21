@@ -1,5 +1,6 @@
 """Read-only orchestration. Business connectors are not part of the chat path."""
 
+import re
 from uuid import UUID
 
 from app import store
@@ -11,6 +12,35 @@ from app.rag.answers import refused, render, verify_citations
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
 from app.rag.site import NO_PAGE, REFUND_POLICY, permitted, phrase, site_answer
+
+IDENTITY = re.compile(
+    r"(?:(?:hi|hey|hello|namaste|नमस्ते)[, !]+)?"
+    r"(?:who are (?:you|u)|what are you|what(?: is|'s|’s) your name|are you (?:a bot|an ai)"
+    r"|(?:tum|aap|ap|tu) (?:kon|kaun|kya) (?:ho|hai|hain)"
+    r"|(?:kon|kaun) (?:ho|hai|hain) (?:tum|aap|ap|tu)"
+    r"|(?:tumhara|tumara|aapka|apka|tera) (?:naam|nam|name) kya (?:hai|h)"
+    r"|(?:तुम|आप|तू) (?:कौन|क्या) (?:हो|है|हैं)|(?:आपका|तुम्हारा|तेरा) नाम क्या है)"
+)
+INTRO = {
+    "hinglish": "Main {name} ka AI chatbot hoon. Mujhse products, prices, pack sizes aur policies ke baare mein pooch sakte ho.",
+    "hi": "मैं {name} का एआई चैटबॉट हूँ। आप मुझसे प्रोडक्ट, कीमत, पैक के साइज़ और नीतियों के बारे में पूछ सकते हैं।",
+    "en": "I'm the AI chatbot for {name}. I can help with products, prices, pack sizes and policies.",
+}
+
+
+def introduction(project: Project, question: str, language: str):
+    """Answer only direct identity questions using the approved project profile."""
+    if not IDENTITY.fullmatch(phrase(question)):
+        return None
+    lang = parse(question, project, language).language
+    return {
+        "status": "introduction",
+        "language": lang,
+        "answer": INTRO[lang].format(name=project.name),
+        "sources": [],
+        "citations": [],
+        "missing_fields": [],
+    }
 
 
 class ExpiredChoice(ValueError):
