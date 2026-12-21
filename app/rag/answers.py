@@ -3,6 +3,7 @@
 import re
 
 from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
+from app.privacy import unsafe_text
 from app.projects import Project
 from app.provider import Selector
 from app.rag.retrieval import CatalogIndex, Matches
@@ -69,6 +70,8 @@ def supported(doc, index: CatalogIndex, project: Project):
     source = index.products.get(doc["slug"])
     if not source or index.scope != project.scope:
         return False
+    if any(unsafe_text(source[key]) for key in ("name", "slug", "pack", "description")):
+        return False
     if any(doc[key] != source[key] for key in ("slug", "name", "price")):
         return False
     if doc["pack"] != (source["pack"] if "pack" in project.allowed_fields else ""):
@@ -80,7 +83,7 @@ def supported(doc, index: CatalogIndex, project: Project):
     return any(whole[i : i + len(parts)] == parts for i in range(len(whole)))
 
 
-def select_excerpt(question, text, selector):
+def select_excerpt(name, text, selector):
     excerpts = tuple(
         sentence
         for sentence in BOUNDARY.split(text.strip())[:MAX_SENTENCES]
@@ -89,7 +92,8 @@ def select_excerpt(question, text, selector):
     if not excerpts:
         return None
     # Give the adapter a copy so it cannot mutate the verified source text.
-    choice = selector.select(question, list(excerpts))
+    # The model needs only a verified product name and candidate sentences.
+    choice = selector.select(f"Describe {name}", list(excerpts))
     if type(choice) is not int or not 0 <= choice < len(excerpts):
         return None
     return excerpts[choice]
@@ -119,8 +123,20 @@ def verify_citations(result, index: CatalogIndex, project: Project):
             raise ValueError("Invalid catalog citation")
 
 
+def refused(language, snapshot):
+    return {
+        "status": "unavailable",
+        "language": language,
+        "answer": MESSAGES[language][0],
+        "synced_at": snapshot["synced_at"].isoformat(),
+        "snapshot_id": str(snapshot["snapshot_id"]),
+        "sources": [],
+        "citations": [],
+        "missing_fields": [],
+    }
+
+
 def render(
-    question: str,
     matches: Matches,
     selector: Selector,
     index: CatalogIndex,
@@ -178,7 +194,7 @@ def render(
     for field in matches.fields or ("description",):
         value = p[field] if field in project.allowed_fields else ""
         if field == "description" and value:
-            value = select_excerpt(question, value, selector)
+            value = select_excerpt(p["name"], value, selector)
         if not value or not value.strip():
             missing.append(field)
             continue

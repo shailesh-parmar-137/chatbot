@@ -10,6 +10,7 @@ from uuid import UUID
 import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
@@ -21,7 +22,7 @@ from app.choices import choice_token
 from app.database import session
 from app.providers import ModelUnavailable, ReindexRequired
 from app.rag.query import HINGLISH
-from app.store import InvalidSnapshot, active
+from app.store import Index, InvalidSnapshot, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
@@ -63,6 +64,12 @@ def allowed(request: Request, profile: Profile):
     return True
 
 
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, exc: RequestValidationError):
+    # Framework validation details may include values and even private field names.
+    return JSONResponse({"detail": "Invalid request"}, status_code=422)
+
+
 @app.middleware("http")
 async def local(request: Request, call_next):
     def reject(code):
@@ -76,10 +83,15 @@ async def local(request: Request, call_next):
             return reject(403)
     except Unavailable:
         return reject(404)
-    except (ValueError, psycopg.Error):
+    except Exception:
+        # A failed permission lookup must never proceed to a handler.
         return reject(503)
     request.state.profile = profile
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        # Keep unexpected request data out of server tracebacks and responses.
+        return reject(503)
     ancestors = (
         " ".join(profile.project.origins) if request.url.path == "/panel" else "'none'"
     )
@@ -112,6 +124,8 @@ def health(request: Request):
     try:
         with session(scope) as conn:
             snapshot = active(conn, scope)
+            if snapshot:
+                Index(conn, snapshot)
         return {
             "project_id": scope.project_id,
             "snapshot_present": bool(snapshot),
@@ -178,7 +192,7 @@ def chat(request: Request, query: Query):
                         )
                 return result
             finally:
-                if current_profile().revision != profile.revision:
+                if current_profile() != profile:
                     raise Unavailable
         except ReindexRequired:
             raise HTTPException(

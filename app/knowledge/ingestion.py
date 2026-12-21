@@ -5,6 +5,7 @@ import httpx
 from app import store
 from app.connectors import Connector, Counts
 from app.knowledge.passages import split
+from app.privacy import BlockedContent
 from app.projects import Scope
 from app.provider import Embedder, compatible
 
@@ -14,6 +15,8 @@ class SyncFailure(ValueError):
 
 
 def _reason(stage, error):
+    if isinstance(error, BlockedContent):
+        return "blocked_content"
     if isinstance(error, KeyboardInterrupt):
         return "interrupted"
     if stage == "embed":
@@ -27,6 +30,14 @@ def _reason(stage, error):
     if isinstance(error, httpx.TransportError):
         return "connection"
     return "invalid_catalog"
+
+
+def _public_fields(products, allowed_fields):
+    """Keep the fixed storage schema but remove disabled values before embedding."""
+    if allowed_fields is None:
+        return products
+    hidden = {"price", "pack", "description"}.difference(allowed_fields)
+    return [product | dict.fromkeys(hidden, "") for product in products]
 
 
 def _encode(products, embedder):
@@ -44,18 +55,21 @@ def _encode(products, embedder):
     return vectors, identity
 
 
-def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
+def refresh(
+    scope: Scope, collect: Connector, embedder: Embedder, *, allowed_fields=None
+) -> Counts:
     run = store.begin_run(scope, "staging")
     stage = "collect"
     counts = None
     try:
         batch = collect()
         store.validate_products(batch.products)
+        products = _public_fields(batch.products, allowed_fields)
         counts = batch.counts
         stage = "embed"
-        vectors, identity = _encode(batch.products, embedder)
+        vectors, identity = _encode(products, embedder)
         stage = "publish"
-        store.publish(scope, run, batch.products, vectors, identity, counts=counts)
+        store.publish(scope, run, products, vectors, identity, counts=counts)
         return counts
     except (Exception, KeyboardInterrupt) as error:
         reason = _reason(stage, error)
@@ -63,15 +77,18 @@ def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
         raise SyncFailure(f"Sync failed ({stage}/{reason}).") from None
 
 
-def reindex(scope: Scope, embedder: Embedder):
+def reindex(scope: Scope, embedder: Embedder, *, allowed_fields=None):
     """Reuse only the verified active copy. No connector or business request."""
     with store.session(scope) as conn:
         base = store.active(conn, scope)
         if not base:
             raise SyncFailure("No local catalog to rebuild.")
-        if compatible(base["embedding_model"], embedder.identity):
+        records = list(store.Index(conn, base).products.values())
+        products = _public_fields(records, allowed_fields)
+        if products == records and compatible(
+            base["embedding_model"], embedder.identity
+        ):
             return None
-        products = list(store.Index(conn, base).products.values())
     run = store.begin_run(scope, "reindex")
     stage = "embed"
     try:

@@ -615,3 +615,138 @@ def test_reindex_preserves_active_snapshot_on_failure(isolated, race, monkeypatc
     report = store.recent_runs(scope)[0]
     assert report["source"] == "reindex" and report["status"] == "failed"
     assert report["failure_code"] == ("publish" if race else "embed")
+
+
+@pytest.mark.parametrize("importer", [True, False])
+def test_runtime_login_permissions(importer):
+    with database.connect(importer=importer) as conn:
+        database.verify_role(conn, importer=importer)
+        with pytest.raises(ValueError):
+            database.verify_role(conn, importer=not importer)
+        database.set_scope(conn, "winkies", "winkies")
+        # No application filter. Check identifiers only, never print product data.
+        rows = conn.execute(
+            """SELECT DISTINCT tenant_id,project_id FROM chatbot.products"""
+        ).fetchall()
+        assert all(r == {"tenant_id": "winkies", "project_id": "winkies"} for r in rows)
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            if importer:
+                conn.execute(
+                    """INSERT INTO chatbot.sync_runs (tenant_id,project_id,run_id,source)
+                             VALUES ('foreign','other',%s,'staging')""",
+                    (uuid4(),),
+                )
+            else:
+                conn.execute("UPDATE chatbot.products SET price=price WHERE false")
+        conn.rollback()
+
+
+@pytest.mark.parametrize("rollback", [False, True])
+@pytest.mark.parametrize("importer", [False, True])
+def test_one_connection_first_scope_then_none_then_second(rollback, importer):
+    role = "chatbot_importer" if importer else "chatbot_reader"
+
+    def enter(conn):
+        conn.execute(
+            "SET LOCAL ROLE chatbot_importer"
+            if importer
+            else "SET LOCAL ROLE chatbot_reader"
+        )
+        database.verify_role(conn, importer=importer)
+
+    def visible(conn):
+        return conn.execute(
+            "SELECT tenant_id,project_id FROM chatbot.projects"
+        ).fetchall()
+
+    with psycopg.connect(
+        user=pwd.getpwuid(os.getuid()).pw_name, **database.connection_options()
+    ) as conn:
+        # A is read-only. The second scope and membership exist only inside
+        # the final rollback transaction on this same physical connection.
+        with conn.transaction(force_rollback=rollback):
+            conn.execute("SET TRANSACTION READ ONLY")
+            enter(conn)
+            database.set_scope(conn, "winkies", "winkies")
+            assert visible(conn) == [{"tenant_id": "winkies", "project_id": "winkies"}]
+        with conn.transaction():
+            enter(conn)
+            assert visible(conn) == []
+            assert not conn.execute("SELECT 1 FROM chatbot.passages").fetchall()
+        with conn.transaction(force_rollback=True):
+            tenant = "fixture-" + uuid4().hex
+            conn.execute("INSERT INTO chatbot.tenants VALUES (%s,'Fixture')", (tenant,))
+            conn.execute(
+                """INSERT INTO chatbot.projects(tenant_id,project_id,name,enabled)
+                         VALUES(%s,'two','Fixture',true)""",
+                (tenant,),
+            )
+            conn.execute(
+                "INSERT INTO chatbot.project_access VALUES(%s,%s,'two')", (role, tenant)
+            )
+            enter(conn)
+            assert visible(conn) == []
+            database.set_scope(conn, tenant, "two")
+            assert visible(conn) == [{"tenant_id": tenant, "project_id": "two"}]
+
+
+def test_blocked_content_keeps_snapshot_and_scoped_diagnostic(isolated):
+    from app.knowledge.ingestion import SyncFailure, refresh, reindex
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    first = store.begin_run(scope, "staging")
+    store.publish(
+        scope,
+        first,
+        [dict(sample("12"), description="Light sponge.")],
+        [[1, 0]],
+        "fixture",
+    )
+    model = Mock(identity="fixture")
+    batch = CatalogBatch(
+        [dict(sample("20"), description="marker@example.invalid")], Counts(1, 1, 0)
+    )
+    with pytest.raises(SyncFailure, match="collect/blocked_content"):
+        refresh(scope, lambda: batch, model)
+    model.embed.assert_not_called()
+    report = store.recent_runs(scope)
+    assert report[0]["failure_reason"] == "blocked_content" and "marker" not in str(
+        report
+    )
+    assert not store.recent_runs(Scope(tenant_id=isolated, project_id="two"))
+    with store.session(scope) as conn:
+        snapshot = store.active(conn, scope)
+        assert snapshot["snapshot_id"] == first
+        assert "marker" not in str(store.Index(conn, snapshot).products)
+    model.embed.return_value = [[1, 0]]
+    narrowed = reindex(scope, model, allowed_fields=["price"])
+    assert narrowed and narrowed != first
+    model.embed.assert_called_once_with(["Vanilla"])
+    with store.session(scope) as conn:
+        snapshot = store.active(conn, scope)
+        assert store.Index(conn, snapshot).products["same"]["description"] == ""
+
+
+def test_publication_rechecks_changed_field_permissions(isolated, owner):
+    from app.knowledge.ingestion import SyncFailure, refresh
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+
+    def restrict(_):
+        owner.execute(
+            """UPDATE chatbot.projects SET profile='{"allowed_fields":["price"]}'::jsonb
+                      WHERE tenant_id=%s AND project_id=%s""",
+            (isolated, "one"),
+        )
+        return [[1, 0]]
+
+    model = Mock(identity="fixture")
+    model.embed.side_effect = restrict
+    batch = CatalogBatch(
+        [dict(sample("10"), description="Previously enabled.")], Counts(1, 1, 0)
+    )
+    with pytest.raises(SyncFailure, match="publish/blocked_content"):
+        refresh(scope, lambda: batch, model)
+    with store.session(scope) as conn:
+        assert store.active(conn, scope) is None
+    assert store.recent_runs(scope)[0]["failure_reason"] == "blocked_content"

@@ -10,6 +10,12 @@ Each response also includes `citations` and `missing_fields`. Each source has on
 
 A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
 
+### Privacy and permissions
+
+Use synthetic input for testing. A question reaches the local service. Detected sensitive requests, changes, order lookups and instruction overrides return `unavailable` with empty sources and citations. The widget displays visitor text only for responses with evidence. The selector receives a prompt built from the verified product name and filtered catalog sentences. No visitor text is forwarded to a business endpoint.
+
+Invalid request bodies return HTTP 422 with a fixed message instead of field values. Unavailable access checks deny the request. The service rechecks the approved profile before releasing a chat response. Health checks include validation of saved public fields. Do not log request bodies, query strings or private diagnostics.
+
 ### Completing a choice
 
 When `sources` contains multiple products, each includes a display label and an opaque `token`. Repeat the original question, project, revision and **requested** language. If the request used `auto`, keep `auto`. Copy the selected source slug and token plus the response snapshot ID into `choice`. For example, with the previous request in `original`, the JSON response in `result` and a selected index in `i`, build the next request as follows.

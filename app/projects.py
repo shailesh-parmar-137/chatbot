@@ -8,11 +8,15 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.privacy import require_public
+
 Identifier = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,63}$")]
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, strict=True, hide_input_in_errors=True
+    )
 
 
 class Scope(Settings):
@@ -68,6 +72,13 @@ def validate_profile(data: dict, scope: Scope) -> Project:
     project = Project.model_validate(data)
     if project.scope != scope or not project.connector:
         raise ValueError("Project or source is not approved")
+    require_public(
+        project.name,
+        project.greeting,
+        *project.suggestions,
+        *project.aliases.keys(),
+        *project.aliases.values(),
+    )
     return project
 
 

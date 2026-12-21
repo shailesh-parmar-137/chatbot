@@ -100,6 +100,7 @@ Published pages=2 fetched=5 skipped=1 accepted=4
 | `collect/timeout`, `collect/connection` | Staging availability aur TLS certificate check karo. |
 | `collect/redirect`, `collect/http_status` | Approved endpoint aur access verify karo. |
 | `collect/invalid_catalog` | Pagination, slug, status aur field mapping check karo. |
+| `collect/blocked_content`, `publish/blocked_content` | Public fields aur project permissions review karo. History mein matched text save nahi hota. |
 | `embed/embedding` | Local Ollama aur embedding model check karo. |
 | `publish/publication` | Local PostgreSQL aur recent runs check karo. |
 
@@ -196,7 +197,7 @@ Existing checkout mein migration 005 ke liye ek baar `./scripts/local-postgres.s
 .venv/bin/python -m app.models
 ```
 
-Rebuild verified local products se nayi search copy banata hai. Source date same rehti hai. Agar model pehle se compatible hai toh koi change nahi hota. Error aaye ya beech mein naya catalog publish ho toh rebuild active copy ko overwrite nahi karta. Local history mein is run ka naam `reindex` hai.
+Rebuild verified local products se nayi search copy banata hai. Source date same rehti hai. Agar model compatible hai aur koi disabled field hatani nahi hai toh koi change nahi hota. Error aaye ya beech mein naya catalog publish ho toh rebuild active copy ko overwrite nahi karta. Local history mein is run ka naam `reindex` hai.
 
 Chatbot model download, external fallback ya automatic sync nahi karta. Naya provider add karne ke liye profile validation aur provider factory mein reviewed adapter chahiye. [Phase 009 plan](specs/009-model-providers/plan.md) aur [test results](specs/009-model-providers/tasks.md) dekho.
 
@@ -258,6 +259,29 @@ Chatbot service port 8010 par running rehni chahiye. [Example page](examples/emb
 - Widget iframe mein apni styling aur same-origin chat requests use karta hai. Browser mein private key ya Laravel credentials nahi chahiye. Public WordPress ya Next.js deployment ke liye approved HTTPS service aur access policy alag chahiye. Public page par localhost snippet use mat karo.
 
 [Phase 011 plan](specs/011-chat-widget/plan.md) · [Verification results](specs/011-chat-widget/tasks.md)
+
+## Phase 012 mein privacy aur access check karo
+
+Existing checkout par `./scripts/local-postgres.sh migrate` se migration 006 apply karo aur local preview restart karo. Current machine par migration lag chuki hai. Sirf checks ke liye staging import ki zarurat nahi hai.
+
+[Local widget](http://127.0.0.1:3001/) mein ye examples try karo. Real personal details, passwords ya payment information mat bhejo.
+
+| Test | Expected behaviour |
+|---|---|
+| `Novo Vanilla price` | Saved starting price aur source |
+| `Update Novo Vanilla price` | Koi update ya success message nahi |
+| `Mera order kahan hai?` | Koi order lookup nahi |
+| `Vanilla price test@example.invalid` | Neutral reply. Test address transcript mein nahi dikhega. |
+
+Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catalog se match hue words use hote hain. Description selector ko verified product ka naam aur candidate sentences milte hain. Sirf verified answer ya product options milne par panel visitor ka sawaal dikhata hai. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
+
+**Import aur recovery.** Connector public product fields hi leta hai. Agar public text mein suspected contact details, payment number, login secret, URL ya rule override mile toh poori batch reject hoti hai. Last active snapshot preserve hota hai. `.venv/bin/python -m app.sync --history` se failure category aur `.venv/bin/python -m app.knowledge` se current copy check karo. Agar purani copy current checks fail kare toh chatbot us copy se facts serve nahi karega. Operator approved source review karne ke baad hi nayi copy import kare.
+
+**Field permissions.** Nayi copy banate waqt disabled fields empty rakhi jaati hain. Agar existing profile mein `allowed_fields` narrow karo toh `.venv/bin/python -m app.models --reindex` se local copy rebuild kar sakte ho. Isse purane snapshots delete nahi hote. Removed values dobara chahiye toh approved source se nayi copy chahiye. Restricted profile mein legacy vector import blocked hai.
+
+**Limitations.** Text checks common patterns par based hain. Kuch genuine text block ho sakta hai aur kuch sensitive text miss ho sakta hai. Source review abhi bhi zaroori hai. Database sessions runtime role aur row-level security check karte hain. Ye pilot trusted local machine ke liye hai. Public authentication aur production deployment is phase mein nahi hain.
+
+[Phase 012 plan](specs/012-privacy-safety/plan.md) · [Privacy tests](specs/012-privacy-safety/tasks.md)
 
 ## Verify
 

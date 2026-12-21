@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 from uuid import UUID
 
+from app.privacy import unsafe_request
 from app.projects import Project, Scope
 from app.provider import Embedder
 from app.rag.query import FILLER, correct, pack_key, parse, tokens
@@ -38,7 +39,7 @@ def retrieve(
 ) -> Matches:
     query = parse(question, project, language)
     empty = Matches(query.language, [], query.fields, "absent")
-    if not query.valid or index.scope != project.scope:
+    if not query.valid or index.scope != project.scope or unsafe_request(question):
         return empty
     fields = query.fields or ("description",)
     if query.size and "pack" not in project.allowed_fields:

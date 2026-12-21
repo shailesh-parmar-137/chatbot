@@ -157,7 +157,9 @@ def test_read_only_diagnostics(monkeypatch, capsys):
     assert all(call.args == ("GET", "tags") for call in request.call_args_list)
     rebuild.assert_not_called()
     models.main(["--reindex"])
-    rebuild.assert_called_once_with(project.scope, provider)
+    rebuild.assert_called_once_with(
+        project.scope, provider, allowed_fields=project.allowed_fields
+    )
 
 
 def test_valid_abstention_is_not_a_model_error(monkeypatch):

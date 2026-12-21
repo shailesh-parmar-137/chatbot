@@ -278,3 +278,16 @@ test('a malformed success response never presents unverified text as an answer',
   assert.match(ui.last().textContent,/Could not verify/);
   assert.equal(ui.last().children[0].children[0].textContent,'Retry');
 });
+
+test('unverified visitor inputs never enter the transcript',async()=>{
+  let resolve;
+  const ui=panel(()=>new Promise(done=>{resolve=done;}));
+  await ui.submit('Vanilla test-marker@example.invalid');
+  const displayed=()=>ui.nodes['#log'].children.map(el=>el.textContent).join(' ');
+  assert.doesNotMatch(displayed(),/test-marker/);
+  assert.equal(ui.nodes.input.value,'');
+  resolve(ok({status:'unavailable',language:'en',answer:'No evidence',sources:[],citations:[]}));
+  await new Promise(done=>setImmediate(done));
+  assert.doesNotMatch(displayed(),/test-marker/);
+  assert.equal(ui.last().textContent,'No evidence');
+});

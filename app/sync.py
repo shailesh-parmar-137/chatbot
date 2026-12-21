@@ -49,7 +49,10 @@ def main(argv=None):
             history(project.scope)
             return
         counts = refresh(
-            project.scope, connector_for(project), provider_for(project.models)
+            project.scope,
+            connector_for(project),
+            provider_for(project.models),
+            allowed_fields=project.allowed_fields,
         )
         print("Published", summary(counts))
     except SyncFailure as exc:

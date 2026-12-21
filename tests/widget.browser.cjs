@@ -149,6 +149,16 @@ test('local catalog widget in Chrome', async t => {
   await panel.waitForSelector('input:not(:disabled)');
   assert.equal(await panel.$('.bubble:last-child button'),null);
   assert.match(await panel.$eval('.bubble:last-child',el=>el.innerText),/couldn't verify/);
+  const marker = 'privacy-test@example.invalid';
+  const refused = page.waitForResponse(r=>r.url()===service+'/v1/chat');
+  await panel.type('input','Vanilla price ' + marker);
+  await page.keyboard.press('Enter');
+  const denial = await (await refused).json();
+  assert.equal(denial.status,'unavailable');
+  assert.deepEqual(denial.citations,[]);
+  assert.ok(!JSON.stringify(denial).includes(marker));
+  await panel.waitForSelector('input:not(:disabled)');
+  assert.ok(!(await panel.$eval('#log',el=>el.textContent)).includes(marker));
   // Render a literal markup sample, including inside the source panel.
   const literal = '<b>Vanilla</b>';
   const sample = {

@@ -18,7 +18,7 @@ const messages = {
   en: {
     lang:'en', auto:'Auto', language:'Reply language', chat:'Catalog chat', close:'Close chat',
     greeting:'Hi! Ask me about a product, starting price or pack size.',
-    prompt:'Ask a question…', send:'Send question', footer:'Snapshot only · No live stock or orders',
+    prompt:'Ask a question…', send:'Send question', footer:'Catalog only · Don’t share personal or payment details',
     pending:'Checking the local catalog…', denied:'Catalog unavailable. Reload to check access.',
     expired:'These choices have expired. Check the current options.', again:'Ask again',
     failure:'Could not verify an answer right now. Please retry in a moment.', retry:'Retry',
@@ -27,7 +27,7 @@ const messages = {
   hi: {
     lang:'hi', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें',
     greeting:'नमस्ते! प्रोडक्ट, शुरुआती कीमत या पैक के साइज़ के बारे में पूछें।',
-    prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'सेव किया हुआ कैटलॉग · लाइव स्टॉक या ऑर्डर की जानकारी नहीं है',
+    prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'सिर्फ़ कैटलॉग · निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
     expired:'ये विकल्प अब मान्य नहीं हैं। नए विकल्प देखें।', again:'फिर से पूछें',
     failure:'अभी जवाब की पुष्टि नहीं हो सकी। थोड़ी देर बाद कोशिश करें।', retry:'फिर कोशिश करें',
@@ -36,7 +36,7 @@ const messages = {
   hinglish: {
     lang:'hi-Latn', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo',
     greeting:'Namaste! Product, shuruaati price ya pack size ke baare mein poochho.',
-    prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Saved catalog · Live stock ya order ki jaankari nahi hai',
+    prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Sirf catalog · Personal ya payment details mat bhejo',
     pending:'Catalog mein dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
     expired:'Ye options expire ho gaye hain. Naye options dekho.', again:'Dobara poochho',
     failure:'Abhi jawab verify nahi ho paya. Thodi der baad try karo.', retry:'Phir try karo',
@@ -178,7 +178,9 @@ async function ask(question, choice, display = question) {
   field.value = '';
   busy(true);
   suggestions.hidden = true;
-  bubble(display, 'mine');
+  // Only show a question after it has been accepted against catalog evidence.
+  const mine = bubble('', 'mine');
+  mine.hidden = true;
   const reply = bubble(text.pending, 'pending');
   try {
     const response = await fetch('/v1/chat', {
@@ -219,6 +221,10 @@ async function ask(question, choice, display = question) {
       throw new Error('Invalid catalog response');
     }
     const note = hasEvidence ? sourceNote(result) : null;
+    if (hasEvidence) {
+      mine.textContent = display;
+      mine.hidden = false;
+    }
     reply.textContent = result.answer;
     if (result.sources.length > 1) {
       reply.textContent = result.answer.split('\n')[0];
@@ -233,6 +239,7 @@ async function ask(question, choice, display = question) {
     reply.textContent = text.failure;
     offer(reply, text, [{label:text.retry,question,choice}]);
   } finally {
+    if (mine.hidden) mine.remove();
     if (controller === pending) {
       pending = null;
       reply.classList.remove('pending');

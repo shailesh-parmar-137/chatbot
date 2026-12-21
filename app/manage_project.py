@@ -50,8 +50,10 @@ def main():
         owner = pwd.getpwuid(os.getuid()).pw_name
         with psycopg.connect(user=owner, **connection_options()) as conn:
             row = manage(conn, action)
-    except (ValueError, OSError, psycopg.Error) as exc:
-        parser.error(str(exc))
+    except (ValueError, OSError, psycopg.Error):
+        parser.exit(
+            1, "Project unavailable. Check the local profile and database access.\n"
+        )
     print(f"Winkies enabled={row['enabled']} revision={row['revision']}")
 
 

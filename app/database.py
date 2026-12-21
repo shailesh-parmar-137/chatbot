@@ -38,10 +38,37 @@ def set_scope(conn, tenant, project):
     )
 
 
+def verify_role(conn, *, importer=False):
+    """Require the expected runtime role and effective row policies on scoped tables."""
+    expected = "chatbot_importer" if importer else "chatbot_reader"
+    tables = [
+        "tenants",
+        "project_access",
+        "projects",
+        "sync_runs",
+        "snapshots",
+        "products",
+        "passages",
+        "snapshot_checks",
+    ]
+    row = conn.execute(
+        """SELECT current_user AS principal, count(*) AS protected
+             FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_class c
+               ON c.relnamespace = 'chatbot'::regnamespace
+            WHERE r.rolname = current_user AND NOT r.rolsuper AND NOT r.rolbypassrls
+              AND c.relname = ANY(%s) AND c.relowner <> r.oid
+              AND c.relforcerowsecurity AND pg_catalog.row_security_active(c.oid)""",
+        (tables,),
+    ).fetchone()
+    if row["principal"] != expected or row["protected"] != len(tables):
+        raise ValueError("Catalog access unavailable")
+
+
 @contextmanager
 def session(scope: Scope, *, importer=False):
     with connect(importer=importer) as conn:
         if not importer:
             conn.execute("SET TRANSACTION READ ONLY")
+        verify_role(conn, importer=importer)
         set_scope(conn, scope.tenant_id, scope.project_id)
         yield conn

@@ -7,6 +7,7 @@ import psycopg
 from app import store
 from app.access import current_profile
 from app.knowledge.ingestion import SyncFailure, reindex
+from app.privacy import BlockedContent
 from app.provider import compatible, provider_for
 from app.providers import ModelUnavailable
 
@@ -16,14 +17,16 @@ def main(argv=None):
     parser.add_argument(
         "--reindex",
         action="store_true",
-        help="Rebuild incompatible vectors using only the verified local catalog.",
+        help="Rebuild incompatible vectors or remove disabled fields from the active local copy.",
     )
     args = parser.parse_args(argv)
     try:
         project = current_profile(importer=args.reindex).project
         provider = provider_for(project.models)
         if args.reindex:
-            run = reindex(project.scope, provider)
+            run = reindex(
+                project.scope, provider, allowed_fields=project.allowed_fields
+            )
             print(
                 f"Published local index {run}."
                 if run
@@ -55,6 +58,10 @@ def main(argv=None):
             print("Compatible with snapshot", snapshot["snapshot_id"])
         if not ready:
             parser.exit(1)
+    except BlockedContent:
+        parser.exit(
+            1, "Rebuild blocked. Review public catalog fields and project settings.\n"
+        )
     except ModelUnavailable:
         parser.exit(1, "Check local Ollama and the installed search model.\n")
     except SyncFailure as exc:

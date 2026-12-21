@@ -1,6 +1,6 @@
 # 012 — Privacy, permissions aur safe responses
 
-**M09** · Core · Draft for review · 2026-12-20
+**M09** · Core · Local pilot implemented · 2026-12-21
 
 Visitor ko public project facts milen. Operator aur customer ki private information prompts, answers, diagnostics aur snapshots se bahar rahe.
 
@@ -71,4 +71,4 @@ Pilot mein minimum permissions apply hongi. Visitor ke paas sirf allowed project
 
 PostgreSQL references — [RLS policies aur role exceptions](https://www.postgresql.org/docs/current/ddl-rowsecurity.html) aur [transaction-scoped settings](https://www.postgresql.org/docs/current/sql-set.html).
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

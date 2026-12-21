@@ -7,6 +7,7 @@ from decimal import Decimal
 import httpx
 
 from app.connectors import CatalogBatch, Counts
+from app.privacy import require_public
 
 BASE = "https://api.winkies.synnnc.com/api/v1/product-management/"
 PAGE_SIZE = 50
@@ -103,7 +104,8 @@ def _listing(client: httpx.Client) -> tuple[list[dict], Counts]:
                 raise ValueError("Duplicate or invalid slug")
             seen.add(slug)
             if row["status"] == "active":
-                active.append(row)
+                require_public(slug)
+                active.append({"slug": slug, "min_price": row.get("min_price")})
         if page == last:
             if not active or len(seen) != total:
                 raise ValueError("Incomplete catalog")

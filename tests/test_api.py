@@ -369,3 +369,43 @@ async def test_ambiguous_parent_denied(client, refs):
         headers=[("sec-fetch-dest", "frame"), *(("referer", ref) for ref in refs)],
     )
     assert response.status_code == 403
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"password": "fixture-marker"},
+        {"provider": "fixture-marker"},
+        {"question": "fixture-marker" * 50},
+        {"choice": {"token": "fixture-marker"}},
+    ],
+)
+async def test_validation_errors_never_echo_input(client, monkeypatch, extra, caplog):
+    ask = Mock()
+    monkeypatch.setattr("app.main.ask", ask)
+    response = await client.post(
+        "/v1/chat", json={"project_id": "winkies", "question": "Vanilla price"} | extra
+    )
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Invalid request"}
+    assert "fixture-marker" not in caplog.text
+    ask.assert_not_called()
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("during", [False, True])
+async def test_policy_unavailable_suppresses_answer_and_details(
+    profile, client, monkeypatch, caplog, during
+):
+    failed = RuntimeError("fixture-policy-secret")
+    lookup = Mock(side_effect=[profile, failed] if during else [failed])
+    ask = Mock(return_value={"sources": [], "answer": "private-value"})
+    monkeypatch.setattr("app.main.current_profile", lookup)
+    monkeypatch.setattr("app.main.ask", ask)
+    response = await client.post(
+        "/v1/chat", json={"project_id": "winkies", "question": "Vanilla price"}
+    )
+    assert response.status_code == 503 and "private-value" not in response.text
+    assert "fixture-policy-secret" not in response.text + caplog.text
+    assert ask.call_count == int(during)

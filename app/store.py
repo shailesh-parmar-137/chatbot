@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from app.database import session
 from app.knowledge.passages import Passage, excerpt, split
+from app.privacy import BlockedContent, require_public
 from app.projects import Scope
 
 if TYPE_CHECKING:
@@ -43,6 +44,9 @@ def validate_products(products):
             or not re.fullmatch(r"(?:[0-9]{1,9}(?:\.[0-9]{1,2})?)?", product["price"])
         ):
             raise ValueError("Invalid product")
+        require_public(
+            product["name"], product["slug"], product["pack"], product["description"]
+        )
 
 
 def validate(products, vectors, identity, *, legacy=False):
@@ -120,12 +124,19 @@ def publish(
     with session(scope, importer=True) as conn:
         # Serialize concurrent publishers. An older run must never supersede a newer one.
         project = conn.execute(
-            """SELECT active_snapshot FROM chatbot.projects
-                       WHERE tenant_id=%s AND project_id=%s FOR UPDATE""",
+            """SELECT active_snapshot,profile->'allowed_fields' AS allowed_fields
+                 FROM chatbot.projects WHERE tenant_id=%s AND project_id=%s FOR UPDATE""",
             key[:2],
         ).fetchone()
         if not project:
             raise ValueError("Project unavailable")
+        # The operator may have restricted fields while embeddings were running.
+        if project["allowed_fields"] is not None:
+            hidden = {"price", "pack", "description"}.difference(
+                project["allowed_fields"]
+            )
+            if any(product[key] for product in products for key in hidden):
+                raise BlockedContent
         run = conn.execute(
             """SELECT started_at,source FROM chatbot.sync_runs
                        WHERE run_id=%s AND status='running'""",
@@ -257,6 +268,8 @@ class Index:
         self.products = {p["slug"]: p for p in records}
         if len(self.products) != snapshot["product_count"]:
             raise InvalidSnapshot("Incomplete snapshot")
+        # Earlier snapshots may predate public-content checks.
+        validate_products(list(self.products.values()))
 
     def rank(self, vector):
         encoded = vector_text(vector, self.snapshot["dimensions"])
