@@ -330,6 +330,30 @@ Status aur quality commands ka exit code 0 success, 1 degraded/blocked status ya
 
 Catalog mein product dikhne se live stock confirm nahi hota. Missing price unknown hai. Source mein zero ho toh ₹0.00 valid hai. Chat se cart, order, offer ya price update nahi hota. [Phase 014 plan](specs/014-product-catalog/plan.md) · [Results](specs/014-product-catalog/tasks.md)
 
+## Phase 015 ka FAQ demo
+
+**Winkies par FAQ disabled hai.** Ye alag fictional project ka local demo hai. Iske sample rules kisi store ki actual policy nahi hain. Iske liye staging sync ya PostgreSQL migration ki zarurat nahi hai.
+
+Local Ollama aur EmbeddingGemma ready hon toh project folder se chalao.
+
+```bash
+.venv/bin/python -m app.faq --interactive
+```
+
+Pehle paanch examples chalenge. Phir `>` par sample sawaal likho. Khali Enter se demo band hoga. Sirf automatic checks ke liye `--interactive` hata do.
+
+| Sawaal | Demo mein kya milega |
+|---|---|
+| `Delivery ka time kya hai?` | Approved wording aur handbook ka section. Delivery ki guarantee nahi hai. |
+| `रिफंड पॉलिसी क्या है?` | Policy ka original text, version aur effective date |
+| `Process my refund` | Read-only message. Koi refund process nahi hoga. |
+| `Pickup policy` | Expired rule ke liye current policy unavailable |
+| `Exchange policy` | Conflicting versions ke dono references. Koi guessed rule nahi. |
+
+Demo 21 December 2026 ki fixed date aur `Asia/Kolkata` timezone use karta hai. FAQ index sirf process ki memory mein rehta hai. Search approved title ya alternate phrase aur local embedding similarity check karta hai. Har paraphrase supported nahi hai. Answer mein approved text original language mein aata hai. Demo se Winkies ke data, widget aur settings mein koi change nahi hota.
+
+Real project activation ke liye owner ko source, region, timezone aur priority approve karni hogi. [FAQ plan](specs/015-faq-policies/plan.md) · [Verification](specs/015-faq-policies/tasks.md)
+
 ## Verify
 
 ```bash

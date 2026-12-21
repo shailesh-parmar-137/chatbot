@@ -414,3 +414,32 @@ async def test_policy_unavailable_suppresses_answer_and_details(
 async def test_operator_reports_are_not_http_routes(client):
     for path in ["/status", "/quality", "/v1/status", "/v1/quality"]:
         assert (await client.get(path)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_pilot_cannot_enable_synthetic_policies(client, monkeypatch):
+    from datetime import UTC, datetime
+    from uuid import uuid4
+
+    monkeypatch.setattr("app.chat.session", nullcontext)
+    monkeypatch.setattr(
+        "app.chat.store.active",
+        lambda *_: {"snapshot_id": uuid4(), "synced_at": datetime.now(UTC)},
+    )
+    provider = Mock()
+    monkeypatch.setattr("app.chat.provider_for", provider)
+    question = {"project_id": "winkies", "question": "What is the refund policy?"}
+    for extra in [
+        {"faq": True},
+        {"region": "in"},
+        {"at": "2026-12-21"},
+        {"project_id": "demo"},
+    ]:
+        response = await client.post("/v1/chat", json=question | extra)
+        assert response.status_code == (404 if "project_id" in extra else 422)
+    result = (await client.post("/v1/chat", json=question)).json()
+    assert result["status"] == "unavailable" and not result["citations"]
+    provider.assert_not_called()
+    assert (await client.get("/v1/faq")).status_code == 404
+    panel = (await client.get("/panel?project=winkies")).text
+    assert "Demo handbook" not in panel and "Refund policy" not in panel

@@ -1,6 +1,6 @@
 # 015 — FAQ aur dated policies
 
-**M12** · Future · pilot mein disabled · Draft for review · 2026-12-20
+**M12** · Synthetic local demo implemented · Winkies pilot mein disabled · 2026-12-21
 
 Visitor approved FAQs aur policies ke baare mein pooch sake. Use applicable version aur date dikhe taaki expired guidance current na lage.
 
@@ -65,4 +65,4 @@ Same question par do sites ki policies alag hain.
 
 Activation se pehle owner policy source, timezone aur precedence approve karega. Disabled state mein FAQ content aur suggestions unavailable rahenge. Pilot catalog unchanged rahega.
 
-Is proposal ko synthetic examples ke saath review karein. Activation, extra permissions aur data retention ke liye separate approval chahiye.
+Synthetic demo ka [plan](plan.md) aur [verification](tasks.md) available hai. Real activation, extra permissions aur data retention ke liye separate approval chahiye.
