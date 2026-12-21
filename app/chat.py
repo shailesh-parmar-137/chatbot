@@ -10,6 +10,7 @@ from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
+from app.rag.nutrition import nutrition_answer
 from app.rag.plans import catalog_reply
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
@@ -120,7 +121,10 @@ def ask(
         if not compatible(snapshot["embedding_model"], provider.identity):
             raise ReindexRequired
         index = store.Index(conn, snapshot)
-        result = answer(
+        page = nutrition_answer(
+            question, index, project, provider, language, previous, selected_slug
+        )
+        result = page or answer(
             question,
             index,
             provider,
@@ -128,9 +132,9 @@ def ask(
             project=project,
             selected_slug=selected_slug,
         )
-        page = None
         if (
-            selected_slug is None
+            page is None
+            and selected_slug is None
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
         ):

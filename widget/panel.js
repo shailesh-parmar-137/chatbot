@@ -240,7 +240,8 @@ async function ask(question, choice, display = question) {
       throw new Error('Invalid catalog response');
     }
     const note = hasEvidence ? sourceNote(result) : null;
-    context = hasEvidence || result.status === 'conversation' ? result.context : undefined;
+    // Only keep a prior handle on a source-free reply when the server validated it.
+    context = hasEvidence || result.context === context ? result.context : undefined;
     if (hasEvidence || result.show_question === true) {
       mine.textContent = display;
       mine.hidden = false;

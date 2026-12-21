@@ -209,8 +209,11 @@ def chat(request: Request, query: Query):
                 )
                 if result is None:
                     result = ask(project, question, query.language, **options)
+                keep_context = result.pop("_keep_context", False)
                 if classifier:
                     threads.remember(profile, result)
+                else:
+                    result.pop("_budget", None)
                 # A missing answer is independent of whether the visitor's
                 # question can be displayed. Don't echo raw input in the API.
                 if result.get("status") in {
@@ -222,11 +225,13 @@ def chat(request: Request, query: Query):
                     result["show_question"] = permitted(question) and result.get(
                         "show_question", True
                     )
-                if (
-                    query.context
-                    and result.get("status") == "conversation"
-                    and result.get("wording")
-                    in {"thanks", "welcome", "feedback", "wellbeing"}
+                if query.context and (
+                    keep_context
+                    or (
+                        result.get("status") == "conversation"
+                        and result.get("wording")
+                        in {"thanks", "welcome", "feedback", "wellbeing"}
+                    )
                 ):
                     # Reuse the validated reference without extending its lifetime.
                     result["context"] = query.context

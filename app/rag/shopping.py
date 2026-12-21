@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from app.conversation import Budget
 from app.rag.answers import refused, render
-from app.rag.query import DIGITS, FILLER, pack_key, parse, tokens
+from app.rag.query import DIGITS, FILLER, REFERENCE, pack_key, parse, tokens
 from app.rag.retrieval import Matches, retrieve
 
 # These are grammatical words, never candidate names, prices or responses.
@@ -114,9 +114,15 @@ def interpret(question, index, project, provider, language, model, previous, sel
         return None
     if model.embedding != provider.identity:
         return None
-    intent, confidence = model.classify(provider.embed([question])[0])
-    if confidence < 0.5:
-        return None
+    # A direct field request on an established product does not need the
+    # classifier to rediscover the same field from an informal word order.
+    if previous and query.fields and not amounts and terms <= REFERENCE:
+        intent = query.fields[0]
+        requested, slugs = set(), previous.slugs
+    else:
+        intent, confidence = model.classify(provider.embed([question])[0])
+        if confidence < (0.70 if intent == "identity" else 0.5):
+            return None
     lang = query.language
     if (
         intent == "identity"
@@ -124,7 +130,6 @@ def interpret(question, index, project, provider, language, model, previous, sel
         and not selected
         and not requested
         and not amounts
-        and confidence >= 0.70
     ):
         # Identity has no catalog claims. Only the approved profile may supply the name.
         if not tokens(question, project.aliases).intersection(

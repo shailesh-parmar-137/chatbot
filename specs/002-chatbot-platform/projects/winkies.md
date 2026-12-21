@@ -10,7 +10,7 @@ Winkies pehla client hai. Ye profile sirf Winkies ki settings aur review cases d
 | Existing backend | Laravel aur PostgreSQL (project owner ne 2026-12-21 ko confirm kiya). Chatbot ke liye alag local PostgreSQL database active hai. Laravel ki tables ka direct access allowed nahi hai. |
 | Modules | M01–M10 shared rules aur M11 product catalog aur M13 public CMS subset |
 | Approved source | Synnnc staging host `api.winkies.synnnc.com` par active product list, details aur approved public CMS pages ka manual read-only import |
-| Allowed fields | Product name, slug, starting price in INR, pack, plain description, category, highlights aur checked CMS sections |
+| Allowed fields | Product name, slug, starting price in INR, pack, plain description, category, highlights, reviewed per-100 g label values aur checked CMS sections |
 | Evidence | Product name, slug aur snapshot date. Price ko starting price batana hai. |
 | Languages | English, Hindi aur Hinglish. Verified description apni original language mein reh sakti hai. |
 | Model policy | Local Ollama only. Search aur answer models alag ho sakte hain. |

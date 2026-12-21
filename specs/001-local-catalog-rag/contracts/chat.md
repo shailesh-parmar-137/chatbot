@@ -18,6 +18,8 @@ When present, `wording` identifies the source of the wording. `catalog_fields` u
 
 A website citation includes zero-based `section_ids` scoped to the cited snapshot, plus `selection` of `section_search` or `model_confirmed`. The latter indicates that the local model's choice from at most four FAQ titles agreed with the section checks. It does not certify the content itself. A disagreement produces no answer. A malformed model response is a service error.
 
+A nutrition answer uses `wording=nutrition_label` and a product slug with fields `name` and `nutrition`. Its `product_label` citation points to one reviewed section in the snapshot. The full table is in `answer`. Display `reply` for a specific nutrient. Both include the shared-label warning where applicable. For an unsupported portion or missing nutrient, `missing_nutrition` may return the same validated context with no citations and an unavailable status.
+
 ### Optional conversation fields
 
 A direct introduction has status `introduction`, language and approved wording, empty sources, citations and missing fields, and no snapshot identity. The optional boolean `show_question` allows the widget to show an already submitted question when evidence is absent. Never echo input from the server.

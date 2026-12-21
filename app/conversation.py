@@ -55,8 +55,13 @@ class Conversations:
             "citations"
         ):
             return
+        label = (
+            "nutrition label"
+            if result.get("wording") == "nutrition_label"
+            else "catalog"
+        )
         if not all(
-            c["source"] == f"{profile.project.name} · Staging catalog"
+            c["source"] == f"{profile.project.name} · Staging {label}"
             for c in result["citations"]
         ):
             return

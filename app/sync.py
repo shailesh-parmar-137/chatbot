@@ -1,11 +1,14 @@
 """Manual local operator tool. The HTTP service never invokes this module."""
 
 import argparse
+from dataclasses import replace
+from pathlib import Path
 
 from app import store
 from app.access import current_profile
 from app.connectors import Counts, connector_for
 from app.knowledge.ingestion import SyncFailure, refresh
+from app.knowledge.nutrition import read_reviews, reviewed_sections
 from app.provider import provider_for
 
 
@@ -42,6 +45,11 @@ def main(argv=None):
     parser.add_argument(
         "--history", action="store_true", help="Only list the last ten local runs."
     )
+    parser.add_argument(
+        "--nutrition-review",
+        type=Path,
+        help="Per-100 g transcriptions bound to staging image hashes.",
+    )
     args = parser.parse_args(argv)
     try:
         project = current_profile(importer=True).project
@@ -55,6 +63,26 @@ def main(argv=None):
             batch = collect()
             if "description" in project.allowed_fields:
                 report.extend(batch.page_report)
+                if batch.label_hashes or args.nutrition_review:
+                    reviews = (
+                        read_reviews(args.nutrition_review)
+                        if args.nutrition_review
+                        else {}
+                    )
+                    with store.session(project.scope) as conn:
+                        active = store.active(conn, project.scope)
+                        previous = (
+                            store.Index(conn, active).sections() if active else ()
+                        )
+                    labels = tuple(
+                        reviewed_sections(
+                            batch.products, dict(batch.label_hashes), reviews, previous
+                        )
+                    )
+                    report.append(
+                        f"Nutrition labels={len(labels)} of {len(batch.products)}"
+                    )
+                    batch = replace(batch, sections=batch.sections + labels)
             return batch
 
         counts = refresh(

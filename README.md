@@ -170,7 +170,9 @@ Sirf jab naya staging data chahiye tab ye command chalao. Pehle se local snapsho
 .venv/bin/python -m app.sync
 ```
 
-Importer pehle approved Synnnc staging host se product list ke saare pages GET karta hai. Total, page number, unique slug aur status verify hone par sirf active products ki details padhta hai. Response links aur redirects follow nahi hote. Missing pack unknown rehta hai. Private fields discard hote hain. Business API ko kuch write nahi karta.
+Importer pehle approved Synnnc staging host se product list ke saare pages GET karta hai. Total, page number, unique slug aur status verify hone par sirf active products ki details padhta hai. Sirf approved staging storage par nutrition image ka HTTPS GET allowed hai. Redirects follow nahi hote. Missing pack unknown rehta hai. Private fields discard hote hain. Business API ko kuch write nahi karta.
+
+**Nutrition labels** ke liye [review aur import format](specs/034-product-nutrition/plan.md) dekho. Chat PostgreSQL se reviewed per-100 g values padhti hai. Nayi ya badli hui image ko review karna padega. Ek hi chat mein `Winkies Tutti Frutti Slice Cake` → `isme nutritional kitne hai` → `iska price kya hai` try karo.
 
 Example report from a synthetic catalog
 

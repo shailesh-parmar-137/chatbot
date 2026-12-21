@@ -335,3 +335,83 @@ def test_unmodified_request_must_pass_privacy_first(pilot):
         result, _ = pilot.turn(q, "price")
         assert result["status"] == "unavailable" and not result["sources"]
     pilot.provider.embed.assert_not_called()
+
+
+def test_nutrition_to_price_retains_the_right_product(pilot):
+    from app.knowledge.nutrition import SUFFIX, body
+    from app.knowledge.sections import Section
+
+    def label(slug, energy):
+        return Section(
+            slug="products/" + slug,
+            title=pilot.products[slug]["name"] + SUFFIX,
+            body=body([energy, *"42 12 8 5 6 2 0 80 32".split()], slug * 64),
+        )
+
+    pages = [label("a", "333.7"), label("b", "444.5")]
+    pilot.index.sections = lambda: pages
+    for slug, energy in [("a", "333.7"), ("b", "444.5")]:
+        name = pilot.products[slug]["name"]
+        _, focus = pilot.turn(name + " price", "price")
+        facts, same = pilot.turn("isme nutritional kitne hai", "other", focus)
+        assert same.slugs == focus.slugs
+        assert facts["wording"] == "nutrition_label" and "100 g" in facts["reply"]
+        assert name in facts["reply"] and energy in facts["reply"]
+        assert facts["citations"][0]["section_ids"] == [int(slug == "b")]
+        for price in ("25", "78"):
+            pilot.products[slug]["price"] = price
+            r, _ = pilot.turn(
+                "ye product kitne prize kya hai gandu", "other", same, confidence=0.04
+            )
+            assert f"₹{price}" in r["reply"] and "gandu" not in r["reply"]
+        for q in [
+            "isme kitna protein hai",
+            "how much protein does it have?",
+            "इसमें कितना प्रोटीन है",
+        ]:
+            r, _ = pilot.turn(q, "other", same)
+            assert "Protein 5 g" in r["reply"] and "Energy" not in r["reply"]
+        for q in [
+            "35g calories",
+            "calories per serving",
+            "100g and 30g protein",
+            "isme fibre kitna hai?",
+        ]:
+            r, _ = pilot.turn(q, "other", same)
+            assert not r["citations"] and r["_keep_context"]
+        assert (
+            pilot.turn("Mango cake nutrition", "other", same)[0]["status"]
+            == "unavailable"
+        )
+    r, ambiguous = pilot.turn("Choco nutrition", "other")
+    assert r["status"] == "clarify" and not any(
+        ch in r["answer"] for ch in ["333.7", "444.5"]
+    )
+    r, _ = pilot.turn("Choco nutrition", "other", ambiguous, "b")
+    assert "444.5" in r["reply"]
+    pages.pop()
+    r, _ = pilot.turn("protein?", "other", same)
+    assert r["missing_fields"] == ["nutrition"] and r["_keep_context"]
+    assert pilot.turn("nutrition", "other")[0]["wording"] == "which"
+    assert not pilot.turn(
+        "Choco Slice calories",
+        "other",
+        settings=pilot.project.model_copy(update={"allowed_fields": ["price"]}),
+    )[0]["citations"]
+
+
+def test_nutrition_for_product_with_dietary_word_in_name(pilot):
+    from app.knowledge.nutrition import SUFFIX, body
+    from app.knowledge.sections import Section
+
+    pilot.products["a"]["name"] = "Veg Choco Slice"
+    pilot.index.sections = lambda: [
+        Section(
+            slug="products/a",
+            title="Veg Choco Slice" + SUFFIX,
+            body=body("320 28 9 8 5 12 6 0 35 2".split(), "a" * 64),
+        )
+    ]
+    result, _ = pilot.turn("Veg Choco Slice nutrition label", "other")
+    assert result["wording"] == "nutrition_label" and "320 kcal" in result["reply"]
+    assert "vegetarian" not in result["reply"].lower()

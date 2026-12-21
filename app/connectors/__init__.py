@@ -24,6 +24,7 @@ class CatalogBatch:
     counts: Counts
     sections: tuple[Section, ...] = ()
     page_report: tuple[str, ...] = ()
+    label_hashes: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self):
         pages, fetched, skipped = self.counts

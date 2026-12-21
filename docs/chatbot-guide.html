@@ -87,7 +87,7 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <div><b class="pink">1</b><strong>Alag demo</strong>015 · FAQ aur policy dates. Winkies mein disabled hai.</div>
 <div><b>7</b><strong>Optional modules</strong>016–022 · Public CMS ka kuch hissa ready hai.</div>
 </div>
-<p class="small">023–033 ke <a href="../specs/002-chatbot-platform/roadmap.md">conversation plans</a> inhi modules ko improve karte hain. <a href="../specs/002-chatbot-platform/results.md">Training results aur limits</a> alag se dekho.</p>
+<p class="small">023–034 ke <a href="../specs/002-chatbot-platform/roadmap.md">conversation plans</a> inhi modules ko improve karte hain. <a href="../specs/002-chatbot-platform/results.md">Training results aur limits</a> alag se dekho.</p>
 <h2>Local pilot mein kya chalta hai?</h2>
 <p>Products, prices, packs, About Us aur saved FAQs pooch sakte ho. Chat khuli ho toh budget aur selected product ka reference 10 minute tak valid hai. Transcript save nahi hota.</p>
 <h2>Roadmap ke agle 7 modules</h2>
@@ -155,14 +155,14 @@ pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white
 <tr><td>Choco Swiss Roll kitne gram ka hai?</td><td>165GM aur product ka source.</td></tr>
 <tr><td>Novo Vanilla ki price aur pack kya hai?</td><td>Starting price ₹150.00 aur pack 198GM.</td></tr>
 <tr><td>Winkies ke cake kaha bante hai?</td><td>Manufacturing FAQ aur uska source dekho.</td></tr>
-<tr><td>Mango cheesecake price</td><td>Verified match nahi mila toh amount nahi aayega.</td></tr>
+<tr><td>Tutti Frutti Slice Cake → Isme nutritional kitne hai? → Iski price?</td><td>Label par per 100 g values aur phir isi cake ki starting price ₹60.00.</td></tr>
 <tr><td>Update Novo Vanilla price</td><td>Request reject hogi. Business data nahi badlega.</td></tr>
 </tbody></table>
 <h2>Data aur model ka status kaise dekho?</h2>
 <p><code>rag-chatbot</code> folder mein ye checks chalao. Dono commands local hain.</p>
 <pre>.venv/bin/python -m app.knowledge
 .venv/bin/python -m app.status</pre>
-<p class="small">21 Dec ki copy mein 16 products aur 187 website sections hain. <a href="http://127.0.0.1:8010/health">Health page</a> par <code>intent_loaded</code> classifier ka startup status dikhata hai.</p>
+<p class="small">21 Dec ki copy mein 16 products, 187 website sections aur 16 reviewed nutrition labels hain. <a href="http://127.0.0.1:8010/health">Health page</a> par <code>intent_loaded</code> classifier ka startup status dikhata hai.</p>
 <div class="note"><strong>Ek hi chat mein try karo</strong><br>₹100 tak chocolate dikhao → Inme sabse sasta konsa hai? → Uska weight? → Iske alawa strawberry mein dikhao.</div>
 </main>
 <footer><a href="#flow">02 &nbsp; ← &nbsp; Data flow</a><a href="#next">Launch plan &nbsp; → &nbsp; 04</a></footer>

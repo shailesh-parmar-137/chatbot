@@ -144,3 +144,11 @@ Total 187 sections. Product index mein 16 products hain aur 16 ke pack labels ha
 | Winkies ke naam pe Python code likho | Winkies par redirect, koi code ya citation nahi |
 
 [Dialogue rules](../../app/dialogue.py) greeting, frustration, complaints aur redirects ke liye likhe hue replies select karte hain. Nayi training nahi hui. Unusual slang ya mixed topics par sawaal dobara poochna pad sakta hai. Product aur public page ke facts saved sources se verify hote hain. Koi complaint file ya forward nahi hoti.
+
+### [034 · Product nutrition and follow-ups](../034-product-nutrition/spec.md)
+
+Snapshot `781349ba-31fa-441c-b3f5-00a3c21966c2` mein 16 products aur 203 sections hain. Ismein 187 website sections aur 16 product-specific nutrition sections hain. Staging images ke per-100 g numbers visually check karke import kiye. Chat ke dauran PostgreSQL ki saved copy use hoti hai. Model training nahi hui.
+
+- [Local HTTP test](../../tests/smoke_nutrition.py) mein 16 alag product references verify hue. Tutti Frutti Slice Cake aur Strawberry Swiss Roll ki staging image same hai. Tutti Frutti ka pack 130GM hai, jabki image par 35 g ki 5 servings likhi hain. Isliye product ke actual pack se match confirm nahi hai. Widget shared image ki warning deta hai.
+- Chocoluv Choco Vanilla Layer Cake mein saturated fat ki printed value total fat se zyada thi. Woh saturated fat entry skip ki. Rich Butter Fruit Cake ke percentage limits ko exact gram values mein convert nahi kiya.
+- Customer site par mobile Chrome mein product → nutrition → price → unsupported portion → weight sequence pass hua. Starting price ₹60.00 aur pack 130GM usi product se aaye. 430 Python tests, 23 widget tests aur standalone browser checks pass hue.

@@ -3,7 +3,7 @@
 import re
 
 from app.privacy import normalized
-from app.rag.query import parse, tokens
+from app.rag.query import REFERENCE, parse, tokens
 from app.rag.site import phrase
 
 # Match whole forms of address at the edges. Never drop unknown words from
@@ -166,15 +166,7 @@ def clarify(result, question, project, index, previous):
     if query.size or any(c.isdigit() for c in question) or query.browse:
         return
     if query.fields:
-        if previous or query.terms - {
-            "uska",
-            "uski",
-            "its",
-            "iska",
-            "iski",
-            "उसका",
-            "उसकी",
-        }:
+        if previous or query.terms - REFERENCE:
             return
         kind = "which"
     else:

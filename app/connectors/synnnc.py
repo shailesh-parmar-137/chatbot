@@ -1,5 +1,6 @@
 """Winkies staging adapter. Only fixed, read-only paths are available."""
 
+import hashlib
 import html
 import re
 from decimal import Decimal
@@ -154,6 +155,40 @@ def _listing(client: httpx.Client) -> tuple[list[dict], Counts]:
     raise ValueError("Too many pages")
 
 
+def label_hash(client, details):
+    """Only download the public nutrition image on the staging storage host."""
+    images = details.get("nutrition_image")
+    if (
+        not isinstance(images, list)
+        or len(images) != 1
+        or not isinstance(images[0], dict)
+    ):
+        return None
+    url = images[0].get("url")
+    if not isinstance(url, str) or not re.fullmatch(
+        r"https?://api\.winkies\.synnnc\.com/storage/[0-9a-fA-F-]{36}/"
+        r"(?:[A-Za-z0-9_.() -]|%20)+\.(?i:jpg|png|jpeg|webp)",
+        url,
+    ):
+        return None
+    digest = hashlib.sha256()
+    with client.stream("GET", url.replace("http://", "https://")) as response:
+        response.raise_for_status()
+        if response.headers.get("content-type") not in {
+            "image/jpeg",
+            "image/png",
+            "image/webp",
+        }:
+            return None
+        total = 0
+        for chunk in response.iter_bytes(65536):
+            total += len(chunk)
+            if total > 2_000_000:
+                raise ValueError("Oversized nutrition label")
+            digest.update(chunk)
+    return digest.hexdigest() if total else None
+
+
 def collect(transport=None, *, include_site=False) -> CatalogBatch:
     with httpx.Client(
         base_url=BASE,
@@ -165,6 +200,7 @@ def collect(transport=None, *, include_site=False) -> CatalogBatch:
         rows, counts = _listing(client)
         products = []
         sections = []
+        hashes = []
         report = []
         for row in rows:
             details = _data(
@@ -172,6 +208,8 @@ def collect(transport=None, *, include_site=False) -> CatalogBatch:
             )
             products.append(normalize(row, details))
             if include_site:
+                if digest := label_hash(client, details):
+                    hashes.append((row["slug"], digest))
                 highlights = [
                     clean(item["text"])
                     for item in details.get("usp_contents") or []
@@ -198,4 +236,4 @@ def collect(transport=None, *, include_site=False) -> CatalogBatch:
             from app.connectors.pages import collect_pages
 
             sections.extend(collect_pages(client, report=report))
-    return CatalogBatch(products, counts, tuple(sections), tuple(report))
+    return CatalogBatch(products, counts, tuple(sections), tuple(report), tuple(hashes))

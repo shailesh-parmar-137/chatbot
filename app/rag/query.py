@@ -7,9 +7,14 @@ from decimal import Decimal
 from app.projects import Project
 
 HINGLISH = set(
-    """apna apne uska uski sabse sasta inme alawa kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
+    """apna apne isme ismein usme usmein uska uski sabse sasta inme alawa kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
     wale wala wali mujhe mein aur milta milti milega chahiye baare daam dam kimat keemat
     rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera""".split()
+)
+
+REFERENCE = set(
+    """isme ismein usme usmein iss iski ye yeh uska uski uske iska iske woh wo
+this that it its इसमें उसमें यह इस उस उसका उसकी इसके इसकी प्रोडक्ट""".split()
 )
 
 CATALOG = set(
