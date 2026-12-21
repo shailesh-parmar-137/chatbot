@@ -1,6 +1,6 @@
 # 010 — Conversation, Hindi aur Hinglish
 
-**M07** · Core · Draft for review · 2026-12-20
+**M07** · Core · Local pilot implemented · 2026-12-21
 
 Visitor apni preferred language mein catalog question pooch sake. Ambiguity ke baad ek option choose karke original question complete kar sake.
 
@@ -65,4 +65,4 @@ Visitor pending choice ko cancel karke doosra product poochta hai.
 
 English, Hindi aur Roman Hinglish pilot languages hain. Product names aur source excerpt original language mein reh sakte hain. Single-question choice close, cancel ya supersede hone par clear hogi.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

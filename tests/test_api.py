@@ -235,3 +235,99 @@ async def test_local_model_failure_is_temporary(client, monkeypatch):
     )
     assert response.status_code == 503
     assert response.json() == {"detail": "Local model temporarily unavailable."}
+
+
+@pytest.mark.anyio
+async def test_only_enabled_languages_are_offered(profile, client, monkeypatch):
+    project = profile.project.model_copy(update={"languages": ["hi", "hinglish"]})
+    monkeypatch.setattr("app.main.current_profile", lambda: Profile(project, 5))
+    page = (await client.get("/panel?project=winkies")).text
+    assert (
+        'value="auto"' in page and 'value="hi"' in page and 'value="hinglish"' in page
+    )
+    assert 'value="en"' not in page
+
+
+@pytest.mark.anyio
+async def test_offered_choice_is_bound_to_context(profile, client, monkeypatch):
+    from uuid import uuid4
+
+    from app import main
+    from app.projects import Scope
+
+    snapshot = uuid4()
+    ask = Mock(
+        return_value={
+            "snapshot_id": str(snapshot),
+            "sources": [{"slug": "vanilla"}, {"slug": "choco"}],
+        }
+    )
+    monkeypatch.setattr(main, "ask", ask)
+    data = {"question": "Novo ki price?", "language": "hi", "project_id": "winkies"}
+    response = await client.post("/v1/chat", json=data)
+    assert response.status_code == 200
+    options = response.json()["sources"]
+    assert options[0]["token"] != options[1]["token"]
+    choice = {"snapshot_id": str(snapshot), **options[1]}
+    followup = data | {"choice": choice}
+    ask.return_value = {"status": "answered", "sources": [{"slug": "choco"}]}
+    response = await client.post("/v1/chat", json=followup)
+    assert response.status_code == 200
+    ask.assert_called_with(
+        profile.project,
+        data["question"],
+        "hi",
+        selected_slug="choco",
+        selected_snapshot=snapshot,
+    )
+    ask.reset_mock()
+    for extra, code in [
+        ({"project_id": "other"}, 404),
+        ({"question": "Novo pack?"}, 409),
+        ({"language": "auto"}, 409),
+        ({"choice": dict(choice, slug="vanilla")}, 409),
+        ({"choice": dict(choice, snapshot_id=str(uuid4()))}, 409),
+        ({"choice": dict(choice, token=None)}, 409),
+    ]:
+        assert (
+            await client.post("/v1/chat", json=followup | extra)
+        ).status_code == code
+    for changed in [
+        Profile(profile.project, 2),
+        Profile(
+            profile.project.model_copy(
+                update={"scope": Scope(tenant_id="other", project_id="winkies")}
+            ),
+            1,
+        ),
+    ]:
+        monkeypatch.setattr(main, "current_profile", lambda: changed)
+        assert (await client.post("/v1/chat", json=followup)).status_code == 409
+    ask.assert_not_called()
+
+
+@pytest.mark.anyio
+async def test_valid_choice_expires_after_catalog_replacement(
+    profile, client, monkeypatch
+):
+    from uuid import uuid4
+
+    from app.choices import choice_token
+
+    old = uuid4()
+    monkeypatch.setattr("app.chat.session", nullcontext)
+    monkeypatch.setattr("app.chat.store.active", lambda *_: {"snapshot_id": uuid4()})
+    provider = Mock()
+    monkeypatch.setattr("app.chat.provider_for", provider)
+    question = "Novo ki price?"
+    choice = {
+        "snapshot_id": str(old),
+        "slug": "choco",
+        "token": choice_token(profile, question, "auto", old, "choco"),
+    }
+    response = await client.post(
+        "/v1/chat",
+        json={"question": question, "project_id": "winkies", "choice": choice},
+    )
+    assert response.status_code == 409
+    provider.assert_not_called()

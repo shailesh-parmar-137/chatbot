@@ -133,6 +133,7 @@ def render(
     def result(status="unavailable", text=unknown, docs=(), facts=(), missing=()):
         return {
             "status": status,
+            "language": language,
             "answer": text,
             "synced_at": index.synced_at,
             "snapshot_id": snapshot_id,

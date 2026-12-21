@@ -200,6 +200,22 @@ Rebuild verified local products se nayi search copy banata hai. Source date same
 
 Chatbot model download, external fallback ya automatic sync nahi karta. Naya provider add karne ke liye profile validation aur provider factory mein reviewed adapter chahiye. [Phase 009 plan](specs/009-model-providers/plan.md) aur [test results](specs/009-model-providers/tasks.md) dekho.
 
+## Phase 010 mein language aur product selection test karo
+
+[Local preview](http://127.0.0.1:8010/) reload karo. Chat header se **Auto**, **English**, **हिन्दी** ya **Hinglish** select kar sakte ho. Project mein enabled languages hi dikhti hain.
+
+| Kya try karein | Kya dikhega |
+|---|---|
+| Auto mein `Novo Vanilla ka daam?` | Hinglish mein starting price |
+| हिन्दी select karke `Novo Vanilla price?` | Wahi amount aur source, Hindi mein label |
+| Hinglish mein `Novo ki price?` aur phir Choco ka button | Choco ki starting price, bina sawaal dobara type kiye |
+| Options aane par **Cancel karo** dabao ya `Show Swiss rolls` bhejo | Purani choice hat jaayegi. Naya sawaal alag se handle hoga. |
+| Chat band karke kholna | Auto mode aur khaali conversation. Purane messages, draft aur choices nahi dikhenge. |
+
+Auto mode har sawaal ke words aur script se language choose karta hai. Galat detection ho toh dropdown se preference set kar do. Product names, units, approved examples aur original descriptions ka translation nahi hota. Follow-up sirf current sawaal ke buttons se hota hai. Free-text message hamesha naya sawaal hai.
+
+Custom API clients ko ab multi-product response mein selected source ka `token` bhi `choice` mein bhejna hoga. Bundled widget ye khud karta hai. Server restart ya snapshot change ke baad fresh options lene ke liye sawaal dobara bhejo. [HTTP contract](specs/001-local-catalog-rag/contracts/chat.md) aur [Phase 010 tests](specs/010-conversation-languages/tasks.md) dekho.
+
 ## Backend modules
 
 Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing project ID confirm karta hai. Tenant, source aur model ki selection server par hoti hai.
@@ -236,7 +252,7 @@ node tests/widget.test.mjs
 TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eleven questions and the resulting product choices against the current Winkies snapshot without triggering a sync.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eleven questions, the resulting product choices and three explicit language settings against the current Winkies snapshot without triggering a sync.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

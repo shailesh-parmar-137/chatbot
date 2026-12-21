@@ -4,16 +4,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ask $name</title>
 <link rel="stylesheet" href="/style.css">
-<body class="embed" data-revision="$revision">
+<body class="embed" data-revision="$revision" data-hinglish="$hinglish_words">
 <button id="launch" aria-expanded="false" aria-controls="panel" hidden>Ask $name <span>↗</span></button>
 <section id="panel" hidden aria-label="Catalog chat">
 <header>
   <div class="symbol">$initial</div>
-  <div><strong>Ask $name</strong><small>$languages</small></div>
+  <strong>$name</strong>
+  <label class="language">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+      <circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/>
+    </svg>
+    <select id="language" aria-label="Reply language" autocomplete="off">
+      <option value="auto">Auto</option>$language_options
+    </select>
+  </label>
   <button id="close" aria-label="Close chat">×</button>
 </header>
 <div id="log" role="log" aria-live="polite">
-  <div class="bubble">$greeting</div>
+  <div id="greeting" class="bubble">$greeting</div>
   <div id="suggestions">$suggestions</div>
 </div>
 <form>

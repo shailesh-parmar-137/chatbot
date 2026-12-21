@@ -1,3 +1,4 @@
+import hmac
 from html import escape
 from pathlib import Path
 from string import Template
@@ -16,8 +17,10 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask
+from app.choices import choice_token
 from app.database import session
 from app.providers import ModelUnavailable, ReindexRequired
+from app.rag.query import HINGLISH
 from app.store import InvalidSnapshot, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
@@ -79,6 +82,7 @@ class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     slug: str = Field(pattern=r"^[a-zA-Z0-9_-]{1,200}$")
     snapshot_id: UUID
+    token: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class Query(BaseModel):
@@ -126,6 +130,17 @@ def chat(request: Request, query: Query):
         raise HTTPException(404, DENIED)
     if query.language != "auto" and query.language not in project.languages:
         raise HTTPException(422, "Unsupported language")
+    question = query.question.strip()
+    if query.choice:
+        expected = choice_token(
+            profile,
+            question,
+            query.language,
+            query.choice.snapshot_id,
+            query.choice.slug,
+        )
+        if not hmac.compare_digest(query.choice.token or "", expected):
+            raise HTTPException(409, "Choice expired. Ask again for current options.")
     with lock:
         try:
             # RLS can hide a snapshot while an answer is being prepared.
@@ -134,12 +149,22 @@ def chat(request: Request, query: Query):
                 if query.choice:
                     return ask(
                         project,
-                        query.question.strip(),
+                        question,
                         query.language,
                         selected_slug=query.choice.slug,
                         selected_snapshot=query.choice.snapshot_id,
                     )
-                return ask(project, query.question.strip(), query.language)
+                result = ask(project, question, query.language)
+                if len(result["sources"]) > 1:
+                    for source in result["sources"]:
+                        source["token"] = choice_token(
+                            profile,
+                            question,
+                            query.language,
+                            result["snapshot_id"],
+                            source["slug"],
+                        )
+                return result
             finally:
                 if current_profile().revision != profile.revision:
                     raise Unavailable
@@ -180,6 +205,11 @@ def page(filename: str, profile: Profile):
             initial=escape(project.name[0]),
             greeting=escape(project.greeting),
             languages=", ".join(LANGUAGES[key] for key in project.languages),
+            language_options="".join(
+                f'<option value="{key}">{"हिन्दी" if key == "hi" else LANGUAGES[key]}</option>'
+                for key in dict.fromkeys(project.languages)
+            ),
+            hinglish_words=" ".join(sorted(HINGLISH)),
             suggestions="".join(
                 f"<button>{escape(item)}</button>" for item in suggestions
             ),

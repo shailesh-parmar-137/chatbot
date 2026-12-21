@@ -4,32 +4,32 @@ The service listens on loopback port 8010. The deployment selects the tenant and
 
 `POST /v1/chat` accepts JSON with project_id "winkies", question (1 to 400 characters), optional positive integer revision and optional language (auto, en, hi or hinglish). Explicit languages must be enabled. Unknown fields are invalid. No API receives a source URL or provider from the browser.
 
-A 200 response has status (answered, clarify, conflict or unavailable), answer, sources (name and slug, with an optional display label for choices), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
+A 200 response includes the resolved `language` (en, hi or hinglish). Explicit preferences take priority. Auto detection falls back to the first enabled language when necessary. The response has status (answered, clarify, conflict or unavailable), answer, sources (name and slug, with an optional display label for choices), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
 
 Each response also includes `citations` and `missing_fields`. Each source has one citation in the same order. Its `source` uses the approved project name and staging label. The citation includes `project_id`, `name`, `slug`, `snapshot_id`, `synced_at` and the supported `fields`. Display the source date in UTC. No client-provided citation or URL is accepted.
 
 A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
 
-Use the displayed label to distinguish pack variants. To select an option, repeat the original question, project, revision and language and include `choice` with the returned slug and snapshot UUID. The server recomputes eligible results before selecting the record. A mismatched slug returns unavailable. An expired snapshot returns 409. Retry the original question without the choice to load current options.
+### Completing a choice
 
-```json
-{
-  "project_id": "winkies",
-  "question": "Novo cake price",
-  "choice": {
-    "slug": "example-selected-slug",
-    "snapshot_id": "00000000-0000-0000-0000-000000000001"
-  }
-}
+When `sources` contains multiple products, each includes a display label and an opaque `token`. Repeat the original question, project, revision and **requested** language. If the request used `auto`, keep `auto`. Copy the selected source slug and token plus the response snapshot ID into `choice`. For example, with the previous request in `original`, the JSON response in `result` and a selected index in `i`, build the next request as follows.
+
+```js
+const {slug, token} = result.sources[i];
+const next = {...original, choice: {slug, token, snapshot_id: result.snapshot_id}};
 ```
 
-The example IDs are placeholders. Conflicting facts for the same product and pack return `conflict` without a guessed value or selectable source. No compatible evidence returns `unavailable`. Technical failures return HTTP 503.
+Older clients must now return the token. Missing or mismatched tokens and obsolete snapshots return 409. Repeat the original request without `choice` for fresh options. The server checks the selected project and revision, verifies the option against the original request, then recomputes eligibility on the active catalog. A slug outside the eligible set cannot return a product.
+
+The pilot uses a process-local signing key. Restarting the service invalidates existing options. Tokens carry no transcript and do not provide authentication or one-time redemption. The widget retires old buttons on selection, cancellation, language change, a replacement question or close. Closing clears the draft and conversation, resets the preference and ignores pending responses. No transcript is saved.
+
+Conflicting facts for the same product and pack return `conflict` without a guessed value or selectable source. No compatible evidence returns `unavailable`. Technical failures return HTTP 503.
 
 | Code | Meaning |
 |---|---|
 | 403 | Site or origin denied |
 | 404 | Missing, invalid or disabled project, or stale widget revision |
-| 409 | Selected catalog version expired |
+| 409 | Choice expired, missing its token or mismatched with the original request |
 | 422 | Invalid input or unsupported language |
 | 503 | Local database, index or inference unavailable |
 

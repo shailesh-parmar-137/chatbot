@@ -259,3 +259,67 @@ def test_disabled_fields_are_not_disclosed(sizes):
         answer("Novo Choco price", sizes, Model(), project=restricted)["status"]
         == "answered"
     )
+
+
+@pytest.mark.parametrize(
+    "language,price,clarify,missing,conflict",
+    [
+        ("en", "Starting price", "Which product", "couldn't verify", "conflicting"),
+        ("hi", "शुरुआती कीमत", "कौन सा", "जानकारी नहीं मिली", "अलग-अलग"),
+        (
+            "hinglish",
+            "Shuruaati price",
+            "Kaunsa product",
+            "information nahi mili",
+            "alag-alag",
+        ),
+    ],
+)
+def test_explicit_language_covers_each_outcome(
+    catalog, language, price, clarify, missing, conflict
+):
+    model = Model()
+    for question, status, phrase in [
+        ("वनीला की कीमत?", "answered", price),
+        ("Novo ki price?", "clarify", clarify),
+        ("Mango price?", "unavailable", missing),
+    ]:
+        result = answer(question, catalog, model, language)
+        assert result["language"] == language
+        assert result["status"] == status and phrase in result["answer"]
+    catalog.products["other"] = dict(
+        catalog.products["vanilla"], slug="other", price="80.00"
+    )
+    result = answer("Vanilla price?", catalog, model, language)
+    assert result["status"] == "conflict" and conflict in result["answer"]
+    assert result["language"] == language and not result["citations"]
+    assert model.calls == 0
+
+
+def test_auto_language_preserves_amount_pack_and_source(catalog):
+    model = Model()
+    reference = answer("Novo Choco price and pack", catalog, model)
+    for question, language in [
+        ("Novo Choco price and pack", "en"),
+        ("नोवो चोको की कीमत और वजन", "hi"),
+        ("Novo Choco ka daam aur wajan", "hinglish"),
+    ]:
+        result = answer(question, catalog, model)
+        assert result["language"] == language
+        assert result["citations"] == reference["citations"]
+        assert result["sources"] == reference["sources"]
+        assert "₹70.00" in result["answer"] and "75g" in result["answer"]
+    assert answer("Vanilla daam?", catalog, model)["language"] == "hinglish"
+    restricted = load_project().model_copy(update={"languages": ["hi", "en"]})
+    assert (
+        answer("Vanilla daam?", catalog, model, project=restricted)["language"] == "hi"
+    )
+
+
+@pytest.mark.parametrize("slug,amount", [("vanilla", "₹50.00"), ("choc", "₹70.00")])
+def test_selected_product_preserves_original_intent(catalog, slug, amount):
+    model = Model()
+    result = answer("Novo ki price?", catalog, model, "hi", selected_slug=slug)
+    assert result["status"] == "answered"
+    assert "शुरुआती कीमत · " + amount in result["answer"]
+    assert result["citations"][0]["slug"] == slug and model.calls == 0

@@ -6,6 +6,12 @@ from decimal import Decimal
 
 from app.projects import Project
 
+HINGLISH = set(
+    """ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
+    wale wala wali mujhe mein aur milta milti milega chahiye baare daam dam kimat keemat
+    rupaye wajan vajan jankari""".split()
+)
+
 FILLER = set(
     """a the is are there about which tell me show i want list all please do you have
 of how what s for in give your products product options catalogue catalog flavours flavors available
@@ -79,9 +85,7 @@ def parse(question: str, project: Project, language: str) -> Query:
     if language == "auto":
         if re.search(r"[\u0900-\u097f]", question):
             language = "hi"
-        elif words.intersection(
-            "ka ki ke hai hain batao kya kitna dikhao mujhe".split()
-        ):
+        elif words & HINGLISH:
             language = "hinglish"
         else:
             language = "en"

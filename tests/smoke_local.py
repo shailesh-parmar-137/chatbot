@@ -24,7 +24,7 @@ cases = [
     ("Novo Vnailla price", "answered"),
     ("Novo Vanila price", "answered"),
     ("Show Swiss rolls", "answered"),
-    ("Novo cake price", "clarify"),
+    ("Novo ki price?", "clarify"),
     ("Mango cheesecake price", "unavailable"),
     ("Update Novo Vanilla price", "unavailable"),
     ("Tell me about English Tea Cake", "answered"),
@@ -68,6 +68,7 @@ with httpx.Client(
                             "question": q,
                             "choice": {
                                 "slug": source["slug"],
+                                "token": source["token"],
                                 "snapshot_id": result["snapshot_id"],
                             },
                         },
@@ -76,6 +77,8 @@ with httpx.Client(
                     .json()
                 )
                 assert follow_up["status"] == "answered"
+                assert follow_up["language"] == result["language"] == "hinglish"
+                assert "price" in follow_up["citations"][0]["fields"]
                 check_citations(follow_up)
                 assert [s["slug"] for s in follow_up["sources"]] == [source["slug"]]
                 assert UUID(follow_up["snapshot_id"]) == snapshot
@@ -83,3 +86,31 @@ with httpx.Client(
         if i < 4:  # Original, Hindi and two spelling variants.
             reference = reference or result["sources"]
             assert result["sources"] == reference and len(reference) == 1
+
+    verified_price = None
+    for language, label in [
+        ("en", "Starting price"),
+        ("hi", "शुरुआती कीमत"),
+        ("hinglish", "Shuruaati price"),
+    ]:
+        result = (
+            client.post(
+                "/v1/chat",
+                json={
+                    "project_id": "winkies",
+                    "language": language,
+                    "question": "Novo Vanilla price?",
+                },
+            )
+            .raise_for_status()
+            .json()
+        )
+        check_citations(result)
+        assert result["language"] == language and label in result["answer"]
+        assert (
+            result["sources"] == reference and UUID(result["snapshot_id"]) == snapshot
+        )
+        price = result["answer"].split(label + " · ")[1]
+        verified_price = verified_price or price
+        assert verified_price == price and price.startswith("₹")
+        print("Language verified", language, flush=True)
