@@ -1,0 +1,50 @@
+split	label	language	family	phrases
+train	identity	en	self	Tell me about yourself|Who am I talking to|What is your name|Are you a human or a chatbot|Introduce yourself please
+train	identity	hinglish	pehchan	tu kaun hai|aapka naam kya hai|tum apne baare me batao|apna parichay bataiye|kaun bol raha hai|aap ai ho kya|tumhari pehchan kya hai|apna intro bata
+train	identity	hi	naam	आप कौन हैं|अपना परिचय दीजिए|तुम्हारा नाम क्या है|आप रोबोट हैं क्या
+train	pack	en	weigh	What is the weight of this product|How many grams per piece|How big is one packet|What's its weight|Net weight please
+train	pack	hinglish	wajan	is product ka wajan kya hai|iska weight|kitna gram hai|ek packet me kitne gm hain|kitne gram ka milta hai ye|uska pack size batao|kitne gram ka packet aata hai
+train	pack	hi	gram	इसका वजन कितना है|एक पैकेट कितने ग्राम का है|पैक का साइज़ क्या है
+train	price	en	cost	How much does it cost|Tell me the price|What would I pay for this|What is the starting price|Its cost please
+train	price	hinglish	daam	iski keemat kitni hai|kitne paise ka hai|iska rate batao|uska daam kya hoga|kitne ka milega ye|iska prize kya hai|kitne rupaye lagenge
+train	price	hi	keemat	इसकी कीमत बताओ|कितने रुपये का है|इसका दाम क्या है
+train	budget	en	cap	My budget is 70 rupees|What can I get under 80|Show options up to ₹50|I only have 90 for a snack|What products cost less than 60 rupees
+train	budget	hinglish	jeb	mere paas 75 rupees hai kya le sakta hu|60 ke andar kya milega|40 rupaye tak ka dikhao|mera budget 90 hai|₹85 me snacks batao|mere pas sirf 120 hai kuch milega|50 se kam waale dikhana
+train	budget	hi	seema	पचास रुपये तक क्या मिलेगा|मेरे पास 80 रुपये हैं क्या ले सकता हूँ|₹60 से कम के विकल्प दिखाओ
+train	cheapest	en	minimum	Which costs the least|Show the cheapest one|Which of those has the lowest price|Give me the least expensive option|What is the cheapest here
+train	cheapest	hinglish	sasta	sabse kam daam wala batao|inmein sasta kaunsa hai|sabse sasta do|kaunsa sabse cheap hai|unme sabse kam kiski price hai|sabse sasti wali
+train	cheapest	hi	sabse	सबसे सस्ता कौन सा है|इनमें सबसे कम कीमत वाला कौन सा है|कम से कम दाम वाला
+train	browse	en	choices	Show me other products|Anything else in berry|List the options|Now show me another flavour|What about vanilla instead
+train	browse	hinglish	badal	ab doosre options dikhao|iske badle mango dikhao|aur kya hai|iske alava kuch aur milega|ab vanilla me batao|kuch doosra dikhao
+train	browse	hi	suchi	अब दूसरे विकल्प दिखाओ|इसके अलावा और क्या है|दूसरे स्वाद दिखाओ
+train	other	en	unknown	What is the weather|I love music|Thank you|Is it eggless|What are the ingredients|When did this company start|Where is the store|I like this one|What is the expiry date|Where are cakes made
+train	other	hinglish	anya	ye kya hai|ye company kaun si hai|mere baare me batao|kya haal hai|ye kab bana hai|kya ye veg hai|iska taste kaisa hai|isme kya hota hai|iska color kya hai|aaj kya din hai
+train	other	hi	aur	मौसम कैसा है|इसमें क्या है|कंपनी कब शुरू हुई|धन्यवाद
+dev	identity	hinglish	parichay	apne baare mein kuch batao
+dev	pack	en	unit	How heavy is it
+dev	price	hi	rate	यह कितने का मिलेगा
+dev	budget	hinglish	rakam	₹95 tak ki cheezein batao
+dev	cheapest	hinglish	kifayat	kaunsa sasta padega
+dev	browse	hi	dusra	अब कुछ और दिखाइए
+dev	other	en	texture	What does this taste like
+test	identity	en	speaker	May I know who is chatting with me
+test	identity	hinglish	assistant	aap bot hain ya insaan
+test	identity	hi	sambodhan	मैं किससे बात कर रहा हूँ
+test	pack	en	mass	What does a single pouch weigh
+test	pack	hinglish	tol	ek piece mein gram kitne honge
+test	pack	hi	matara	एक पैक का कुल वज़न बताइए
+test	price	en	charge	How much money would that be
+test	price	hinglish	kharcha	uske liye kitne paise dene honge
+test	price	hi	mulya	इसका मूल्य कितना होगा
+test	budget	en	limit	Show me items within a 65 rupee limit
+test	budget	hinglish	bachat	55 rupay mein kya kya aa jayega
+test	budget	hi	kharch	बजट 45 रुपये है कौन सा ले सकता हूं
+test	cheapest	en	lowest	Which one would save me the most money
+test	cheapest	hinglish	kam	inn sab me sabse kam rate kiska hoga
+test	cheapest	hi	nyun	इनमें से न्यूनतम दाम किसका है
+test	browse	en	alternative	Could I see a different selection
+test	browse	hinglish	aurbata	phir koi aur flavour dikha do
+test	browse	hi	badlo	इसी जगह दूसरे फ्लेवर बताइए
+test	other	en	location	Where is the nearest branch
+test	other	hinglish	time	kal kaun sa din hoga
+test	other	hi	shelf	यह कब तक ताजा रहेगा

@@ -4,7 +4,7 @@
 
 Project reviewer samajh sake ki kitne sawal answered, ambiguous ya unavailable rahe aur response ka time kaisa tha. Raw chat padhe bina quality issues identify ho sakein.
 
-[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md)
+[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
 | Boundary | Decision |
 |---|---|

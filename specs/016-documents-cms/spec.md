@@ -1,10 +1,10 @@
 # 016 — Documents, files aur CMS knowledge
 
-**M13** · Future · pilot mein disabled · Draft for review · 2026-12-20
+**M13** · Public staging CMS active · PDF and CSV disabled · Draft for review · 2026-12-20
 
 Operator approved PDF, CSV aur published CMS content se searchable knowledge prepare kar sake. Visitor answer se original page, row ya section tak pahunch sake.
 
-[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md)
+[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
 | Boundary | Decision |
 |---|---|
@@ -63,6 +63,6 @@ CMS page ka naya approved revision purane paragraph ko remove karta hai.
 
 ## Assumptions
 
-Formats, file limits, fields aur sources enable karne se pehle approve honge. Pilot mein koi document import enabled nahi hai. Example files synthetic hain.
+Formats, file limits, fields aur sources enable karne se pehle approve honge. Pilot mein fixed public CMS pages enabled hain. File imports disabled hain. Example files synthetic hain.
 
 Is proposal ko synthetic examples ke saath review karein. Activation, extra permissions aur data retention ke liye separate approval chahiye.

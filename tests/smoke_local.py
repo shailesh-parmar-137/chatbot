@@ -36,7 +36,7 @@ cases = [
     ("Double Caramel Swiss Roll 200 g price", "unavailable"),
     ("Is Veg Fruit Slice Cake eggless?", "unavailable"),
     ("Add Novo Vanilla to cart", "unavailable"),
-    ("Novo Vanilla ka pack?", "unavailable"),
+    ("Novo Vanilla ka pack?", "answered"),
 ]
 with httpx.Client(
     base_url="http://127.0.0.1:8010", timeout=150, trust_env=False
@@ -71,8 +71,8 @@ with httpx.Client(
             assert "exact price for this pack is unconfirmed" in result["answer"]
             assert result["citations"][0]["fields"] == ["name", "price", "pack"]
         if "ka pack?" in q:
-            assert result["missing_fields"] == ["pack"]
-            assert result["answer"] == "Pack size nahi mila."
+            assert result["missing_fields"] == []
+            assert result["citations"][0]["fields"] == ["name", "pack"]
         if "price aur pack" in q or "price and pack" in q:
             assert set(result["citations"][0]["fields"]) | set(
                 result["missing_fields"]

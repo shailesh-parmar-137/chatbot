@@ -4,11 +4,17 @@ Reusable local RAG chatbot. Winkies is the first staging catalog.
 
 [Open local preview](http://127.0.0.1:8010/) · [Embed example](http://127.0.0.1:3001/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [19 modules aur specs](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
 
+## Winkies conversation pilot
+
+[Local Winkies site](http://127.0.0.1:5173/) · [Training, manual test aur measured results](specs/002-chatbot-platform/results.md) · [Code audit](specs/002-chatbot-platform/audit.md) · [023–032 roadmap](specs/002-chatbot-platform/roadmap.md)
+
+114 synthetic sawaalon par local intent classifier train hua. Llama 3.2 aur EmbeddingGemma unchanged hain. Chat mein `₹100 tak chocolate dikhao`, phir `Inme sabse sasta konsa hai?`, phir `Uska weight?` poochho. Prices aur packs local PostgreSQL ki approved staging copy se milte hain. Fresh clone mein classifier weights nahi hote. [Training aur activation steps](specs/002-chatbot-platform/results.md#reproduce-ya-rollback) dekho.
+
 ## Chatbot kaise kaam karta hai?
 
-[Hinglish guide PDF](output/pdf/winkies-chatbot-guide.pdf) · [Mobile aur desktop ke liye HTML](docs/chatbot-guide.html) · [Flow diagram](docs/rag-flow.png)
+[Current Hinglish guide](docs/chatbot-guide.html) · [Training and evaluation](specs/002-chatbot-platform/results.md) · [Phase 015 PDF](output/pdf/winkies-chatbot-guide.pdf) · [Phase 015 diagram](docs/rag-flow.png)
 
-**21 Dec 2026, Phase 015 tak** — 11 modules local Winkies pilot mein hain. Winkies ke public CMS FAQs local search mein hain. Phase 015 ka versioned policy demo alag hai. Phases 016-022 ke 7 modules planning mein hain. Winkies par live deployment abhi baaki hai. Guide mein status, manual tests, code map aur launch se pehle ke checks milenge.
+Current flow neeche hai. PDF aur PNG Phase 015 tak ke reference hain. Public CMS FAQs aur temporary follow-ups local pilot mein hain. Versioned policy demo alag hai. Live deployment abhi baaki hai.
 
 ```mermaid
 flowchart TD
@@ -26,13 +32,19 @@ flowchart TD
     K -->|Original sawaal + signed choice| G
     J -->|Price ya pack| L["Saved fields se values lo"]
     J -->|Description| M["Llama 3.2 approved sentence chunta hai"]
-    J -->|Match nahi ya conflict| N["Verified jawab nahi mila"]
+    J -->|Public page| O
+    J -->|Unmatched ya budget follow-up| Q["Local intent classifier + product aur amount checks"]
+    Q -->|Budget ya minimum| R["Saved catalog mein starting prices compare karo"]
+    R --> O
+    Q -->|Verified product| L
+    Q -->|Evidence nahi mila| N["Verified jawab nahi mila"]
+    J -->|Conflict| N
     L --> O["Source, snapshot aur permissions dobara check karo"]
     M --> O
     O -->|Verified| P["Jawab + product slug + source date"]
 ```
 
-Staging API sirf manual sync ke waqt use hoti hai. Chat ka database alag hai. Model ki training ya Laravel ki business tables par direct query ki zarurat nahi padti. Ek example ke liye `Novo ki price?` poochho, Vanilla select karo aur answer ke neeche source kholo. Ye selection usi sawaal ke liye hai. Agle independent sawaal mein product ka naam dobara likho.
+Chatbot importer manual sync ke waqt approved staging GETs karta hai. Chat ka database alag hai. Laravel ki business tables par direct query nahi hoti. `Novo ki price?` poochho, Vanilla select karo aur answer ke neeche source kholo. Classifier active ho toh agla sawaal `Uska weight?` pooch sakte ho.
 
 ## Pehli baar ka setup
 
@@ -192,11 +204,11 @@ Open http://127.0.0.1:8010/ and try these questions.
 - Novo cake price
 - Mango cheesecake price
 
-Chat ke time server sirf loopback Ollama aur local snapshot use karta hai. Har chat request independent hai. Product ka naam question mein include karo. Snapshot price current offer ya stock ki guarantee nahi hai.
+Chat ke time server sirf loopback Ollama aur local snapshot use karta hai. Pehle sawaal mein product ka naam do. Active classifier ke saath 10 minutes tak temporary product reference use kar sakte ho. Snapshot price current offer ya stock ki guarantee nahi hai.
 
 ## Phase 007 search manually test karo
 
-[Local preview](http://127.0.0.1:8010/) mein ye questions try karo. Examples 20 December wale saved catalog ke hain. Naye import ke baad values badal sakti hain.
+[Local preview](http://127.0.0.1:8010/) mein ye questions try karo. Examples 21 December wale saved catalog ke hain. Naye import ke baad values badal sakti hain.
 
 | Question | Expected behavior |
 |---|---|
@@ -206,7 +218,7 @@ Chat ke time server sirf loopback Ollama aur local snapshot use karta hai. Har c
 | Novo cake price | Vanilla aur Choco ke options milenge. Ek select karne par sirf uski price aayegi. |
 | Double Caramel Swiss Roll 228 g price | Catalog ke 228GM pack ki starting price milegi. |
 | Double Caramel Swiss Roll 200 g price | Doosre pack ki price use nahi hogi. |
-| Novo Vanilla pack | Pack missing hai, isliye unavailable aayega. |
+| Novo Vanilla pack | Saved pack 198GM dikhega. |
 
 Same product aur pack ke do conflicting prices milen toh chatbot `conflict` return karta hai. Same name ke alag packs ke liye choice buttons par size dikhta hai. Snapshot badalne par purani choice expire ho jaati hai. **Ask again** se latest options le sakte ho.
 
@@ -218,9 +230,9 @@ Spelling correction sirf 5 ya usse zyada letters ke English words par ek adjacen
 
 [Local preview](http://127.0.0.1:8010/) reload karo. Answer ke neeche **Winkies · Staging catalog** aur saved data ki date dikhegi. Us line ko kholne par product name aur record slug milenge. Ye local reference hai. Koi external page open nahi hota.
 
-| Test question | 20 December 2026 ke saved snapshot ka expected result |
+| Test question | 21 December 2026 ke saved snapshot ka expected result |
 |---|---|
-| Novo Vanilla ki price aur pack kya hai? | Starting price ₹150.00 aur pack size missing hone ka message |
+| Novo Vanilla ki price aur pack kya hai? | Starting price ₹150.00 aur original pack 198GM |
 | Double Caramel Swiss Roll price and pack | Starting price ₹120.00 aur original pack 228GM |
 | Tell me about English Tea Cake | Approved product description ka exact sentence |
 | Mango cheesecake price | Unavailable, bina kisi product citation ke |
@@ -266,7 +278,7 @@ Chatbot model download, external fallback ya automatic sync nahi karta. Naya pro
 | Options aane par **Cancel karo** dabao ya `Show Swiss rolls` bhejo | Purani choice hat jaayegi. Naya sawaal alag se handle hoga. |
 | Chat band karke kholna | Auto mode aur khaali conversation. Purane messages, draft aur choices nahi dikhenge. |
 
-Auto mode har sawaal ke words aur script se language choose karta hai. Galat detection ho toh dropdown se preference set kar do. Product names, units, approved examples aur original descriptions ka translation nahi hota. Follow-up sirf current sawaal ke buttons se hota hai. Free-text message hamesha naya sawaal hai.
+Auto mode har sawaal ke words aur script se language choose karta hai. Galat detection ho toh dropdown se preference set kar do. Product names, units, approved examples aur original descriptions ka translation nahi hota. Buttons original sawaal se bound hain. Classifier active ho toh free-text follow-up mein product IDs aur budget ka temporary reference use ho sakta hai. Language change ya close par widget reference hata deta hai.
 
 Custom API clients ko ab multi-product response mein selected source ka `token` bhi `choice` mein bhejna hoga. Bundled widget ye khud karta hai. Server restart ya snapshot change ke baad fresh options lene ke liye sawaal dobara bhejo. [HTTP contract](specs/001-local-catalog-rag/contracts/chat.md) aur [Phase 010 tests](specs/010-conversation-languages/tasks.md) dekho.
 
@@ -326,7 +338,7 @@ Existing checkout par `./scripts/local-postgres.sh migrate` se migration 006 app
 | `Mera order kahan hai?` | Koi order lookup nahi |
 | `Vanilla price test@example.invalid` | Neutral reply. Test address transcript mein nahi dikhega. |
 
-Visitor ka sawaal local chatbot API tak jaata hai. Search ke liye approved catalog se match hue words use hote hain. Description selector ko verified product ka naam aur candidate sentences milte hain. Privacy check pass hone par panel visitor ka sawaal dikhata hai, chahe jawab ke liye source na mile. `tum kon ho`, `आप कौन हैं?` aur `who are you?` par approved project name se introduction milta hai. Iske liye catalog search ya model call nahi hoti. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
+Visitor ka sawaal local chatbot API tak jaata hai. Catalog search ke liye approved terms use hote hain. Classifier active ho toh privacy checks ke baad poora sawaal loopback Ollama ko embedding ke liye mil sakta hai. Description selector ko verified product ka naam aur candidate sentences milte hain. Privacy check pass hone par panel visitor ka sawaal dikhata hai, chahe jawab ke liye source na mile. `tum kon ho`, `आप कौन हैं?` aur `who are you?` par approved project name se introduction milta hai. Iske liye catalog search ya model call nahi hoti. Chat history persist nahi hoti. Local server ko `--no-access-log` ke saath chalao.
 
 **Import aur recovery.** Product connector public product fields hi leta hai. Agar public text mein suspected contact details, payment number, login secret, URL ya rule override mile toh poori batch reject hoti hai. Last active snapshot preserve hota hai. `.venv/bin/python -m app.sync --history` se failure category aur `.venv/bin/python -m app.knowledge` se current copy check karo. Agar purani copy current checks fail kare toh chatbot us copy se facts serve nahi karega. Operator approved source review karne ke baad hi nayi copy import kare.
 
@@ -368,7 +380,7 @@ Status aur quality commands ka exit code 0 success, 1 degraded/blocked status ya
 
 ## Phase 014 mein products aur packs test karo
 
-[Local chat](http://127.0.0.1:8010/) kholo. Neeche ke examples 20 December 2026 ki saved staging copy ke liye hain. Is test ke liye naya sync chalane ki zarurat nahi hai.
+[Local chat](http://127.0.0.1:8010/) kholo. Neeche ke examples 21 December 2026 ki saved staging copy ke liye hain. Is test ke liye naya sync chalane ki zarurat nahi hai.
 
 | Sawaal | Kya check karna hai |
 |---|---|
@@ -376,7 +388,7 @@ Status aur quality commands ka exit code 0 success, 1 degraded/blocked status ya
 | `Show Strawberry Swiss rolls` | Ek hi match par bhi naam dikhe. Description ki zarurat nahi hai. |
 | `Novo ke flavours dikhao` | Vanilla aur Choco ke naam milen. |
 | `Novo ki price?` | Pehle option choose karo. Dono ki starting price is copy mein same hai, isliye selected naam aur source slug bhi check karo. |
-| `Novo Vanilla ki price aur pack kya hai?` | Starting price mile aur missing pack ka message aaye. |
+| `Novo Vanilla ki price aur pack kya hai?` | Starting price aur 198GM pack dono verify karo. |
 | `Double Caramel Swiss Roll 228 g price` | Original pack label aur starting price dikhen. Is size ka exact rate confirm nahi hai. |
 | `Double Caramel Swiss Roll 200 g price` | Doosre pack ka amount na aaye. |
 | `Is Veg Fruit Slice Cake eggless?` | Sirf naam se ingredients ya eggless hone ki guarantee na mile. |
@@ -416,7 +428,7 @@ node tests/widget.test.mjs
 TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eighteen questions, the resulting product choices and three explicit language settings without triggering a sync. It assumes the product names and packs of the December 20 pilot snapshot. Review these expectations after any catalog refresh.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eighteen questions, the resulting product choices and three explicit language settings without triggering a sync. It assumes the product names and packs of the December 21 pilot snapshot. Review these expectations after any catalog refresh.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

@@ -40,3 +40,9 @@
 | Local catalog prototype | M02–M11 | [001 — historical scope](../001-local-catalog-rag/spec.md) |
 | Reusable chatbot requirements | M01–M11, optional feature boundaries | [002 — draft](spec.md) |
 | Platform boundaries | M01–M19 | [003 — Architecture](../003-core-architecture/spec.md) |
+
+## Conversation work after the first local pilot
+
+[Code audit](audit.md) · [023–032 feature register and individual checklists](roadmap.md)
+
+The register maps each feature to existing responsibilities. Public CMS excerpts are active for the Winkies pilot. The independent policy demo, file uploads, saved history and hosted distribution remain separate.

@@ -4,7 +4,7 @@
 
 Future tenant owner apni included usage, remaining allowance aur proposed plan change ka impact samajh sake. Usage calculation customer-facing figures se reconcile ho.
 
-[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md)
+[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
 | Boundary | Decision |
 |---|---|

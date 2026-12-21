@@ -10,6 +10,14 @@ Each response also includes `citations` and `missing_fields`. Each source has on
 
 A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
 
+### Optional conversation fields
+
+A direct introduction has status `introduction`, language and approved wording, empty sources, citations and missing fields, and no snapshot identity. The optional boolean `show_question` allows the widget to show an already submitted question when evidence is absent. Never echo input from the server.
+
+For a catalog response with evidence the service may include a 32-character opaque `context` string. Send it with the next question or choice from this widget. Discard it after cancellation, close, changed language, an answer without context or HTTP 409. Never store it across visits. Each handle expires after ten minutes and can be evicted sooner on restart or cache pressure. A valid handle is checked against the project, profile revision and snapshot. Handles give temporary access to prior product IDs and a budget within this local process. They do not authenticate users.
+
+Budget lists cite each displayed starting price. Minimum comparison includes all equal minima. A cap can survive a question about the selected weight and a switch to another flavour. Account, offer and availability requests remain outside the catalog.
+
 ### Catalog discovery and pricing
 
 An explicit list request returns `answered` with matching names and any approved pack labels, including when only one record matches. Only multi-product results offer selection tokens. An ambiguous price request returns `clarify` without an amount. For a product with no evidence for any requested field, `unavailable` can include field-specific messages and `missing_fields`. An unknown product has no field-level evidence.
@@ -18,7 +26,7 @@ All prices are catalog minimums. An explicit size must match the structured pack
 
 ### Privacy and permissions
 
-Use synthetic input for testing. A question reaches the local service. Detected sensitive requests, changes, order lookups and instruction overrides return `unavailable` with empty sources and citations. The widget displays visitor text only for responses with evidence. The selector receives a prompt built from the verified product name and filtered catalog sentences. No visitor text is forwarded to a business endpoint.
+Use synthetic input for testing. A question reaches the local service. Detected sensitive requests, changes, order lookups and instruction overrides return `unavailable` with empty sources and citations. The widget displays visitor text when evidence exists or the server explicitly permits it. The local intent classifier can embed the full allowed question on loopback. The selector receives a prompt built from the verified product name and filtered catalog sentences. No visitor text is forwarded to a business endpoint.
 
 Invalid request bodies return HTTP 422 with a fixed message instead of field values. Unavailable access checks deny the request. The service rechecks the approved profile before releasing a chat response. Health checks include validation of saved public fields. Do not log request bodies, query strings or private diagnostics.
 
@@ -28,7 +36,7 @@ When `sources` contains multiple products, each includes a display label and an 
 
 ```js
 const {slug, token} = result.sources[i];
-const next = {...original, choice: {slug, token, snapshot_id: result.snapshot_id}};
+const next = {...original, context: result.context, choice: {slug, token, snapshot_id: result.snapshot_id}};
 ```
 
 Older clients must now return the token. Missing or mismatched tokens and obsolete snapshots return 409. Repeat the original request without `choice` for fresh options. The server checks the selected project and revision, verifies the option against the original request, then recomputes eligibility on the active catalog. A slug outside the eligible set cannot return a product.
@@ -41,13 +49,13 @@ Conflicting facts for the same product and pack return `conflict` without a gues
 |---|---|
 | 403 | Site or origin denied |
 | 404 | Missing, invalid or disabled project, or stale widget revision |
-| 409 | Choice expired, missing its token or mismatched with the original request |
+| 409 | Expired context or expired, unsigned or mismatched choice |
 | 422 | Invalid input or unsupported language |
 | 503 | Local database, index or inference unavailable |
 
 Model selection belongs to the operator. Provider, model and destination fields in a chat body return 422 before inference. Search version mismatch returns 503 and requires a local index rebuild. A missing model, timeout or malformed inference result returns 503 without raw output. Chat and health errors use a short availability message. Operator recovery instructions, model readiness, import history and synthetic evaluations are available only through the local CLI. A valid selection of -1 means insufficient evidence and returns `unavailable`. Price and pack queries can succeed with only the search model installed.
 
-`GET /health` reports catalog_status (verified or setup_required), product_count, passage_count, synced_at and published_at. An integrity failure returns 503. The check reads local storage without probing the model or the source.
+`GET /health` reports catalog_status (verified or setup_required), product_count, passage_count, synced_at, published_at and intent_loaded. The last field indicates a local classifier file was loaded at startup. An integrity failure returns 503. The check reads local storage without probing the model or the source.
 
 `GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.
 

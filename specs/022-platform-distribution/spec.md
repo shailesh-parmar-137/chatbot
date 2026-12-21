@@ -4,7 +4,7 @@
 
 Integrator future mein ek hi chatbot ko WordPress, custom HTML, PHP ya JavaScript site par laga sake. Site ke codebase se independent update aur rollback possible ho.
 
-[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md)
+[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
 | Boundary | Decision |
 |---|---|

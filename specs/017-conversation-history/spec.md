@@ -4,7 +4,7 @@
 
 Future mein visitor apni permission se previous discussion resume kar sake. Follow-up ke facts har baar current approved knowledge se dobara verify hon.
 
-[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md)
+[Master spec](../002-chatbot-platform/spec.md) · [Module index](../002-chatbot-platform/modules.md) · [Quality checklist](checklists/requirements.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
 | Boundary | Decision |
 |---|---|
@@ -63,6 +63,6 @@ Visitor saved history access revoke karta hai.
 
 ## Assumptions
 
-Existing no-history rule active hai. Persistent storage se pehle policy change, identity, retention duration, deletion aur recovery rules explicitly approve karne honge. Disabled mode mein sirf temporary clarification rahegi.
+Existing no-history rule active hai. Persistent storage se pehle policy change, identity, retention duration, deletion aur recovery rules explicitly approve karne honge. Temporary references ka scope [027](../027-session-context/spec.md) mein hai.
 
 Is proposal ko synthetic examples ke saath review karein. Activation, extra permissions aur data retention ke liye separate approval chahiye.

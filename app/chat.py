@@ -4,13 +4,15 @@ import re
 from uuid import UUID
 
 from app import store
+from app.conversation import Context
 from app.database import session
 from app.projects import Project
-from app.provider import Provider, compatible, provider_for
+from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
+from app.rag.shopping import interpret
 from app.rag.site import NO_PAGE, REFUND_POLICY, permitted, phrase, site_answer
 
 IDENTITY = re.compile(
@@ -32,7 +34,10 @@ def introduction(project: Project, question: str, language: str):
     """Answer only direct identity questions using the approved project profile."""
     if not IDENTITY.fullmatch(phrase(question)):
         return None
-    lang = parse(question, project, language).language
+    return profile_reply(project, parse(question, project, language).language)
+
+
+def profile_reply(project, lang):
     return {
         "status": "introduction",
         "language": lang,
@@ -67,6 +72,8 @@ def ask(
     *,
     selected_slug: str | None = None,
     selected_snapshot: UUID | None = None,
+    classifier: IntentClassifier | None = None,
+    previous: Context | None = None,
 ):
     if not project.connector:
         raise ValueError("Source unavailable")
@@ -76,6 +83,8 @@ def ask(
             raise ValueError("No catalog")
         if selected_slug is not None and selected_snapshot != snapshot["snapshot_id"]:
             raise ExpiredChoice("Expired catalog choice")
+        if previous and previous.snapshot_id != snapshot["snapshot_id"]:
+            raise ExpiredChoice("Expired conversation")
         if not permitted(question):
             return refused(parse(question, project, language).language, snapshot)
         if REFUND_POLICY.fullmatch(
@@ -104,6 +113,37 @@ def ask(
             page = site_answer(question, index, project, provider, language)
             if page:
                 result = page
+        scoped_browse = (
+            previous and previous.budget and parse(question, project, language).browse
+        )
+        if (
+            classifier
+            and page is None
+            and not result["missing_fields"]
+            and (
+                result["status"] == "unavailable"
+                or (scoped_browse and result["status"] == "answered")
+            )
+        ):
+            turn = interpret(
+                question,
+                index,
+                project,
+                provider,
+                language,
+                classifier,
+                previous,
+                selected_slug,
+            )
+            if turn == "identity":
+                return profile_reply(
+                    project, parse(question, project, language).language
+                )
+            if turn:
+                result = turn
+            elif scoped_browse:
+                # Never silently drop an earlier cap on an ambiguous switch.
+                result = refused(result["language"], snapshot)
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
         if (

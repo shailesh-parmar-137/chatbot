@@ -69,6 +69,8 @@ function localize(key) {
 }
 
 // Only one response may own active choices or a retry button.
+// Opaque handle to short-lived product references, never browser storage.
+let context;
 let actions = null;
 let pending = null;
 function discardActions() {
@@ -81,6 +83,7 @@ function busy(value) {
 }
 function toggle(open, initial = false) {
   if (!open) {
+    context = undefined;
     pending?.abort();
     pending = null;
     discardActions();
@@ -106,6 +109,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !panel.hidden && !e.isComposing) toggle(false);
 });
 language.onchange = () => {
+  context = undefined;
   discardActions();
   localize(preferred());
 };
@@ -139,6 +143,7 @@ function offer(reply, text, options) {
   }
   button(text.cancel, () => {
     discardActions();
+    context = undefined;
     reply.textContent = text.cancelled;
     field.focus({preventScroll:true});
   }).className = 'cancel';
@@ -178,6 +183,7 @@ async function ask(question, choice, display = question) {
   field.value = '';
   if (!choice && /^(hi|hello|hey|namaste|नमस्ते|हेलो)( winkies)?[.!?]*$/i.test(question)) {
     pending = null;
+    context = undefined;
     bubble(display, 'mine');
     bubble(greeting.textContent);
     return;
@@ -191,18 +197,20 @@ async function ask(question, choice, display = question) {
   try {
     const response = await fetch('/v1/chat', {
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question,choice,language:language.value,
+      body:JSON.stringify({question,choice,context,language:language.value,
         project_id:params.get('project'),revision:Number(document.body.dataset.revision)}),
       signal:AbortSignal.any([controller.signal, AbortSignal.timeout(150000)])
     });
     if (controller !== pending) return;
     if (response.status === 403 || response.status === 404) {
+      context = undefined;
       log.replaceChildren();
       bubble(text.denied);
       form.hidden = true;
       return;
     }
     if (response.status === 409) {
+      context = undefined;
       reply.textContent = text.expired;
       offer(reply, text, [{label:text.again,question}]);
       return;
@@ -227,6 +235,7 @@ async function ask(question, choice, display = question) {
       throw new Error('Invalid catalog response');
     }
     const note = hasEvidence ? sourceNote(result) : null;
+    context = hasEvidence ? result.context : undefined;
     if (hasEvidence || result.show_question === true) {
       mine.textContent = display;
       mine.hidden = false;

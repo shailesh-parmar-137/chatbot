@@ -308,3 +308,19 @@ for(const [status,question,answer] of [
     assert.equal(ui.last().children.length,0);
   });
 }
+
+test('context travels only in the current panel and is discarded on reset', async()=>{
+  const token = 'a'.repeat(32);
+  const ui=panel(()=>ok({...choices(),context:token}));
+  await ui.submit('Choco price');
+  await ui.submit('Uska weight?');
+  assert.equal(ui.requests[1].context,token);
+  await ui.last().children[0].children[2].onclick();
+  await ui.submit('Choco price');
+  ui.close();
+  ui.open();
+  await ui.submit('Choco price');
+  ui.select('en');
+  await ui.submit('Choco price');
+  for (const i of [0,2,3,4]) assert.equal(ui.requests[i].context,undefined);
+});

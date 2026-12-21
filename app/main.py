@@ -1,4 +1,5 @@
 import hmac
+from contextlib import asynccontextmanager
 from html import escape
 from pathlib import Path
 from string import Template
@@ -19,7 +20,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
+from app.conversation import Conversations
 from app.database import session
+from app.intent import load as load_intent
 from app.rag.query import HINGLISH
 from app.rag.site import permitted
 from app.store import Index, active
@@ -27,7 +30,19 @@ from app.store import Index, active
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
 DENIED = "Catalog unavailable"
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(app):
+    try:
+        app.state.classifier = load_intent()
+    except (ValueError, OSError):
+        app.state.classifier = None
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+threads = Conversations()
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 lock = Lock()
 
@@ -113,6 +128,7 @@ class Query(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_id: str | None = None
     choice: Choice | None = None
+    context: str | None = Field(default=None, pattern=r"^[a-zA-Z0-9_-]{32}$")
     revision: int | None = Field(default=None, strict=True, gt=0)
     question: str = Field(min_length=1, max_length=400, pattern=r"\S")
     language: Literal["auto", "en", "hi", "hinglish"] = "auto"
@@ -133,6 +149,7 @@ def health(request: Request):
             "passage_count": snapshot["passage_count"] if snapshot else 0,
             "published_at": snapshot["published_at"] if snapshot else None,
             "storage": "pgvector",
+            "intent_loaded": getattr(request.app.state, "classifier", None) is not None,
             "synced_at": snapshot["synced_at"] if snapshot else None,
             "product_count": snapshot["product_count"] if snapshot else 0,
         }
@@ -167,17 +184,33 @@ def chat(request: Request, query: Query):
             # RLS can hide a snapshot while an answer is being prepared.
             # Treat revocation as a denial even when retrieval itself failed.
             try:
+                options = {}
+                classifier = getattr(request.app.state, "classifier", None)
+                if classifier:
+                    options["classifier"] = classifier
+                if query.context:
+                    prior = threads.get(query.context, profile)
+                    if (
+                        not classifier
+                        or not prior
+                        or (query.choice and query.choice.slug not in prior.slugs)
+                    ):
+                        raise ExpiredChoice("Expired context")
+                    options["previous"] = prior
                 if query.choice:
-                    return ask(
-                        project,
-                        question,
-                        query.language,
+                    options.update(
                         selected_slug=query.choice.slug,
                         selected_snapshot=query.choice.snapshot_id,
                     )
-                result = introduction(project, question, query.language) or ask(
-                    project, question, query.language
+                result = (
+                    None
+                    if query.choice
+                    else introduction(project, question, query.language)
                 )
+                if result is None:
+                    result = ask(project, question, query.language, **options)
+                if classifier:
+                    threads.remember(profile, result)
                 # A missing answer is independent of whether the visitor's
                 # question can be displayed. Don't echo raw input in the API.
                 if result.get("status") in {"unavailable", "conflict", "introduction"}:
