@@ -6,6 +6,10 @@ The service listens on loopback port 8010. The deployment selects the tenant and
 
 A 200 response has status (answered, clarify, conflict or unavailable), answer, sources (name and slug, with an optional display label for choices), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
 
+Each response also includes `citations` and `missing_fields`. Each source has one citation in the same order. Its `source` uses the approved project name and staging label. The citation includes `project_id`, `name`, `slug`, `snapshot_id`, `synced_at` and the supported `fields`. Display the source date in UTC. No client-provided citation or URL is accepted.
+
+A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
+
 Use the displayed label to distinguish pack variants. To select an option, repeat the original question, project, revision and language and include `choice` with the returned slug and snapshot UUID. The server recomputes eligible results before selecting the record. A mismatched slug returns unavailable. An expired snapshot returns 409. Retry the original question without the choice to load current options.
 
 ```json

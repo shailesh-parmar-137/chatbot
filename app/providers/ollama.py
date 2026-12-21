@@ -63,6 +63,7 @@ class Ollama:
                 "index": {"type": "integer", "enum": list(range(-1, len(excerpts)))}
             },
             "required": ["index"],
+            "additionalProperties": False,
         }
         payload = {
             "model": self.chat,
@@ -85,4 +86,17 @@ class Ollama:
         if self.chat.startswith("qwen"):
             payload["think"] = False
         data = self.request("POST", "chat", json=payload)
-        return json.loads(data["message"]["content"])["index"]
+        try:
+            content = data["message"]["content"]
+            if not isinstance(content, str):
+                return -1
+            # Preserve duplicate keys so two index values cannot be silently collapsed.
+            pairs = json.loads(content, object_pairs_hook=tuple)
+            if not isinstance(pairs, tuple) or len(pairs) != 1:
+                return -1
+            key, value = pairs[0]
+            if key == "index" and type(value) is int and 0 <= value < len(excerpts):
+                return value
+        except (KeyError, TypeError, ValueError):
+            pass
+        return -1

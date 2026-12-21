@@ -214,7 +214,7 @@ def publish(
 
 def active(conn, scope: Scope):
     row = conn.execute(
-        """SELECT s.snapshot_id,s.synced_at,s.embedding_model,s.dimensions,s.product_count,
+        """SELECT s.tenant_id,s.project_id,s.snapshot_id,s.synced_at,s.embedding_model,s.dimensions,s.product_count,
                   c.passage_count,c.published_at,
                   c.checksum=chatbot.snapshot_checksum(s.tenant_id,s.project_id,s.snapshot_id)
                   AND c.passage_count=(SELECT count(*) FROM chatbot.passages a
@@ -237,6 +237,10 @@ class Index:
     def __init__(self, conn, snapshot):
         self.conn = conn
         self.snapshot = snapshot
+        self.scope = Scope(
+            tenant_id=snapshot["tenant_id"], project_id=snapshot["project_id"]
+        )
+        self.snapshot_id = snapshot["snapshot_id"]
         self.synced_at = snapshot["synced_at"].isoformat()
         records = conn.execute(
             """SELECT slug,name,coalesce(price::text,'') AS price,pack,description

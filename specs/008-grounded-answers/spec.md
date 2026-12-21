@@ -1,6 +1,6 @@
 # 008 — Verified answers aur citations
 
-**M05** · Core · Draft for review · 2026-12-20
+**M05** · Core · Local pilot implemented · 2026-12-21
 
 Customer ko sirf woh claim mile jo approved evidence se check ho sake. Answer dekhkar use product, source aur data ki date samajh aaye.
 
@@ -65,4 +65,4 @@ Do equally valid records same fact ke alag numbers dete hain.
 
 Pilot mein factual text original approved excerpt se aayega. Product reference mein slug aur snapshot time rahega. Numeric values ko rewrite karna zaroori nahi hai.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

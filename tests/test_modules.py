@@ -3,6 +3,7 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 
@@ -36,12 +37,17 @@ def test_scoped_vocabulary_and_currency():
     model = Mock()
     model.embed.return_value = [[1, 0]]
     idx = SimpleNamespace(
-        synced_at="test", products={"vanilla": ITEM}, rank=lambda _: [(ITEM, 0.9)]
+        scope=other.scope,
+        snapshot_id=uuid4(),
+        synced_at="2026-12-20T00:00:00Z",
+        products={"vanilla": ITEM},
+        rank=lambda _: [(ITEM, 0.9)],
     )
     assert (
         "€20.00"
         in chat.answer("example sponge price", idx, model, project=other)["answer"]
     )
+    idx.scope = PILOT.scope
     assert (
         chat.answer("example sponge price", idx, model, project=PILOT)["status"]
         == "unavailable"

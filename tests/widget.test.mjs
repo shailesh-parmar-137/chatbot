@@ -50,7 +50,7 @@ test('panel submits, renders plain text, handles choices and recovers after fail
       calls++;
       if(calls===4) return {ok:false,status:409};
       if(calls===5) assert.equal(JSON.parse(opt.body).choice,undefined);
-      if(calls===6) return {ok:false,status:404};
+      if(calls===7) return {ok:false,status:404};
       if(calls===1) return {ok:false,status:503};
       const result={snapshot_id:'snapshot-1',synced_at:'2026-12-20T00:00:00Z',status:'clarify',answer:'Which product?',
         sources:[{name:'Vanilla',label:'Vanilla · 50 g',slug:'a'},{name:'Vanilla',label:'Vanilla · 100 g',slug:'b'}]};
@@ -59,6 +59,11 @@ test('panel submits, renders plain text, handles choices and recovers after fail
         assert.deepEqual(JSON.parse(opt.body).choice,{slug:'a',snapshot_id:'snapshot-1'});
         Object.assign(result,{status:'answered',answer:'<b>₹50</b>',sources:result.sources.slice(0,1)});
       }
+      result.citations=result.sources.map(({name,slug})=>({
+        name,slug,source:'Winkies · Staging catalog',project_id:'winkies',
+        snapshot_id:result.snapshot_id,synced_at:result.synced_at
+      }));
+      if (calls===6) result.citations[0].snapshot_id='old';
       return {ok:true,json:async()=>result};
     }
   });
@@ -76,6 +81,9 @@ test('panel submits, renders plain text, handles choices and recovers after fail
   await buttons[0].onclick();
   assert.equal(nodes['#log'].children.at(-2).textContent,'Vanilla · 50 g');
   assert.equal(last().textContent,'<b>₹50</b>');
+  const note=last().children[0];
+  assert.match(note.children[0].textContent,/Winkies · Staging catalog · 20 Dec 2026/);
+  assert.equal(note.children[1].textContent,'Vanilla\na');
   assert.equal(nodes.input.disabled,false);
   await buttons[1].onclick();
   assert.match(last().textContent,/catalog changed/);
@@ -84,6 +92,8 @@ test('panel submits, renders plain text, handles choices and recovers after fail
   nodes.input.value='Another price';
   nodes.form.onsubmit({preventDefault(){}});
   await new Promise(resolve=>setImmediate(resolve));
+  assert.match(last().textContent,/Could not/);
+  await last().children[0].onclick();
   assert.equal(nodes.form.hidden,true);
   assert.equal(nodes.input.disabled,true);
   assert.equal(nodes['#log'].children.length,1);

@@ -1,8 +1,11 @@
 """Only validated fields and source excerpts can reach visitors."""
 
+import re
+
 from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
+from app.projects import Project
 from app.provider import Selector
-from app.rag.retrieval import Matches
+from app.rag.retrieval import CatalogIndex, Matches
 
 CONFLICT = {
     "en": "The catalog has conflicting details for this product. I can’t verify the answer.",
@@ -35,23 +38,124 @@ MESSAGES = {
 }
 
 
-def render(
-    question: str, matches: Matches, selector: Selector, synced_at: str, currency: str
-):
-    unknown, clarify, price, pack, catalog = MESSAGES[matches.language]
+MISSING = {
+    "en": {
+        "price": "Starting price unavailable.",
+        "pack": "Pack size unavailable.",
+        "description": "Description unavailable.",
+    },
+    "hi": {
+        "price": "शुरुआती कीमत उपलब्ध नहीं है।",
+        "pack": "पैक का साइज़ उपलब्ध नहीं है।",
+        "description": "विवरण उपलब्ध नहीं है।",
+    },
+    "hinglish": {
+        "price": "Shuruaati price nahi mili.",
+        "pack": "Pack size nahi mila.",
+        "description": "Description nahi mili.",
+    },
+}
 
-    def result(status="unavailable", text=unknown, docs=()):
+# Description selection cannot bypass structured prices or promise live availability.
+COMMERCIAL = re.compile(
+    r"[₹$€£]|\b(?:inr|rs|rupees?|price|mrp|discount|offer|stock|orders?|delivery)\b"
+    r"|कीमत|रुपये|ऑर्डर|डिलीवरी|https?://",
+    re.IGNORECASE,
+)
+
+
+def supported(doc, index: CatalogIndex, project: Project):
+    """Check every displayed field against the original scoped record."""
+    source = index.products.get(doc["slug"])
+    if not source or index.scope != project.scope:
+        return False
+    if any(doc[key] != source[key] for key in ("slug", "name", "price")):
+        return False
+    if doc["pack"] != (source["pack"] if "pack" in project.allowed_fields else ""):
+        return False
+    # A passage can be a subset of the full description, but never a clipped
+    # sentence such as "added sugar" taken from "contains no added sugar".
+    whole = BOUNDARY.split(source["description"].strip())
+    parts = BOUNDARY.split(doc["description"].strip())
+    return any(whole[i : i + len(parts)] == parts for i in range(len(whole)))
+
+
+def select_excerpt(question, text, selector):
+    excerpts = tuple(
+        sentence
+        for sentence in BOUNDARY.split(text.strip())[:MAX_SENTENCES]
+        if sentence and not COMMERCIAL.search(sentence)
+    )
+    if not excerpts:
+        return None
+    # Give the adapter a copy so it cannot mutate the verified source text.
+    choice = selector.select(question, list(excerpts))
+    if type(choice) is not int or not 0 <= choice < len(excerpts):
+        return None
+    return excerpts[choice]
+
+
+def verify_citations(result, index: CatalogIndex, project: Project):
+    """Fail closed if a record reference no longer belongs to this response."""
+    sources = result["sources"]
+    if bool(sources) != (result["status"] in {"answered", "clarify"}):
+        raise ValueError("Missing or unexpected source")
+    for source, citation in zip(sources, result["citations"], strict=True):
+        record = index.products.get(source["slug"])
+        if (
+            not record
+            or index.scope != project.scope
+            or citation["project_id"] != project.scope.project_id
+            or citation["source"] != f"{project.name} · Staging catalog"
+            or citation["slug"] != record["slug"]
+            or citation["name"] != record["name"]
+            or source["name"] != record["name"]
+            or citation["snapshot_id"] != str(index.snapshot_id)
+            or citation["synced_at"] != index.synced_at
+            or "name" not in citation["fields"]
+            or not set(citation["fields"]) <= {"name", *project.allowed_fields}
+            or any(not record[field] for field in citation["fields"])
+        ):
+            raise ValueError("Invalid catalog citation")
+
+
+def render(
+    question: str,
+    matches: Matches,
+    selector: Selector,
+    index: CatalogIndex,
+    project: Project,
+):
+    language = matches.language
+    unknown, clarify, price, pack, catalog = MESSAGES[language]
+    snapshot_id = str(index.snapshot_id)
+
+    def result(status="unavailable", text=unknown, docs=(), facts=(), missing=()):
         return {
             "status": status,
             "answer": text,
-            "synced_at": synced_at,
+            "synced_at": index.synced_at,
+            "snapshot_id": snapshot_id,
             "sources": [{"name": p["name"], "slug": p["slug"]} for p in docs],
+            "citations": [
+                {
+                    "source": f"{project.name} · Staging catalog",
+                    "project_id": project.scope.project_id,
+                    "name": p["name"],
+                    "slug": p["slug"],
+                    "snapshot_id": snapshot_id,
+                    "synced_at": index.synced_at,
+                    "fields": ["name", *fields],
+                }
+                for p, fields in zip(docs, facts, strict=True)
+            ],
+            "missing_fields": list(missing),
         }
 
     docs = matches.docs
     if matches.reason == "conflict":
-        return result("conflict", CONFLICT[matches.language])
-    if not docs:
+        return result("conflict", CONFLICT[language])
+    if not docs or not all(supported(p, index, project) for p in docs):
         return result()
     if matches.reason in {"ambiguous", "browse"}:
         clarify_needed = matches.reason == "ambiguous"
@@ -62,26 +166,33 @@ def render(
             + "\n"
             + "\n".join("• " + label for label in labels),
             docs,
+            [["pack"] if p["pack"] else [] for p in docs],
         )
         for source, label in zip(response["sources"], labels, strict=True):
             source["label"] = label
         return response
+
     p = docs[0]
-    field = matches.field or "description"
-    value = p[field]
-    if not value:
-        return result()
-    if field == "price":
-        text = f"{price} · {currency}{value}"
-    elif field == "pack":
-        text = f"{pack} · {value}"
-    else:
-        excerpts = BOUNDARY.split(value)[:MAX_SENTENCES]
-        choice = selector.select(question, excerpts)
-        if type(choice) is not int or not 0 <= choice < len(excerpts):
-            return result()
-        text = excerpts[choice]
+    facts, lines, missing = [], [], []
+    for field in matches.fields or ("description",):
+        value = p[field] if field in project.allowed_fields else ""
+        if field == "description" and value:
+            value = select_excerpt(question, value, selector)
+        if not value or not value.strip():
+            missing.append(field)
+            continue
+        facts.append(field)
+        if field == "price":
+            lines.append(f"{price} · {project.currency}{value}")
+        elif field == "pack":
+            lines.append(f"{pack} · {value}")
+        else:
+            lines.append(value)
+    if not facts:
+        return result(missing=missing)
     label = p["name"]
-    if matches.reason == "selected" and p["pack"] and field != "pack":
+    if matches.reason == "selected" and p["pack"] and "pack" not in facts:
         label += " · " + p["pack"]
-    return result("answered", label + "\n" + text, [p])
+        facts.append("pack")
+    lines.extend(MISSING[language][field] for field in missing)
+    return result("answered", "\n".join([label, *lines]), [p], [facts], missing)

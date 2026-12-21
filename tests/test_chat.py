@@ -1,4 +1,5 @@
 from functools import partial
+from uuid import uuid4
 
 import pytest
 
@@ -10,6 +11,8 @@ answer = partial(answer, project=load_project())
 
 class FakeIndex:
     def __init__(self, data):
+        self.scope = load_project().scope
+        self.snapshot_id = uuid4()
         self.synced_at = data["synced_at"]
         self.products = {p["slug"]: p for p in data["products"]}
 

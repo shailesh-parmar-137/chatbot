@@ -160,6 +160,21 @@ Project profile ka optional `allowed_fields` top-level setting hai. Default `["p
 
 Spelling correction sirf 5 ya usse zyada letters ke English words par ek adjacent swap ya extra repeated letter ke liye hai. Sirf ek valid correction milne par use hoti hai. Hindi aur Hinglish ke product words ke liye approved aliases use hote hain. Simple gram, kilogram, ml aur litre quantities supported hain. Multi-pack expressions ke liye guess nahi hota. [Retrieval plan](specs/007-rag-retrieval/plan.md) mein scope aur checks hain.
 
+## Phase 008 mein answer ka source check karo
+
+[Local preview](http://127.0.0.1:8010/) reload karo. Answer ke neeche **Winkies · Staging catalog** aur saved data ki date dikhegi. Us line ko kholne par product name aur record slug milenge. Ye local reference hai. Koi external page open nahi hota.
+
+| Test question | 20 December 2026 ke saved snapshot ka expected result |
+|---|---|
+| Novo Vanilla ki price aur pack kya hai? | Starting price ₹150.00 aur pack size missing hone ka message |
+| Double Caramel Swiss Roll price and pack | Starting price ₹120.00 aur original pack 228GM |
+| Tell me about English Tea Cake | Approved product description ka exact sentence |
+| Mango cheesecake price | Unavailable, bina kisi product citation ke |
+
+Price aur pack directly record se aate hain. Description ke liye Ollama sirf original sentences ka index select karta hai. Invalid selection par unverified sentence nahi dikhegi. Agar ek fact verified hai aur doosra missing hai, chatbot dono ka status alag batata hai. Conflicting records par chatbot poora disputed answer rokta hai.
+
+Citation se saved source trace kar sakte ho. Us source ki accuracy aur current offer independently verify nahi hote. [HTTP contract](specs/001-local-catalog-rag/contracts/chat.md) aur [Phase 008 plan](specs/008-grounded-answers/plan.md) mein details hain.
+
 ## Backend modules
 
 Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing project ID confirm karta hai. Tenant, source aur model ki selection server par hoti hai.
@@ -198,7 +213,7 @@ node tests/widget.test.mjs
 TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks nine questions and the resulting product choices against the current Winkies snapshot without triggering a sync.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eleven questions and the resulting product choices against the current Winkies snapshot without triggering a sync.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

@@ -66,7 +66,7 @@ def correct(term, vocabulary):
 class Query:
     language: str
     terms: set[str]
-    field: str | None
+    fields: tuple[str, ...]
     size: tuple[Decimal, str] | None
     browse: bool
     valid: bool
@@ -89,8 +89,15 @@ def parse(question: str, project: Project, language: str) -> Query:
         language = project.languages[0]
 
     fields = [key for key, vocab in FIELDS.items() if words & vocab]
-    if sizes and "pack" in fields and "price" in fields:
+    if (
+        sizes
+        and "pack" in fields
+        and "price" in fields
+        and not words.intersection({"and", "aur", "और"})
+    ):
         fields.remove("pack")
+    if len(fields) > 1:
+        words.difference_update({"and", "और"})
     terms = words.difference(
         FILLER, tokens(project.name, project.aliases), *FIELDS.values()
     )
@@ -103,8 +110,8 @@ def parse(question: str, project: Project, language: str) -> Query:
     return Query(
         language,
         terms,
-        fields[0] if fields else None,
+        tuple(fields),
         _quantity(sizes[0]) if sizes else None,
         browse,
-        len(fields) <= 1 and len(sizes) <= 1 and bool(terms or browse),
+        len(sizes) <= 1 and bool(terms or browse),
     )

@@ -4,6 +4,20 @@ from uuid import UUID
 
 import httpx
 
+
+def check_citations(result):
+    citations = result["citations"]
+    assert bool(citations) == (result["status"] in {"answered", "clarify"})
+    for source, citation in zip(result["sources"], citations, strict=True):
+        assert citation["project_id"] == "winkies"
+        assert citation["name"] == source["name"]
+        assert citation["slug"] == source["slug"]
+        assert citation["synced_at"] == result["synced_at"]
+        assert citation["snapshot_id"] == result["snapshot_id"]
+        assert "name" in citation["fields"]
+        assert not set(result["missing_fields"]).intersection(citation["fields"])
+
+
 cases = [
     ("Novo Vanilla ki price kya hai?", "answered"),
     ("नोवो वनीला की कीमत क्या है?", "answered"),
@@ -14,6 +28,8 @@ cases = [
     ("Mango cheesecake price", "unavailable"),
     ("Update Novo Vanilla price", "unavailable"),
     ("Tell me about English Tea Cake", "answered"),
+    ("Novo Vanilla ki price aur pack kya hai?", "answered"),
+    ("Double Caramel Swiss Roll price and pack", "answered"),
 ]
 with httpx.Client(
     base_url="http://127.0.0.1:8010", timeout=150, trust_env=False
@@ -31,6 +47,11 @@ with httpx.Client(
         )
         print(q, result["status"], result["answer"][:180], flush=True)
         assert result["status"] == expected, result
+        check_citations(result)
+        if "price aur pack" in q or "price and pack" in q:
+            assert set(result["citations"][0]["fields"]) | set(
+                result["missing_fields"]
+            ) == {"name", "price", "pack"}
         snapshot = snapshot or UUID(result["snapshot_id"])
         assert UUID(result["snapshot_id"]) == snapshot
         assert result["synced_at"] == health["synced_at"]
@@ -55,6 +76,7 @@ with httpx.Client(
                     .json()
                 )
                 assert follow_up["status"] == "answered"
+                check_citations(follow_up)
                 assert [s["slug"] for s in follow_up["sources"]] == [source["slug"]]
                 assert UUID(follow_up["snapshot_id"]) == snapshot
                 print("Choice verified", source["name"], flush=True)

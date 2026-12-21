@@ -35,6 +35,27 @@ function option(label, question = label, choice) {
 }
 find('#suggestions').querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent));
 form.onsubmit = e => { e.preventDefault(); ask(field.value.trim()); };
+function sourceNote(result) {
+  if (result.citations.length !== result.sources.length ||
+      !result.citations.every((c,i) => c.project_id === params.get('project') &&
+        c.snapshot_id === result.snapshot_id && c.synced_at === result.synced_at &&
+        c.name === result.sources[i].name && c.slug === result.sources[i].slug)) {
+    throw new Error('Source mismatch');
+  }
+  const note = document.createElement('details');
+  const summary = document.createElement('summary');
+  const date = new Date(result.synced_at).toLocaleDateString('en-IN', {
+    day:'numeric', month:'short', year:'numeric', timeZone:'UTC'
+  });
+  summary.textContent = result.citations[0].source + ' · ' + date;
+  note.appendChild(summary);
+  for (const citation of result.citations) {
+    const record = document.createElement('small');
+    record.textContent = citation.name + '\n' + citation.slug;
+    note.appendChild(record);
+  }
+  return note;
+}
 async function ask(question, choice, display = question) {
   if (!question || field.disabled) return;
   field.value = '';
@@ -62,11 +83,10 @@ async function ask(question, choice, display = question) {
     }
     if (!response.ok) throw new Error(String(response.status));
     const result = await response.json();
+    const note = result.sources.length ? sourceNote(result) : null;
+    if (!note && ['answered','clarify'].includes(result.status)) throw new Error('Missing source');
     reply.textContent = result.answer;
-    if (result.sources.length) {
-      const note = document.createElement('small');
-      note.textContent = 'Staging · ' + new Date(result.synced_at).toLocaleDateString('en-IN') +
-        (result.sources.length === 1 ? ' · ' + result.sources[0].slug : '');
+    if (note) {
       if (result.sources.length > 1) {
         const choices = document.createElement('div');
         choices.className = 'choices';

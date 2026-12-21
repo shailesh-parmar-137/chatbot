@@ -2,13 +2,16 @@
 
 from dataclasses import dataclass
 from typing import Literal, Protocol
+from uuid import UUID
 
-from app.projects import Project
+from app.projects import Project, Scope
 from app.provider import Embedder
 from app.rag.query import FILLER, correct, pack_key, parse, tokens
 
 
 class CatalogIndex(Protocol):
+    scope: Scope
+    snapshot_id: UUID
     synced_at: str
     products: dict[str, dict[str, str]]
 
@@ -19,7 +22,7 @@ class CatalogIndex(Protocol):
 class Matches:
     language: str
     docs: list[dict[str, str]]
-    field: str | None
+    fields: tuple[str, ...]
     reason: Literal[
         "absent", "exact", "terms", "browse", "ambiguous", "conflict", "selected"
     ]
@@ -34,13 +37,13 @@ def retrieve(
     selected_slug: str | None = None,
 ) -> Matches:
     query = parse(question, project, language)
-    empty = Matches(query.language, [], query.field, "absent")
-    if not query.valid:
+    empty = Matches(query.language, [], query.fields, "absent")
+    if not query.valid or index.scope != project.scope:
         return empty
-    field = query.field or "description"
+    fields = query.fields or ("description",)
     if query.size and "pack" not in project.allowed_fields:
         return empty
-    if query.field and field not in project.allowed_fields:
+    if query.fields and not set(query.fields).intersection(project.allowed_fields):
         return empty
 
     filler = FILLER | tokens(project.name, project.aliases)
@@ -75,7 +78,7 @@ def retrieve(
     if (
         not query.browse
         and len(eligible) != len(possible)
-        and (query.field or len(eligible) == 1)
+        and (query.fields or len(eligible) == 1)
     ):
         return empty
 
@@ -87,14 +90,16 @@ def retrieve(
         groups.setdefault(key, []).append(p)
     docs = []
     for group in groups.values():
-        if len(group) > 1:
+        for field in fields:
+            if len(group) == 1 or field not in project.allowed_fields:
+                continue
             values = {index.products[p["slug"]][field] for p in group}
             if "" in values and len(values) > 1:
                 return empty
             if field == "pack":
                 values = {pack_key(value) for value in values}
             if len(values) > 1:
-                return Matches(query.language, [], query.field, "conflict")
+                return Matches(query.language, [], query.fields, "conflict")
         docs.append(group[0])
 
     if selected_slug is not None:
@@ -104,18 +109,18 @@ def retrieve(
         if not docs:
             return empty
         reason = "selected"
-    elif query.browse or (len(docs) > 1 and not query.field):
+    elif query.browse or (len(docs) > 1 and not query.fields):
         reason = "browse"
     elif len(docs) > 1:
         reason = "ambiguous"
     else:
         reason = "exact" if exact else "terms"
-    if reason not in {"ambiguous", "browse"} and (
-        field not in project.allowed_fields or not docs[0][field]
+    if reason not in {"ambiguous", "browse"} and not any(
+        field in project.allowed_fields and docs[0][field].strip() for field in fields
     ):
         return empty
     if "pack" not in project.allowed_fields:
         docs = [dict(doc, pack="") for doc in docs]
         if len({doc["name"] for doc in docs}) != len(docs):
             return empty
-    return Matches(query.language, docs, query.field, reason)
+    return Matches(query.language, docs, query.fields, reason)

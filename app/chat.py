@@ -6,7 +6,7 @@ from app import store
 from app.database import session
 from app.projects import Project
 from app.provider import Provider, provider_for
-from app.rag.answers import render
+from app.rag.answers import render, verify_citations
 from app.rag.retrieval import CatalogIndex, retrieve
 
 
@@ -24,7 +24,7 @@ def answer(
     selected_slug: str | None = None,
 ):
     matches = retrieve(question, index, provider, project, language, selected_slug)
-    return render(question, matches, provider, index.synced_at, project.currency)
+    return render(question, matches, provider, index, project)
 
 
 def ask(
@@ -57,4 +57,10 @@ def ask(
         )
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
-        return result | {"snapshot_id": str(snapshot["snapshot_id"])}
+        if (
+            result["snapshot_id"] != str(snapshot["snapshot_id"])
+            or result["synced_at"] != snapshot["synced_at"].isoformat()
+        ):
+            raise ValueError("Stale answer")
+        verify_citations(result, index, project)
+        return result
