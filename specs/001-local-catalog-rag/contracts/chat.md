@@ -4,7 +4,7 @@ The service listens on loopback port 8010. The deployment selects the tenant and
 
 `POST /v1/chat` accepts JSON with project_id "winkies", question (1 to 400 characters), optional positive integer revision and optional language (auto, en, hi or hinglish). Explicit languages must be enabled. Unknown fields are invalid. No API receives a source URL or provider from the browser.
 
-A 200 response has status (answered, clarify or unavailable), answer, sources (name and slug pairs), and synced_at (UTC timestamp).
+A 200 response has status (answered, clarify or unavailable), answer, sources (name and slug pairs), snapshot_id (UUID), and synced_at (UTC source timestamp). Each source slug resolves within that snapshot. A version change during retrieval aborts the request.
 
 | Code | Meaning |
 |---|---|
@@ -13,4 +13,6 @@ A 200 response has status (answered, clarify or unavailable), answer, sources (n
 | 422 | Invalid input or unsupported language |
 | 503 | Local database, index or inference unavailable |
 
-`GET /health` is diagnostic only. `GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.
+`GET /health` reports catalog_status (verified or setup_required), product_count, passage_count, synced_at and published_at. An integrity failure returns 503. The check reads local storage without probing the model or the source.
+
+`GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.

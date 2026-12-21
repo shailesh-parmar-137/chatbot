@@ -8,14 +8,15 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from app.database import session
+from app.knowledge.passages import Passage, excerpt, split
 from app.projects import Scope
 
 if TYPE_CHECKING:
     from app.connectors import Counts
 
 
-def document(product):
-    return " ".join(product[key] for key in ("name", "pack", "description")).strip()
+class InvalidSnapshot(ValueError):
+    """Active records or their passage index failed verification."""
 
 
 def vector_text(values, dimensions):
@@ -44,11 +45,19 @@ def validate_products(products):
             raise ValueError("Invalid product")
 
 
-def validate(products, vectors, identity):
+def validate(products, vectors, identity, *, legacy=False):
     validate_products(products)
-    if not identity or len(products) != len(vectors):
+    parts = [part for product in products for part in split(product, legacy=legacy)]
+    if (
+        not isinstance(identity, str)
+        or not identity.strip()
+        or len(parts) != len(vectors)
+    ):
         raise ValueError("Missing or incompatible snapshot")
-    return [vector_text(v, len(vectors[0])) for v in vectors]
+    return [
+        (part, vector_text(vector, len(vectors[0])))
+        for part, vector in zip(parts, vectors, strict=True)
+    ]
 
 
 def begin_run(scope: Scope, source):
@@ -99,11 +108,13 @@ def publish(
     identity,
     *,
     synced_at=None,
+    legacy=False,
     counts: "Counts | None" = None,
 ):
     if counts is not None and counts.accepted != len(products):
         raise ValueError("Catalog count mismatch")
-    encoded = validate(products, vectors, identity)
+    encoded = validate(products, vectors, identity, legacy=legacy)
+    first_vectors = {part.slug: v for part, v in encoded if part.ordinal == 0}
     key = (scope.tenant_id, scope.project_id, run_id)
     with session(scope, importer=True) as conn:
         # Serialize concurrent publishers. An older run must never supersede a newer one.
@@ -119,8 +130,8 @@ def publish(
                        WHERE run_id=%s AND status='running'""",
             (run_id,),
         ).fetchone()
-        if not run:
-            raise ValueError("Inactive run")
+        if not run or legacy != (run["source"] == "legacy"):
+            raise ValueError("Inactive or mismatched run")
         if project["active_snapshot"]:
             previous = conn.execute(
                 "SELECT started_at FROM chatbot.sync_runs WHERE run_id=%s",
@@ -153,13 +164,41 @@ def publish(
                         p["price"] or None,
                         p["pack"],
                         p["description"],
-                        v,
+                        first_vectors[p["slug"]],
                     )
-                    for p, v in zip(products, encoded, strict=True)
+                    for p in products
                 ],
             )
             if cursor.rowcount != len(products):
                 raise ValueError("Incomplete insert")
+            cursor.executemany(
+                """INSERT INTO chatbot.passages
+                   (tenant_id,project_id,snapshot_id,slug,ordinal,start_offset,end_offset,embedding)
+                   VALUES (%s,%s,%s,%s,%s,%s,%s,%s::vector)""",
+                [
+                    (*key, part.slug, part.ordinal, part.start, part.end, v)
+                    for part, v in encoded
+                ],
+            )
+            if cursor.rowcount != len(encoded):
+                raise ValueError("Incomplete passage index")
+        rows = conn.execute(
+            """SELECT slug, ordinal, start_offset, end_offset FROM chatbot.passages
+               WHERE (tenant_id,project_id,snapshot_id)=(%s,%s,%s)""",
+            key,
+        )
+        saved = {
+            Passage(row["slug"], row["ordinal"], row["start_offset"], row["end_offset"])
+            for row in rows
+        }
+        if saved != {part for part, _ in encoded}:
+            raise ValueError("Passage source mismatch")
+        conn.execute(
+            """INSERT INTO chatbot.snapshot_checks
+               (tenant_id,project_id,snapshot_id,passage_count,checksum)
+               VALUES (%s,%s,%s,%s,chatbot.snapshot_checksum(%s,%s,%s))""",
+            (*key, len(encoded), *key),
+        )
         conn.execute(
             """UPDATE chatbot.sync_runs SET status='published',finished_at=clock_timestamp(),
                        page_count=%s, fetched_count=%s, skipped_count=%s
@@ -174,11 +213,24 @@ def publish(
 
 
 def active(conn, scope: Scope):
-    return conn.execute(
-        """SELECT snapshot_id,synced_at,embedding_model,dimensions,product_count
-                       FROM chatbot.snapshots WHERE tenant_id=%s AND project_id=%s""",
+    row = conn.execute(
+        """SELECT s.snapshot_id,s.synced_at,s.embedding_model,s.dimensions,s.product_count,
+                  c.passage_count,c.published_at,
+                  c.checksum=chatbot.snapshot_checksum(s.tenant_id,s.project_id,s.snapshot_id)
+                  AND c.passage_count=(SELECT count(*) FROM chatbot.passages a
+                      WHERE (a.tenant_id,a.project_id,a.snapshot_id) =
+                            (s.tenant_id,s.project_id,s.snapshot_id)) AS verified
+           FROM chatbot.projects p
+           JOIN chatbot.snapshots s ON (p.tenant_id,p.project_id,p.active_snapshot)
+                                     = (s.tenant_id,s.project_id,s.snapshot_id)
+           LEFT JOIN chatbot.snapshot_checks c ON (c.tenant_id,c.project_id,c.snapshot_id)
+                                              = (s.tenant_id,s.project_id,s.snapshot_id)
+           WHERE p.tenant_id=%s AND p.project_id=%s""",
         (scope.tenant_id, scope.project_id),
     ).fetchone()
+    if row and not row.pop("verified"):
+        raise InvalidSnapshot("Active catalog failed integrity checks")
+    return row
 
 
 class Index:
@@ -193,13 +245,24 @@ class Index:
         )
         self.products = {p["slug"]: p for p in records}
         if len(self.products) != snapshot["product_count"]:
-            raise ValueError("Incomplete snapshot")
+            raise InvalidSnapshot("Incomplete snapshot")
 
     def rank(self, vector):
         encoded = vector_text(vector, self.snapshot["dimensions"])
         rows = self.conn.execute(
-            """SELECT slug, 1 - (embedding <=> %s::vector) AS score
-            FROM chatbot.products WHERE snapshot_id=%s ORDER BY score DESC, slug""",
+            """SELECT DISTINCT ON (slug) slug,start_offset,end_offset,
+                      1 - (embedding <=> %s::vector) AS score
+               FROM chatbot.passages WHERE snapshot_id=%s
+               ORDER BY slug, score DESC, ordinal""",
             (encoded, self.snapshot["snapshot_id"]),
         )
-        return [(self.products[row["slug"]], row["score"]) for row in rows]
+        matches = []
+        for row in rows:
+            product = self.products[row["slug"]]
+            text = excerpt(
+                product["description"], row["start_offset"], row["end_offset"]
+            )
+            matches.append((dict(product, description=text), row["score"]))
+        if len(matches) != len(self.products):
+            raise InvalidSnapshot("Incomplete passage index")
+        return sorted(matches, key=lambda match: -match[1])

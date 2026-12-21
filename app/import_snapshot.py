@@ -30,6 +30,7 @@ def main():
             data["vectors"],
             data["embedding"],
             synced_at=timestamp,
+            legacy=True,
         )
     except Exception:
         fail_run(scope, run_id, "legacy")

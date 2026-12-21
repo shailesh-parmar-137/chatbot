@@ -32,4 +32,4 @@ def ask(project: Project, question: str, language: str):
         result = answer(question, index, provider, language, project=project)
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
-        return result
+        return result | {"snapshot_id": str(snapshot["snapshot_id"])}

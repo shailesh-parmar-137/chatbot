@@ -4,6 +4,7 @@ import httpx
 
 from app import store
 from app.connectors import Connector, Counts
+from app.knowledge.passages import split
 from app.projects import Scope
 from app.provider import Embedder
 
@@ -38,7 +39,18 @@ def refresh(scope: Scope, collect: Connector, embedder: Embedder) -> Counts:
         counts = batch.counts
         stage = "embed"
         identity = embedder.identity
-        vectors = embedder.embed([store.document(p) for p in batch.products])
+        documents = [
+            part.document(product)
+            for product in batch.products
+            for part in split(product)
+        ]
+        vectors = []
+        for offset in range(0, len(documents), 32):
+            texts = documents[offset : offset + 32]
+            result = embedder.embed(texts)
+            if len(result) != len(texts):
+                raise ValueError("Incomplete embedding batch")
+            vectors.extend(result)
         stage = "publish"
         store.publish(scope, run, batch.products, vectors, identity, counts=counts)
         return counts

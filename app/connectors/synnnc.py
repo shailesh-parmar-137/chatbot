@@ -18,7 +18,11 @@ def clean(value):
         return ""
     if not isinstance(value, str):
         raise ValueError("Invalid text field")
-    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())
+    # Inline formatting can occur inside an amount. Block tags separate words.
+    value = re.sub(
+        r"</?(?:br|div|p|li|tr|td|ul|ol|h[1-6])\b[^>]*>", " ", value, flags=re.I
+    )
+    return " ".join(html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", value)).split())
 
 
 def normalize(row, details):

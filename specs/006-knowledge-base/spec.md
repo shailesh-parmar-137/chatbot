@@ -1,6 +1,6 @@
 # 006 — Knowledge base aur snapshot lifecycle
 
-**M03** · Core · Draft for review · 2026-12-20
+**M03** · Core · Local pilot implemented · 2026-12-21
 
 Knowledge operator refresh kar sake bina visitor ko adhoora ya stale mixed answer dikhaye. Har published fact ko uske original approved record tak trace kiya ja sake.
 
@@ -69,4 +69,4 @@ Next valid copy mein product X removed hai aur Y ki price updated hai.
 
 Pilot mein last successful snapshot local rahega. Older copies chat ke liye searchable nahi hongi. Long-term archival policy future decision hai.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

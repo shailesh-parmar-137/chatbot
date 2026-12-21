@@ -142,3 +142,16 @@ async def test_profile_change_and_revocation(
         assert response.status_code == 404 and "private" not in response.text
     for path in ["/", "/health", "/panel?project=winkies"]:
         assert (await client.get(path)).status_code == 404
+
+
+@pytest.mark.anyio
+async def test_health_distinguishes_empty_and_damaged(client, monkeypatch):
+    from app.store import InvalidSnapshot
+
+    monkeypatch.setattr("app.main.session", nullcontext)
+    monkeypatch.setattr("app.main.active", Mock(return_value=None))
+    assert (await client.get("/health")).json()["catalog_status"] == "setup_required"
+    monkeypatch.setattr("app.main.active", Mock(side_effect=InvalidSnapshot))
+    response = await client.get("/health")
+    assert response.status_code == 503
+    assert "app.knowledge" in response.json()["detail"]

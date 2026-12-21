@@ -1,7 +1,6 @@
 """Only validated fields and source excerpts can reach visitors."""
 
-import re
-
+from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
 from app.provider import Selector
 from app.rag.retrieval import Matches
 
@@ -64,7 +63,7 @@ def render(
     elif field == "pack":
         text = f"{pack} · {value}"
     else:
-        excerpts = re.split(r"(?<=[.!?])\s+", value)[:8]
+        excerpts = BOUNDARY.split(value)[:MAX_SENTENCES]
         choice = selector.select(question, excerpts)
         if type(choice) is not int or not 0 <= choice < len(excerpts):
             return result()

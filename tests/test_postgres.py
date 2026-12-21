@@ -287,3 +287,170 @@ def test_missing_and_mismatched_scope_reject_writes(owner, isolated):
                        VALUES (%s,'one',%s,'staging')""",
                     (isolated, uuid4()),
                 )
+
+
+def test_passages_keep_identity_and_rank_one_match_per_record(isolated):
+    from app.knowledge.ingestion import refresh
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    products = [
+        dict(sample("10"), description="First part. " * 56 + "Last part costs ₹12.50."),
+        dict(sample("20"), slug="two", name="Choco"),
+        dict(sample("30"), slug="three", name="Roll"),
+    ]
+    encoder = Mock(identity="fixture:one")
+    encoder.embed.side_effect = lambda texts: [
+        [1, 0] if "Last part" in text else [0, 1] for text in texts
+    ]
+    counts = Counts(1, 3, 0)
+    assert refresh(scope, lambda: CatalogBatch(products, counts), encoder) == counts
+    with store.session(scope) as conn:
+        snapshot = store.active(conn, scope)
+        assert snapshot["passage_count"] == 10 and snapshot["product_count"] == 3
+        parts = conn.execute(
+            """SELECT a.slug,ordinal,start_offset,end_offset,s.embedding_model
+                FROM chatbot.passages a JOIN chatbot.products p
+                    USING(tenant_id,project_id,snapshot_id,slug)
+                JOIN chatbot.snapshots s USING(tenant_id,project_id,snapshot_id)
+                ORDER BY a.slug,ordinal"""
+        ).fetchall()
+        assert len(parts) == 10 and all(
+            p["embedding_model"] == "fixture:one" for p in parts
+        )
+        assert [p["ordinal"] for p in parts if p["slug"] == "same"] == list(range(8))
+        index = store.Index(conn, snapshot)
+        matches = index.rank([1, 0])
+        assert len(matches) == 3
+        assert matches[0][0]["description"] == "Last part costs ₹12.50."
+        assert matches[0][0]["slug"] == "same"
+        assert matches[0][0]["price"] == "10.00"
+
+    for docs, vectors in [
+        (products, [[1, 0]] * 9),
+        ([], []),
+        ([products[1]] * 2, [[1, 0]] * 2),
+    ]:
+        run = store.begin_run(scope, "staging")
+        with pytest.raises(ValueError):
+            store.publish(scope, run, docs, vectors, "fixture:one")
+        store.fail_run(scope, run, "publish")
+        with store.session(scope) as conn:
+            assert store.active(conn, scope) == snapshot
+
+    # A removed product is not readable even by its old snapshot ID.
+    run = store.begin_run(scope, "staging")
+    store.publish(scope, run, [sample("40")], [[1, 0]], "fixture:two")
+    with store.session(scope) as conn:
+        now = store.active(conn, scope)
+        assert now["snapshot_id"] == run
+        assert not conn.execute(
+            "SELECT * FROM chatbot.passages WHERE snapshot_id=%s",
+            (snapshot["snapshot_id"],),
+        ).fetchall()
+        assert (
+            len(conn.execute("SELECT * FROM chatbot.snapshot_checks").fetchall()) == 1
+        )
+        latest = store.Index(conn, now)
+        assert list(latest.products) == ["same"]
+        assert latest.rank([1, 0])[0][0]["price"] == "40.00"
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "DELETE FROM chatbot.passages",
+        "UPDATE chatbot.passages SET embedding='[0,1]'",
+        "UPDATE chatbot.products SET price=999",
+        "DELETE FROM chatbot.snapshot_checks",
+        "UPDATE chatbot.snapshots SET embedding_model='different'",
+    ],
+)
+def test_corrupt_copy_stops_before_inference_or_source(
+    isolated, owner, monkeypatch, damage
+):
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    store.publish(
+        scope, store.begin_run(scope, "staging"), [sample("10")], [[1, 0]], "fixture"
+    )
+    with store.session(scope) as conn:
+        assert store.active(conn, scope)["product_count"] == 1
+    # Only a synthetic, transaction-local fixture is modified.
+    owner.execute(damage + " WHERE tenant_id=%s AND project_id=%s", (isolated, "one"))
+    provider, source = Mock(), Mock()
+    monkeypatch.setattr(chat, "session", store.session)
+    monkeypatch.setattr(chat, "provider_for", provider)
+    monkeypatch.setattr("app.connectors.synnnc.collect", source)
+    with pytest.raises(store.InvalidSnapshot):
+        chat.ask(project, "vanilla price", "en")
+    provider.assert_not_called()
+    source.assert_not_called()
+
+
+def test_answers_during_refresh_use_one_complete_version(isolated, monkeypatch):
+    from app.knowledge.ingestion import refresh
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    project = projects.load_project().model_copy(update={"scope": scope})
+    model = Mock(identity="fixture")
+    model.embed.return_value = [[1, 0]]
+    monkeypatch.setattr(chat, "session", store.session)
+    monkeypatch.setattr(chat, "provider_for", lambda _: model)
+    old = store.begin_run(scope, "staging")
+    store.publish(
+        scope,
+        old,
+        [dict(sample("10"), name="Vanilla Original")],
+        [[1, 0]],
+        model.identity,
+    )
+    samples = []
+
+    def query():
+        response = chat.ask(project, "vanilla price", "en")
+        samples.append(
+            (
+                response["snapshot_id"],
+                response["sources"][0]["name"],
+                response["answer"].split("₹")[-1],
+            )
+        )
+
+    def embed_during_refresh(texts):
+        query()
+        return [[1, 0] for _ in texts]
+
+    encoder = Mock(identity="fixture")
+    encoder.embed.side_effect = embed_during_refresh
+    batch = CatalogBatch([dict(sample("20"), name="Vanilla New")], Counts(1, 1, 0))
+    query()
+    refresh(scope, lambda: batch, encoder)
+    query()
+    with store.session(scope) as conn:
+        current = store.active(conn, scope)["snapshot_id"]
+    assert current != old
+    assert samples == [
+        (str(old), "Vanilla Original", "10.00"),
+        (str(old), "Vanilla Original", "10.00"),
+        (str(current), "Vanilla New", "20.00"),
+    ]
+
+
+def test_legacy_import_preserves_single_vector_and_date(isolated):
+    from datetime import UTC, datetime
+
+    scope = Scope(tenant_id=isolated, project_id="one")
+    stamp = datetime(2026, 12, 1, tzinfo=UTC)
+    run = store.begin_run(scope, "legacy")
+    record = dict(sample("12"), description="Legacy product. " * 90)
+    store.publish(
+        scope, run, [record], [[1, 0]], "fixture", legacy=True, synced_at=stamp
+    )
+    with store.session(scope) as conn:
+        snapshot = store.active(conn, scope)
+        assert snapshot["synced_at"] == stamp
+        assert snapshot["passage_count"] == 1
+        assert (
+            store.Index(conn, snapshot).rank([1, 0])[0][0]["description"]
+            == record["description"].strip()
+        )

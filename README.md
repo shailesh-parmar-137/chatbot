@@ -105,6 +105,24 @@ Published pages=2 fetched=5 skipped=1 accepted=4
 
 Failed run pehle ka snapshot preserve karta hai. Error report mein raw response, URLs aur product fields nahi dikhte. App kisi doosre project ki .env read nahi karta. [Connector plan](specs/005-data-connectors/plan.md) mein scope aur tests ka detail hai.
 
+## Phase 006 mein knowledge base check karna
+
+Existing checkout par `./scripts/local-postgres.sh migrate` chalao aur preview restart karo. Migration har purane product ka vector aur source date preserve karti hai. Naya import chalane ki zarurat nahi hai. Project folder se active copy check karo.
+
+```bash
+.venv/bin/python -m app.knowledge
+```
+
+Ye read-only command local PostgreSQL se snapshot ID, product count, passage count, source date, publication time aur embedding model dikhati hai. Isse Ollama ya business API call nahi hoti. [Health endpoint](http://127.0.0.1:8010/health) se bhi catalog ka status dekh sakte ho.
+
+- `verified` ka matlab saved copy ka integrity check pass hua. Source ki freshness aur installed Ollama model alag se check karo.
+- `setup_required` ka matlab abhi tak koi complete copy available nahi hai. Approved import ke baad dobara verify karo.
+- Integrity fail hone par search rukti hai aur health HTTP 503 deta hai. Pehle `.venv/bin/python -m app.sync --history` se last run dekho. Verified local backup restore karo ya operator ki approval se naya staging import karo. Phir `.venv/bin/python -m app.knowledge` dobara chalao. Automatic rollback aur background sync nahi hain.
+
+New imports mein description ke har passage mein maximum 800 characters aur 8 sentences hote hain. Lambi sentence ko index karne ke liye split karna pade toh answer ke liye complete sentence use hoti hai. Har passage original product slug, version aur description ke character range se linked hai. Ek product ke multiple matches hone par uska best passage use hota hai. Purane snapshots ke liye ek product ka ek passage rehta hai.
+
+[Phase 006 plan](specs/006-knowledge-base/plan.md) mein publication aur verification ka flow hai. Pilot mein har request ke start aur end par active copy ka checksum verify hota hai. Bade catalogs par iska processing time measure karna hoga.
+
 ## Chat chalao
 
 ```bash

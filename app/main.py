@@ -16,7 +16,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ask
 from app.database import session
-from app.store import active
+from app.store import InvalidSnapshot, active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
@@ -90,10 +90,18 @@ def health(request: Request):
         return {
             "project_id": scope.project_id,
             "snapshot_present": bool(snapshot),
+            "catalog_status": "verified" if snapshot else "setup_required",
+            "passage_count": snapshot["passage_count"] if snapshot else 0,
+            "published_at": snapshot["published_at"] if snapshot else None,
             "storage": "pgvector",
             "synced_at": snapshot["synced_at"] if snapshot else None,
             "product_count": snapshot["product_count"] if snapshot else 0,
         }
+    except InvalidSnapshot:
+        raise HTTPException(
+            503,
+            "Catalog integrity check failed. Run python -m app.knowledge for recovery guidance.",
+        ) from None
     except (ValueError, psycopg.Error):
         raise HTTPException(503, "Local catalog database unavailable.") from None
 

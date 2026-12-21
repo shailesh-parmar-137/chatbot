@@ -61,6 +61,7 @@ migrate() {
     sql "$db" -f "$root/migrations/001_catalog.sql"
     sql "$db" -f "$root/migrations/002_profiles.sql"
     sql "$db" -f "$root/migrations/003_sync_reports.sql"
+    sql "$db" -f "$root/migrations/004_passages.sql"
     (cd "$root" && .venv/bin/python -m app.manage_project bootstrap)
     # Apply peer mappings only inside this project's private cluster.
     for role in chatbot_reader chatbot_importer; do
