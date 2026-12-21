@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winkies RAG chatbot | Status, data flow aur manual tests</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+:root{--ink:#21203a;--muted:#53566a;--berry:#9f194b;--rose:#fbeaf0;--mint:#e3f5f1;--teal:#076657;--line:#dadce4}
+body{margin:0;background:#ececf2;color:var(--ink);font:16px/1.4 Lato,Arial,sans-serif}
+a{color:var(--berry);text-decoration-thickness:1px;text-underline-offset:3px}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;padding:15px;background:var(--ink)}
+nav a{color:white;font-size:15px;text-decoration:none;font-weight:bold}
+section{max-width:210mm;margin:20px auto;padding:33px 46px 28px;background:white;min-height:296mm;display:flex;flex-direction:column;scroll-margin-top:75px}
+header,footer,.split{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{font-size:13px;font-weight:700;letter-spacing:.3px;color:var(--muted)}
+header{padding-bottom:13px;border-bottom:1px solid var(--line);margin-bottom:18px}
+header b{color:var(--ink);font-size:15px;letter-spacing:0}
+header b:before{content:'';display:inline-block;height:12px;width:12px;background:var(--berry);border-radius:3px;transform:rotate(45deg);margin-right:11px}
+footer{margin-top:auto;padding-top:10px;border-top:1px solid var(--line)}
+footer a{color:var(--muted);text-decoration:none}
+main{padding-bottom:14px}
+h1,h2,h3,p{margin:0}
+h1{font-size:36px;line-height:1.12;letter-spacing:-1.05px;margin:6px 0 12px;font-weight:900}
+h2{font-size:22px;line-height:1.2;margin:18px 0 9px;font-weight:900}
+h3{font-size:17px;line-height:1.25;margin-bottom:4px}
+p{color:var(--muted)}
+strong{color:var(--ink)}
+.kicker,.tag{font-size:12px;font-weight:900;letter-spacing:1.55px;color:var(--berry);text-transform:uppercase}
+.lede{font-size:18px;line-height:1.42;margin-bottom:14px}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.counts>div{padding:12px 16px;font-size:14px;line-height:1.35}
+.counts>div+div{border-left:1px solid var(--line)}
+.counts b{display:block;font-size:36px;line-height:1.15;letter-spacing:-1px;margin-bottom:3px}
+.counts strong{display:block;font-size:16px;margin-bottom:3px}
+.green{color:var(--teal)}.pink{color:var(--berry)}
+.small{font-size:14px;line-height:1.48}
+table{width:100%;border-collapse:collapse;font-size:15.5px}
+th,td{text-align:left;vertical-align:top;padding:8px 8px;border-bottom:1px solid var(--line)}
+th{font-size:12px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;background:#f3f4f8}
+td:first-child{font-weight:800;color:var(--berry);white-space:nowrap}
+td:nth-child(2){font-weight:700}
+td:last-child{color:var(--muted);font-weight:400}
+.note{background:var(--mint);color:var(--teal);padding:12px 16px;border-radius:10px;margin-top:14px;font-size:15.5px}
+.note strong{color:inherit}
+.note.rose{background:var(--rose);color:#802142}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lane{border-radius:12px;padding:13px 14px;background:var(--rose)}
+.lane:last-child{background:var(--mint)}
+.lane:last-child .tag,.lane:last-child .step b,.lane:last-child .step+.step:before{color:var(--teal)}
+.lane h2{margin:4px 0 12px;font-size:21px}
+.step{background:white;padding:9px 12px;border-radius:7px;position:relative;font-size:15px;line-height:1.32;color:var(--muted)}
+.step b{display:block;color:var(--berry);margin-bottom:3px;font-size:16px}
+.step+.step{margin-top:23px}
+.step+.step:before{content:"↓";position:absolute;color:var(--berry);top:-25px;left:calc(50% - 7px);font:21px/23px 'DejaVu Sans',Arial,sans-serif}
+.db{margin-top:11px;padding:14px 19px;background:var(--ink);color:white;border-radius:10px}
+.db p{color:#e4e4f2;font-size:15px}
+.db h3{font-size:18px}
+.bubble{max-width:91%;padding:8px 13px;background:#f1f2f7;border-radius:12px 12px 12px 1px;font-size:16px;margin:8px 0}
+.bubble.user{margin-left:auto;background:var(--berry);color:white;border-radius:12px 12px 1px 12px;width:fit-content}
+.bubble small{display:block;margin-top:6px;color:var(--muted);font-size:14px}
+.choice{display:inline-block;background:white;color:var(--berry);padding:3px 12px;border:1px solid #cd92a9;border-radius:8px;margin:7px 5px 1px 0}
+code,pre{font:13px/1.55 'DejaVu Sans Mono',monospace;overflow-wrap:anywhere}
+pre{background:var(--ink);color:white;padding:10px 14px;border-radius:10px;white-space:pre-wrap;margin:10px 0}
+.tests td:first-child{white-space:normal;width:43%;font-size:15px}
+.steps{counter-reset:item}
+.item{display:grid;grid-template-columns:32px 1fr;align-items:start;gap:12px;margin:12px 0}
+.item:before{counter-increment:item;content:counter(item);font-weight:900;color:var(--teal);background:var(--mint);text-align:center;line-height:32px;border-radius:50%}
+.item p{font-size:15.5px}
+.dev td:first-child{white-space:normal;width:35%}
+.dev code{font-size:12.5px}
+@media print{#flow .step{min-height:86px}#test .tests td{padding:6px 8px}#test .bubble{margin:6px 0}#test .bubble.user{margin-left:auto}#next .item{margin:9px 0}nav{display:none}body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}section{margin:0;break-after:page;height:296mm}section:last-child{break-after:auto}}
+@media screen and (max-width:740px){section{min-height:0;margin:10px auto;padding:24px 17px;scroll-margin-top:100px}.duo,.counts{grid-template-columns:1fr}.counts>div+div{border-left:0;border-top:1px solid var(--line)}h1{font-size:30px}header,footer{flex-wrap:wrap}table{font-size:14px}th,td{padding:7px 4px;overflow-wrap:anywhere}nav{gap:7px 15px}nav a{font-size:14px}.bubble{max-width:100%}code,pre{font-size:12px}}
+</style>
+</head>
+<body>
+<nav aria-label="Guide"><a href="#status">01 Status</a><a href="#flow">02 RAG flow</a><a href="#test">03 Manual test</a><a href="#next">04 Launch plan</a></nav>
+<section id="status">
+<header><b>Winkies / RAG chatbot</b><span>21 Dec 2026 &nbsp; · &nbsp; Phase 015</span></header>
+<main>
+<div class="kicker">01 &nbsp; / &nbsp; Project status</div>
+<h1>Abhi kitna kaam baaki hai?</h1>
+<p class="lede">Winkies ka product chatbot local PC par test kar sakte ho. Live website par deploy karna baaki hai. Poore SaaS roadmap mein 19 modules hain.</p>
+<div class="counts">
+<div><b class="green">11</b><strong>Local pilot mein ready</strong>004-014 · Catalog, search, widget aur safety checks</div>
+<div><b class="pink">1</b><strong>Alag demo</strong>015 · FAQ aur policy dates. Winkies mein disabled hai.</div>
+<div><b>7</b><strong>Planning mein</strong>016-022 · In modules ka implementation baaki hai.</div>
+</div>
+<p class="small">001-003 mein prototype, master plan aur architecture hain. Module count se bache hue hours ya completion percentage ka sahi estimate nahi milta.</p>
+<h2>Local pilot mein kya chalta hai?</h2>
+<p>Customer product, flavour, starting price, pack aur description English, Hindi ya Hinglish mein pooch sakta hai. Ek se zyada products match hon toh options milte hain. Jawab ke neeche source aur date check kar sakte ho.</p>
+<h2>Roadmap ke agle 7 modules</h2>
+<table>
+<thead><tr><th>Phase</th><th>Module</th><th>Kya banega</th></tr></thead>
+<tbody>
+<tr><td>016</td><td>Documents aur CMS</td><td>PDF page, CSV row ya web section se jawab</td></tr>
+<tr><td>017</td><td>Chat history</td><td>Permission ke saath follow-ups aur resume</td></tr>
+<tr><td>018</td><td>Feedback aur support</td><td>Rating aur support team tak sawaal bhejna</td></tr>
+<tr><td>019</td><td>Admin aur roles</td><td>Client setup, team access aur change history</td></tr>
+<tr><td>020</td><td>Analytics</td><td>Usage, unanswered questions aur response time</td></tr>
+<tr><td>021</td><td>Plans aur billing</td><td>Subscription, usage limits aur billing</td></tr>
+<tr><td>022</td><td>Website distribution</td><td>WordPress, PHP aur doosri sites par installation</td></tr>
+</tbody></table>
+<div class="note"><strong>Agar pehla goal Winkies hai,</strong> pehle catalog aur customer ke real sawaal review karo. Launch se pehle hosting aur access ka kaam bhi hoga. Saare optional SaaS modules pehle banana zaroori nahi hai.</div>
+</main>
+<footer><span>Winkies local pilot &nbsp; / &nbsp; Hinglish guide</span><a href="#flow">Data flow &nbsp; → &nbsp; 02</a></footer>
+</section>
+<section id="flow">
+<header><b>Winkies / RAG chatbot</b><span>Data flow &nbsp; · &nbsp; 02 / 04</span></header>
+<main>
+<div class="kicker">02 &nbsp; / &nbsp; Data se jawab tak</div>
+<h1>Chatbot kaise kaam karta hai?</h1>
+<p class="lede">RAG ka full form <strong>Retrieval-Augmented Generation</strong> hai. Chatbot pehle approved data mein record dhoondhta hai, phir uske facts se jawab banata hai.</p>
+<div class="duo">
+<div class="lane">
+<div class="tag">A &nbsp; / &nbsp; Manual sync</div><h2>Data kaise aata hai?</h2>
+<div class="step"><b>1 &nbsp; Operator sync chalata hai</b>Sirf approved staging API se product list aur active items ki details GET hoti hain.</div>
+<div class="step"><b>2 &nbsp; Public fields check hote hain</b>Sirf active product ka naam, slug, starting price, pack aur description rakhte hain.</div>
+<div class="step"><b>3 &nbsp; Ollama vectors banata hai</b>EmbeddingGemma text ko numbers ki list mein badalta hai. Ye vector hai.</div>
+<div class="step"><b>4 &nbsp; Local copy save hoti hai</b>Valid batch se nayi copy banti hai. Sync fail ho toh purani copy rehti hai.</div>
+</div>
+<div class="lane">
+<div class="tag">B &nbsp; / &nbsp; Customer chat</div><h2>Jawab kaise milta hai?</h2>
+<div class="step"><b>1 &nbsp; Widget sawaal bhejta hai</b>FastAPI site aur project check karta hai. Order aur update requests ruk jaati hain.</div>
+<div class="step"><b>2 &nbsp; Local search hoti hai</b>Naam aur pack filter ke baad pgvector sawaal aur product ke vectors milata hai.</div>
+<div class="step"><b>3 &nbsp; Product ka match check hota hai</b>Kayi matches par options milte hain. Weak match par chatbot guess nahi karta.</div>
+<div class="step"><b>4 &nbsp; Source verify hota hai</b>Backend product aur data version verify karke jawab, naam, slug aur date dikhata hai.</div>
+</div></div>
+<div class="db"><h3>PostgreSQL + pgvector &nbsp; / &nbsp; Chatbot ka apna database</h3><p>Sync yahan data save karta hai. Chat isi copy ko padhti hai. Chat ke dauran staging API, live API aur Laravel ki business tables par koi request nahi jaati.</p></div>
+<h2>AI kya karta hai?</h2>
+<div class="duo">
+<p><strong>Price aur pack</strong><br>Backend saved fields se starting price aur pack dikhata hai. Missing pack ko guess nahi karta.</p>
+<p><strong>Description</strong><br>Llama 3.2 approved sentences mein se ek chunta hai. Backend original wording dikhata hai.</p>
+</div>
+<div class="note rose"><strong>Model training ki zarurat nahi hai.</strong> Product badalne par approved manual sync se knowledge update hoti hai. Auto-sync aur cloud fallback band hain.</div>
+</main>
+<footer><a href="#status">01 &nbsp; ← &nbsp; Project status</a><a href="#test">Manual test &nbsp; → &nbsp; 03</a></footer>
+</section>
+<section id="test">
+<header><b>Winkies / RAG chatbot</b><span>Manual test &nbsp; · &nbsp; 03 / 04</span></header>
+<main>
+<div class="kicker">03 &nbsp; / &nbsp; Khud verify karo</div>
+<h1>Ek sawaal, do flavours</h1>
+<p class="lede">Isi PC par <a href="http://127.0.0.1:8010/">local preview</a> kholo. Neeche ka example 20 Dec 2026 ki saved staging copy ka hai. Aaj ki live price alag ho sakti hai.</p>
+<div class="bubble user">Novo ki price?</div>
+<div class="bubble">Kaunsa product chahiye?<br><span class="choice">Vanilla</span><span class="choice">Choco</span><small>Widget mein dono products ke full names milenge.</small></div>
+<div class="bubble user">Vanilla select kiya</div>
+<div class="bubble"><strong>Winkies Novo Cake Finger Vanilla</strong><br>Shuruaati price · ₹150.00<small>Winkies · Staging catalog &nbsp; / &nbsp; 20 Dec 2026, 10:02 UTC</small></div>
+<p class="small">Dono ki starting price same hai. Source kholkar product ki pehchaan, yaani <strong>slug</strong>, check karo. Vanilla ka slug <code>winkies-novo-cake-finger-vanilla</code> hai.</p>
+<h2>Ye sawaal bhi try karo</h2>
+<table class="tests">
+<thead><tr><th>Sawaal</th><th>Expected result</th></tr></thead>
+<tbody>
+<tr><td>Show Swiss rolls</td><td>Matching active Swiss Roll products ki list.</td></tr>
+<tr><td>Novo Vanilla ki price aur pack kya hai?</td><td>Starting price aur “Pack size nahi mila” dikhega.</td></tr>
+<tr><td>Mango cheesecake price</td><td>Verified match nahi mila toh amount nahi aayega.</td></tr>
+<tr><td>Update Novo Vanilla price</td><td>Request reject hogi. Business data nahi badlega.</td></tr>
+</tbody></table>
+<h2>Data aur model ka status kaise dekho?</h2>
+<p><code>rag-chatbot</code> folder mein ye checks chalao. Dono commands local hain.</p>
+<pre>.venv/bin/python -m app.knowledge
+.venv/bin/python -m app.status</pre>
+<p class="small"><strong>knowledge</strong> se count aur date milti hai. <strong>status</strong> local models bhi check karta hai. <a href="http://127.0.0.1:8010/health">Health page</a> par verified ka matlab saved copy ka check pass hua. Latest price ki guarantee nahi hai.</p>
+<div class="note"><strong>Local check</strong> &nbsp; 16 products aur 16 searchable passages. 20 Dec ki saved staging copy 21 Dec ko PostgreSQL mein import hui. Dono models ready the.</div>
+</main>
+<footer><a href="#flow">02 &nbsp; ← &nbsp; Data flow</a><a href="#next">Launch plan &nbsp; → &nbsp; 04</a></footer>
+</section>
+<section id="next">
+<header><b>Winkies / RAG chatbot</b><span>Launch plan &nbsp; · &nbsp; 04 / 04</span></header>
+<main>
+<div class="kicker">04 &nbsp; / &nbsp; Agla decision</div>
+<h1>Winkies ko live kaise le jayenge?</h1>
+<p class="lede">Abhi preview tumhare PC par chalta hai. Website visitors ke liye hosted chatbot, approved source aur launch testing ki zarurat hogi.</p>
+<div class="steps">
+<div class="item"><div><h3>Pehle product answers review karo</h3><p>Common sawaal, spelling, pack aur amount test karo. Wrong answer, missing data aur unsupported request ki alag lists banao. Product facts mein gap ho toh source owner se verify karao.</p></div></div>
+<div class="item"><div><h3>Source aur hosting approve karo</h3><p>Live source abhi enabled nahi hai. Hosting par Laravel ke saath PostgreSQL server share karna possible ho sakta hai. Chatbot ka database aur permissions alag rakho. Capacity, pgvector aur model hosting pehle check karo.</p></div></div>
+<div class="item"><div><h3>Test site par widget verify karo</h3><p>HTTPS, approved domain, access controls, request limits, load aur rollback test karo. Abhi <a href="http://127.0.0.1:3001/">local embed example</a> hai. Public WordPress installation Phase 022 mein planned hai. Live rollout alag approval ke baad hoga.</p></div></div>
+</div>
+<h2>FAQ ka alag demo kaise chalega?</h2>
+<p>Ollama aur EmbeddingGemma ready hon toh isi folder se chalao. Demo fictional policies aur 21 Dec 2026 ki fixed date use karta hai.</p>
+<pre>.venv/bin/python -m app.faq --interactive</pre>
+<p class="small"><strong>Refund policy kya hai?</strong> se demo rule aur version dekho. <strong>Process my refund</strong> par koi transaction nahi hota. <strong>Exchange policy</strong> par dono conflicting references milte hain. Winkies activation ke liye source, region, timezone aur priority ki approval baaki hai.</p>
+<h2>Code mein kya kahan hai?</h2>
+<table class="dev">
+<tbody>
+<tr><td>Website aur API</td><td><code>widget/panel.js</code> → <code>app/main.py</code> → <code>app/chat.py</code></td></tr>
+<tr><td>Import aur storage</td><td><code>app/connectors/synnnc.py</code> · <code>app/knowledge/ingestion.py</code> · <code>app/store.py</code></td></tr>
+<tr><td>Search aur answer</td><td><code>app/rag/query.py</code> · <code>retrieval.py</code> · <code>answers.py</code></td></tr>
+<tr><td>Models aur FAQ</td><td><code>app/providers/ollama.py</code> · <code>app/faq/</code></td></tr>
+</tbody></table>
+<div class="note rose"><strong>Phase 015 ki verification</strong> &nbsp; 332 Python tests, 16 widget tests aur Chrome check pass hue. 18/18 quality cases synthetic the. Real customer accuracy ko alag measure karna hoga.</div>
+</main>
+<footer><a href="#test">03 &nbsp; ← &nbsp; Manual test</a><a href="#status">Project status &nbsp; ↑ &nbsp; 01</a></footer>
+</section>
+</body>
+</html>

@@ -2,7 +2,37 @@
 
 Reusable local RAG chatbot. Winkies is the first staging catalog.
 
-[Open local preview](http://127.0.0.1:8010/) · [Embed example](http://127.0.0.1:3001/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [All 20 specifications](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
+[Open local preview](http://127.0.0.1:8010/) · [Embed example](http://127.0.0.1:3001/) · [Chatbot master spec](specs/002-chatbot-platform/spec.md) · [19 modules aur specs](specs/002-chatbot-platform/modules.md) · [Prototype spec](specs/001-local-catalog-rag/spec.md) · [API contract](specs/001-local-catalog-rag/contracts/chat.md) · [Project rules](.specify/memory/constitution.md)
+
+## Chatbot kaise kaam karta hai?
+
+[Hinglish guide PDF](output/pdf/winkies-chatbot-guide.pdf) · [Mobile aur desktop ke liye HTML](docs/chatbot-guide.html) · [Flow diagram](docs/rag-flow.png)
+
+**21 Dec 2026, Phase 015 tak** — 11 modules local Winkies pilot mein hain. FAQ ek alag synthetic demo hai. Phases 016-022 ke 7 modules planning mein hain. Winkies par live deployment abhi baaki hai. Guide mein status, manual tests, code map aur launch se pehle ke checks milenge.
+
+```mermaid
+flowchart TD
+    A["Operator manual sync chalata hai"] --> B["Approved staging API se sirf GET"]
+    B --> C["Active products aur public fields verify karo"]
+    C --> D["Ollama EmbeddingGemma se product vectors banao"]
+    D --> E[("Local PostgreSQL + pgvector")]
+    F["Customer ka sawaal"] --> G["Widget se FastAPI /v1/chat"]
+    G --> H{"Project aur sawaal allowed?"}
+    H -->|Nahi| X["Request roko"]
+    H -->|Haan| I["Naam aur pack filter + vector search"]
+    E -->|Active copy padho| I
+    I --> J{"Kya evidence mila?"}
+    J -->|Kayi variants| K["Customer option select karta hai"]
+    K -->|Original sawaal + signed choice| G
+    J -->|Price ya pack| L["Saved fields se values lo"]
+    J -->|Description| M["Llama 3.2 approved sentence chunta hai"]
+    J -->|Match nahi ya conflict| N["Verified jawab nahi mila"]
+    L --> O["Source, snapshot aur permissions dobara check karo"]
+    M --> O
+    O -->|Verified| P["Jawab + product slug + source date"]
+```
+
+Staging API sirf manual sync ke waqt use hoti hai. Chat ka database alag hai. Model ki training ya Laravel ki business tables par direct query ki zarurat nahi padti. Ek example ke liye `Novo ki price?` poochho, Vanilla select karo aur answer ke neeche source kholo. Ye selection usi sawaal ke liye hai. Agle independent sawaal mein product ka naam dobara likho.
 
 ## Pehli baar ka setup
 
