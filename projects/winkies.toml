@@ -3,6 +3,12 @@ name = "Winkies"
 currency = "₹"
 connector = "synnnc_catalog"
 min_similarity = 0.20
+origins = ["http://127.0.0.1:8010", "http://localhost:8010", "http://127.0.0.1:3001", "http://localhost:3001"]
+languages = ["en", "hi", "hinglish"]
+theme = "#a91747"
+greeting = "Hi! Ask me about Winkies cakes, rolls, starting prices or pack sizes."
+show_suggestions = true
+suggestions = ["Novo Vanilla ki price kya hai?", "Show Swiss rolls", "Tell me about English Tea Cake"]
 
 [scope]
 tenant_id = "winkies"

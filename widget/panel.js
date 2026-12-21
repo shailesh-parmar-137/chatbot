@@ -46,9 +46,15 @@ async function ask(question) {
   try {
     const response = await fetch('/v1/chat', {
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question,project_id:params.get('project') || 'winkies'}),
+      body:JSON.stringify({question,project_id:params.get('project'),revision:Number(document.body.dataset.revision)}),
       signal:AbortSignal.timeout(150000)
     });
+    if (response.status === 403 || response.status === 404) {
+      log.replaceChildren();
+      bubble('Catalog unavailable. Reload to check access.');
+      form.hidden = true;
+      return;
+    }
     if (!response.ok) throw new Error(String(response.status));
     const result = await response.json();
     reply.textContent = result.answer;
@@ -67,14 +73,14 @@ async function ask(question) {
         reply.append(choices,note);
       } else { reply.appendChild(note); }
     }
-  } catch (error) {
-    reply.textContent = error.message === '404' ? 'Unknown catalog.' : 'Could not load the local catalog. Check Ollama and the manual sync, then retry.';
+  } catch {
+    reply.textContent = 'Could not load the local catalog. Check Ollama and the manual sync, then retry.';
     reply.appendChild(option('Retry',question));
   } finally {
     reply.classList.remove('pending');
-    field.disabled = false;
-    form.querySelector('button').disabled = false;
+    field.disabled = form.hidden;
+    form.querySelector('button').disabled = form.hidden;
     log.scrollTop = log.scrollHeight;
-    if (!panel.hidden) field.focus({preventScroll:true});
+    if (!panel.hidden && !form.hidden) field.focus({preventScroll:true});
   }
 }

@@ -1,6 +1,6 @@
 # 004 — Tenant aur project management
 
-**M01** · Core · Draft for review · 2026-12-20
+**M01** · Core · Local pilot implemented · 2026-12-21
 
 Operator ek client ki sites ko alag workspaces mein rakh sake. Visitor ko hamesha sahi brand aur usi site ke approved facts dikhne chahiye.
 
@@ -67,4 +67,4 @@ Operator A ka theme badalta hai aur ek module disable karta hai.
 
 Pilot mein sirf ek authorized operator aur ek project hoga. Doosre projects isolation test ke fictional examples hain.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

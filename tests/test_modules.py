@@ -9,9 +9,10 @@ import pytest
 from app import chat, store
 from app.connectors import connector_for
 from app.knowledge.ingestion import refresh
-from app.projects import PILOT, Models, Project, Scope
+from app.projects import Models, Project, Scope, load_project
 from app.provider import provider_for
 
+PILOT = load_project()
 ITEM = dict(
     name="Vanilla Cake",
     slug="vanilla",
@@ -128,3 +129,36 @@ def test_changed_snapshot_aborts_answer(monkeypatch):
 def test_invalid_scope_rejected():
     with pytest.raises(ValueError):
         Scope(tenant_id="", project_id="example")
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"connector": None},
+        {"scope": {"tenant_id": "other", "project_id": "winkies"}},
+        {"languages": []},
+        {"greeting": " "},
+        {"theme": "red;"},
+        {"origins": ["http://localhost:8010", "http://localhost:*"]},
+        {"origins": ["http://localhost:8010", "http://localhost:70000"]},
+        {"origins": ["https://example.org"]},
+    ],
+)
+def test_profile_validation(bad):
+    from app.projects import validate_profile
+
+    with pytest.raises(ValueError):
+        validate_profile(PILOT.model_dump() | bad, PILOT.scope)
+
+
+def test_disabled_project_cannot_start_import(monkeypatch):
+    from app import import_snapshot, sync
+    from app.access import Unavailable
+
+    connector = Mock()
+    monkeypatch.setattr(sync, "connector_for", connector)
+    for command in (sync, import_snapshot):
+        monkeypatch.setattr(command, "current_profile", Mock(side_effect=Unavailable))
+        with pytest.raises(Unavailable):
+            command.main()
+    connector.assert_not_called()

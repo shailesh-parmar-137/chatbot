@@ -67,6 +67,9 @@ def retrieve(
             )
         )
 
+    if language not in project.languages:
+        language = project.languages[0]
+
     empty = Matches(language, [])
     fields = [key for key, vocab in FIELDS.items() if words & vocab]
     filler = FILLER | tokens(project.name, project.aliases)

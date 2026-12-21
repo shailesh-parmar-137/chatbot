@@ -1,5 +1,16 @@
 # Local HTTP contract
 
-POST /v1/chat accepts JSON with project_id "winkies", question (1 to 400 characters) and optional language (auto, en, hi or hinglish). Unknown fields are invalid. No API receives a source URL or provider from the browser.
+The service listens on loopback port 8010. The deployment selects the tenant and project. The widget confirms its public project ID and sends the profile revision from the panel. Browser embedding uses the approved origin list, the frame's referrer and Content Security Policy. Browser chat requests come from the service's own frame. Local command-line requests can omit Origin and revision. These checks assume a trusted local machine. Production authentication is outside this pilot.
 
-A 200 response has status (answered, clarify or unavailable), answer, sources (name and slug pairs), and synced_at (UTC timestamp). 404 indicates an unknown project. 422 indicates invalid input. 503 indicates an unavailable index or local inference service. GET /health is diagnostic only. GET /widget.js loads the panel. GET / opens the local demo.
+`POST /v1/chat` accepts JSON with project_id "winkies", question (1 to 400 characters), optional positive integer revision and optional language (auto, en, hi or hinglish). Explicit languages must be enabled. Unknown fields are invalid. No API receives a source URL or provider from the browser.
+
+A 200 response has status (answered, clarify or unavailable), answer, sources (name and slug pairs), and synced_at (UTC timestamp).
+
+| Code | Meaning |
+|---|---|
+| 403 | Site or origin denied |
+| 404 | Missing, invalid or disabled project, or stale widget revision |
+| 422 | Invalid input or unsupported language |
+| 503 | Local database, index or inference unavailable |
+
+`GET /health` is diagnostic only. `GET /widget.js` loads `/panel?project=winkies` when the host page provides the project ID. `GET /` opens the demo. There is no HTTP administration or import route.

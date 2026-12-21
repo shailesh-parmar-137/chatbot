@@ -40,6 +40,23 @@ Kaam khatam hone par `./scripts/local-postgres.sh stop` se sirf project ka insta
 
 `chatbot_db` private Unix socket `storage/postgres18/.s.PGSQL.55432` par available hai. TCP listener aur system instance par koi dependency nahi hai. Console ka owner database admin hai. FastAPI ka `chatbot_reader` sirf active project ki current copy read karta hai. Manual refresh `chatbot_importer` se hota hai. Local Linux user ki peer mapping in dono roles ko allow karti hai. App ko database owner ki permissions nahi chahiye. Yeh local development configuration hai.
 
+## Phase 004 mein profile manage karna
+
+[Winkies profile](projects/winkies.toml) ek draft hai. Setup ya migration pehli baar valid draft ko private PostgreSQL mein save karta hai. Dobara migration chalane par approved settings aur enabled status preserve hote hain. Existing checkout par pehle `./scripts/local-postgres.sh migrate` chalao.
+
+Local database owner project folder se ye commands use kar sakta hai. Har command independent hai.
+
+| Kaam | Command |
+|---|---|
+| Enabled status aur revision check karo | `.venv/bin/python -m app.manage_project status` |
+| TOML edit karke approve karo | `.venv/bin/python -m app.manage_project apply` |
+| Chat aur naye imports roko | `.venv/bin/python -m app.manage_project disable` |
+| Approved profile ke saath wapas chalao | `.venv/bin/python -m app.manage_project enable` |
+
+Example ke liye `show_suggestions = false` set karo, `apply` chalao aur preview reload karo. Theme ka format `#RRGGBB` hai. Automatic language detection agar disabled language choose kare toh list ki pehli language use hoti hai. Invalid source, scope, model ya origin par purani profile active rahegi. Disabled project par apply karne ke baad bhi enable alag se karna hoga.
+
+Har approved change par revision badhta hai. Naya widget latest profile load karta hai. Khule widget se agli request par access revoke ya revision change milne se chat clear hoti hai aur page reload karna padta hai. Pehle se dikh rahe text ko remote se turant hatane ke liye koi background polling nahi hai. Profile change ke liye server restart ya catalog sync ki zarurat nahi hai.
+
 ### Purani local copy ka migration
 
 Agar pehle wale prototype ka `storage/winkies/current` aur snapshot file maujood hain, ek baar ye command chalao. Ye offline import old timestamp aur embedding identity preserve karta hai. Existing active snapshot ko overwrite nahi karta.
@@ -83,20 +100,20 @@ Ek FastAPI deployment aur ek manual import command hai. Browser sirf existing pr
 
 | Module | Responsibility |
 |---|---|
-| [Project profile](projects/winkies.toml) · [validation](app/projects.py) | Winkies IDs, currency, aliases, local model tags aur similarity cutoff. Settings restart par load hoti hain. |
+| [Project profile](projects/winkies.toml) · [validation](app/projects.py) | Winkies IDs, currency, aliases, local model tags aur similarity cutoff. Approved settings har request par database se load hoti hain. |
 | [Manual sync](app/sync.py) · [connector](app/connectors/synnnc.py) | Sirf approved Synnnc staging reads. Chat server connector load nahi karta. |
-| [Ingestion](app/knowledge/ingestion.py) | Normalized fields validate karo, embeddings banao aur complete snapshot publish karo. Connector configuration omit karne par manual sync unavailable rahega. |
+| [Ingestion](app/knowledge/ingestion.py) | Normalized fields validate karo, embeddings banao aur complete snapshot publish karo. Pilot mein approved source ke bina profile save nahi hoti. |
 | [Database](app/database.py) · [store](app/store.py) | Har transaction mein tenant aur project set karo. RLS aur active version ke andar exact cosine search hoti hai. |
 | [Provider](app/provider.py) · [Ollama](app/providers/ollama.py) | Embedding aur excerpt selection alag interfaces hain. Installed local tags check hote hain. Embedding digest badle toh manual refresh chahiye. |
 | [Retrieval](app/rag/retrieval.py) | Product terms, exact identity aur similarity check. 0.20 initial heuristic hai. Unsupported wording par unavailable aa sakta hai. |
 | [Answers](app/rag/answers.py) · [chat](app/chat.py) | Source se price, pack ya validated description sentence milta hai. Description original language mein rehti hai. Snapshot badle toh stale answer rok diya jata hai. |
 | [HTTP service](app/main.py) | Widget, `POST /v1/chat` aur `GET /health`. Health storage, date aur count dikhata hai. Ollama readiness separately check karo. |
 
-Current rollout mein sirf Winkies aur local Ollama enabled hain. Doosra project enable karne ke liye trusted profile, reviewed connector mapping, database membership aur isolation tests chahiye. Sirf browser mein project ID change karne se access nahi milega. See [003 technical plan](specs/003-core-architecture/plan.md).
+Current rollout mein sirf Winkies aur local Ollama enabled hain. Doosra project enable karne ke liye trusted profile, reviewed connector mapping, database membership aur isolation tests chahiye. Sirf browser mein project ID change karne se access nahi milega. See [003 technical plan](specs/003-core-architecture/plan.md) and [004 project access](specs/004-tenant-projects/plan.md).
 
 ## Reuse on another local site
 
-Add this tag to a local HTTP page on localhost or 127.0.0.1 that permits scripts and frames from the preview origin. Use a deferred script or place it at the end of body.
+The default profile allows the preview on port 8010 and a local HTTP site on port 3001, using localhost or 127.0.0.1. For another local port, add the exact loopback origin to `origins`, keep the preview origin and run `apply`. The embedding page must allow scripts and frames from the preview service and allow the iframe to send its origin as referrer. Add this tag to the page. Use a deferred script or place it at the end of body.
 
 ```html
 <script defer src="http://127.0.0.1:8010/widget.js" data-project-id="winkies"></script>

@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-:root{font:16px/1.5 system-ui,sans-serif;color:#392233;--jam:#a91747;--paper:#fff9f2;--pink:#ffded8}
+:root{font:16px/1.5 system-ui,sans-serif;color:#392233;--jam:$theme;--paper:#fff9f2;--pink:#ffded8}
 body{margin:0}
 .demo{background:radial-gradient(ellipse at 82% 35%,#ffded8,transparent 58%),var(--paper);min-height:100dvh;display:grid;align-items:center;padding:5vw}
 .demo main{max-width:min(570px,100vw - 540px);padding-bottom:5vh}

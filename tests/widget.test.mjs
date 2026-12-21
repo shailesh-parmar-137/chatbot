@@ -33,7 +33,7 @@ test('embed uses the service origin and verifies resize messages', () => {
 
 test('panel submits, renders plain text, handles choices and recovers after failure', async () => {
   const element = () => ({
-    children:[], classList:{remove(){}},focus(){},setAttribute(){},
+    children:[], hidden:false, replaceChildren(){this.children=[];}, classList:{remove(){}},focus(){},setAttribute(){},
     appendChild(node){this.children.push(node);},append(...nodes){this.children.push(...nodes);},
     querySelectorAll(){return [];}
   });
@@ -41,12 +41,14 @@ test('panel submits, renders plain text, handles choices and recovers after fail
   nodes.form.querySelector=()=>element();
   let calls=0;
   script('panel.js',{
-    document:{querySelector:key=>nodes[key],createElement:element,addEventListener(){}},
+    document:{body:{dataset:{revision:"7"}},querySelector:key=>nodes[key],createElement:element,addEventListener(){}},
     location:{search:'?project=winkies'}, parent:{postMessage(){}},
     fetch:async (url,opt)=>{
       assert.equal(url,'/v1/chat');
       assert.equal(JSON.parse(opt.body).project_id,'winkies');
+      assert.equal(JSON.parse(opt.body).revision,7);
       calls++;
+      if(calls===4) return {ok:false,status:404};
       if(calls===1) return {ok:false,status:503};
       const result={synced_at:'2026-12-20T00:00:00Z',status:'clarify',answer:'Which product?',
         sources:[{name:'Vanilla',slug:'a'},{name:'Choco',slug:'b'}]};
@@ -69,6 +71,20 @@ test('panel submits, renders plain text, handles choices and recovers after fail
   await last().children[0].children[0].onclick();
   assert.equal(last().textContent,'<b>₹50</b>');
   assert.equal(nodes.input.disabled,false);
+  nodes.input.value='Another price';
+  nodes.form.onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(nodes.form.hidden,true);
+  assert.equal(nodes.input.disabled,true);
+  assert.equal(nodes['#log'].children.length,1);
+  assert.match(last().textContent,/unavailable/);
   nodes['#close'].onclick();
   assert.equal(nodes['#panel'].hidden,true);
+});
+
+test('embed without project ID creates no frame', () => {
+  script('widget.js', {document:{
+    currentScript:{src:'http://127.0.0.1:8010/widget.js',dataset:{}},
+    createElement:()=>assert.fail('Missing project')
+  }});
 });

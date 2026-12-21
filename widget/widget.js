@@ -1,11 +1,12 @@
 (() => {
   const script = document.currentScript;
   const base = new URL(script.src).origin;
-  const project = script.dataset.projectId || 'winkies';
+  const project = script.dataset.projectId;
+  if (!project) return;
   const frame = document.createElement('iframe');
-  frame.title = 'Winkies catalog assistant';
+  frame.title = 'Catalog assistant';
   frame.src = base + '/panel?project=' + encodeURIComponent(project);
-  frame.referrerPolicy = 'no-referrer';
+  frame.referrerPolicy = 'origin';
   Object.assign(frame.style, {
     position: 'fixed', zIndex: '2147483646', bottom: '12px', right: '12px',
     border: 'none', colorScheme: 'normal', background: 'transparent'

@@ -4,13 +4,13 @@ import json
 from datetime import datetime
 from uuid import UUID
 
+from app.access import current_profile
 from app.database import STORAGE, session
-from app.projects import PILOT
 from app.store import active, begin_run, fail_run, publish
 
 
 def main():
-    scope = PILOT.scope
+    scope = current_profile(importer=True).project.scope
     with session(scope) as conn:
         if active(conn, scope):
             print("Already initialized. No snapshot replaced.")

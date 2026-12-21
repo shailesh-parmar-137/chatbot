@@ -2,23 +2,19 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ask Winkies</title>
+<title>Ask $name</title>
 <link rel="stylesheet" href="/style.css">
-<body class="embed">
-<button id="launch" aria-expanded="false" aria-controls="panel" hidden>Ask Winkies <span>↗</span></button>
+<body class="embed" data-revision="$revision">
+<button id="launch" aria-expanded="false" aria-controls="panel" hidden>Ask $name <span>↗</span></button>
 <section id="panel" hidden aria-label="Catalog chat">
 <header>
-  <div class="symbol">W</div>
-  <div><strong>Ask Winkies</strong><small>Staging catalog · Local AI</small></div>
+  <div class="symbol">$initial</div>
+  <div><strong>Ask $name</strong><small>$languages</small></div>
   <button id="close" aria-label="Close chat">×</button>
 </header>
 <div id="log" role="log" aria-live="polite">
-  <div class="bubble">Hi! Ask me about Winkies cakes, rolls, starting prices or pack sizes.</div>
-  <div id="suggestions">
-    <button>Novo Vanilla ki price kya hai?</button>
-    <button>Show Swiss rolls</button>
-    <button>Tell me about English Tea Cake</button>
-  </div>
+  <div class="bubble">$greeting</div>
+  <div id="suggestions">$suggestions</div>
 </div>
 <form>
   <input aria-label="Ask a question" placeholder="Ask about a product…" maxlength="400" required autocomplete="off">

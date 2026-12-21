@@ -59,6 +59,8 @@ migrate() {
     start_local
     [[ "$owner" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]] || die 'Unsupported local username.'
     sql "$db" -f "$root/migrations/001_catalog.sql"
+    sql "$db" -f "$root/migrations/002_profiles.sql"
+    (cd "$root" && .venv/bin/python -m app.manage_project bootstrap)
     # Apply peer mappings only inside this project's private cluster.
     for role in chatbot_reader chatbot_importer; do
         mapping="chatbot_local $owner $role"

@@ -1,7 +1,11 @@
+from functools import partial
+
 import pytest
 
 from app.chat import answer
-from app.projects import load_project
+from app.projects import load_project, runtime_model
+
+answer = partial(answer, project=load_project())
 
 
 class FakeIndex:
@@ -101,7 +105,7 @@ def test_weak(catalog):
 def test_local_only(monkeypatch):
     monkeypatch.setenv("CHAT_MODEL", "model:cloud")
     with pytest.raises(ValueError):
-        load_project()
+        runtime_model(load_project())
 
 
 def test_missing_price(catalog):

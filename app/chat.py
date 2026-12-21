@@ -2,7 +2,7 @@
 
 from app import store
 from app.database import session
-from app.projects import PILOT, Project
+from app.projects import Project
 from app.provider import Provider, provider_for
 from app.rag.answers import render
 from app.rag.retrieval import CatalogIndex, retrieve
@@ -14,7 +14,7 @@ def answer(
     provider: Provider,
     language="auto",
     *,
-    project: Project = PILOT,
+    project: Project,
 ):
     matches = retrieve(question, index, provider, project, language)
     return render(question, matches, provider, index.synced_at, project.currency)

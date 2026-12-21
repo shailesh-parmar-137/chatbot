@@ -1,58 +1,94 @@
-import re
+from html import escape
 from pathlib import Path
+from string import Template
 from threading import Lock
 from typing import Literal
+from urllib.parse import urlsplit
 
 import httpx
 import psycopg
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.access import Profile, Unavailable, current_profile
 from app.chat import ask
 from app.database import session
-from app.projects import PILOT
 from app.store import active
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
-LOCAL = r"http://(?:127\.0\.0\.1|localhost)(?::[0-9]+)?"
-
-
+LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
+DENIED = "Catalog unavailable"
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 lock = Lock()
 
 
+def allowed(request: Request, profile: Profile):
+    origins = profile.project.origins
+    host = request.headers.get("host", "")
+    if not host.endswith(":8010") or f"{request.url.scheme}://{host}" not in origins:
+        return False
+    if any(value not in origins for value in request.headers.getlist("origin")):
+        return False
+    if request.url.path == "/v1/chat" and "sec-fetch-site" in request.headers:
+        if request.headers.get("origin") != f"{request.url.scheme}://{host}":
+            return False
+    if request.url.path == "/panel":
+        referrer = request.headers.get("referer")
+        if referrer:
+            parent = urlsplit(referrer)
+            return f"{parent.scheme}://{parent.netloc}" in origins
+        if request.headers.get("sec-fetch-dest") == "iframe":
+            return False
+    return True
+
+
 @app.middleware("http")
 async def local(request: Request, call_next):
-    origin = request.headers.get("origin")
-    if origin and not re.fullmatch(LOCAL, origin):
+    def reject(code):
         return JSONResponse(
-            status_code=403, content={"detail": "Local development only"}
+            {"detail": DENIED}, status_code=code, headers={"Cache-Control": "no-store"}
         )
+
+    try:
+        profile = await run_in_threadpool(current_profile)
+        if not allowed(request, profile):
+            return reject(403)
+    except Unavailable:
+        return reject(404)
+    except (ValueError, psycopg.Error):
+        return reject(503)
+    request.state.profile = profile
     response = await call_next(request)
+    ancestors = (
+        " ".join(profile.project.origins) if request.url.path == "/panel" else "'none'"
+    )
     response.headers["Content-Security-Policy"] = (
-        "default-src 'self'; frame-ancestors 'self' http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'"
+        f"default-src 'self'; frame-ancestors {ancestors}; object-src 'none'; base-uri 'none'"
     )
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 class Query(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-    project_id: str
-    question: str = Field(min_length=1, max_length=400)
+    model_config = ConfigDict(extra="forbid")
+    project_id: str | None = None
+    revision: int | None = Field(default=None, strict=True, gt=0)
+    question: str = Field(min_length=1, max_length=400, pattern=r"\S")
     language: Literal["auto", "en", "hi", "hinglish"] = "auto"
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
+    scope = request.state.profile.project.scope
     try:
-        with session(PILOT.scope) as conn:
-            snapshot = active(conn, PILOT.scope)
+        with session(scope) as conn:
+            snapshot = active(conn, scope)
         return {
-            "project_id": PILOT.scope.project_id,
+            "project_id": scope.project_id,
             "snapshot_present": bool(snapshot),
             "storage": "pgvector",
             "synced_at": snapshot["synced_at"] if snapshot else None,
@@ -63,12 +99,27 @@ def health():
 
 
 @app.post("/v1/chat")
-def chat(query: Query):
-    if query.project_id != PILOT.scope.project_id:
-        raise HTTPException(404, "Unknown project")
+def chat(request: Request, query: Query):
+    profile = request.state.profile
+    project = profile.project
+    if query.project_id != project.scope.project_id or query.revision not in (
+        None,
+        profile.revision,
+    ):
+        raise HTTPException(404, DENIED)
+    if query.language != "auto" and query.language not in project.languages:
+        raise HTTPException(422, "Unsupported language")
     with lock:
         try:
-            return ask(PILOT, query.question, query.language)
+            # RLS can hide a snapshot while an answer is being prepared.
+            # Treat revocation as a denial even when retrieval itself failed.
+            try:
+                return ask(project, query.question.strip(), query.language)
+            finally:
+                if current_profile().revision != profile.revision:
+                    raise Unavailable
+        except Unavailable:
+            raise HTTPException(404, DENIED) from None
         except (
             psycopg.Error,
             httpx.HTTPError,
@@ -84,14 +135,39 @@ def chat(query: Query):
             ) from None
 
 
+def page(filename: str, profile: Profile):
+    project = profile.project
+    suggestions = project.suggestions if project.show_suggestions else []
+    template = Template((WIDGET / filename).read_text(encoding="utf-8"))
+    return HTMLResponse(
+        template.substitute(
+            name=escape(project.name),
+            initial=escape(project.name[0]),
+            greeting=escape(project.greeting),
+            languages=", ".join(LANGUAGES[key] for key in project.languages),
+            suggestions="".join(
+                f"<button>{escape(item)}</button>" for item in suggestions
+            ),
+            example=f'<div class="example">Try asking <strong>“{escape(suggestions[0])}”</strong></div>'
+            if suggestions
+            else "",
+            project_id=project.scope.project_id,
+            revision=profile.revision,
+        )
+    )
+
+
 @app.get("/")
-def demo():
-    return FileResponse(WIDGET / "index.html")
+def demo(request: Request):
+    return page("index.html", request.state.profile)
 
 
 @app.get("/panel")
-def panel():
-    return FileResponse(WIDGET / "panel.html")
+def panel(request: Request):
+    profile = request.state.profile
+    if request.query_params.getlist("project") != [profile.project.scope.project_id]:
+        raise HTTPException(404, DENIED)
+    return page("panel.html", profile)
 
 
 @app.get("/widget.js")
@@ -105,5 +181,8 @@ def panel_script():
 
 
 @app.get("/style.css")
-def stylesheet():
-    return FileResponse(WIDGET / "style.css")
+def stylesheet(request: Request):
+    css = Template((WIDGET / "style.css").read_text(encoding="utf-8"))
+    return Response(
+        css.substitute(theme=request.state.profile.project.theme), media_type="text/css"
+    )

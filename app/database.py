@@ -13,17 +13,21 @@ STORAGE = Path(__file__).resolve().parents[1] / "storage"
 SOCKET = STORAGE / "postgres18"
 
 
-def connect(*, importer=False):
+def connection_options():
     if any(os.environ.get(key) for key in ("PGHOSTADDR", "PGSERVICE", "PGOPTIONS")):
         raise ValueError("Unexpected PostgreSQL connection overrides")
-    return psycopg.connect(
+    return dict(
         host=str(SOCKET),
         port=55432,
         dbname="chatbot_db",
-        user="chatbot_importer" if importer else "chatbot_reader",
         connect_timeout=4,
         row_factory=dict_row,
     )
+
+
+def connect(*, importer=False):
+    user = "chatbot_importer" if importer else "chatbot_reader"
+    return psycopg.connect(user=user, **connection_options())
 
 
 def set_scope(conn, tenant, project):
