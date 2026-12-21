@@ -10,6 +10,12 @@ Each response also includes `citations` and `missing_fields`. Each source has on
 
 A multi-field request with partial evidence returns `answered`, lists the gaps in `missing_fields` and cites only verified fields. A list or clarification cites the names and any displayed packs. Conflict and unavailable responses have empty sources and citations. A reference mismatch during final verification suppresses the response with HTTP 503.
 
+### Catalog discovery and pricing
+
+An explicit list request returns `answered` with matching names and any approved pack labels, including when only one record matches. Only multi-product results offer selection tokens. An ambiguous price request returns `clarify` without an amount. For a product with no evidence for any requested field, `unavailable` can include field-specific messages and `missing_fields`. An unknown product has no field-level evidence.
+
+All prices are catalog minimums. An explicit size must match the structured pack field. When a size or a selected option identifies a pack for a price answer, its label is cited and the answer explains that the exact pack price is unconfirmed. Use the complete answer text for single results. A catalog match does not establish live availability or dietary suitability.
+
 ### Privacy and permissions
 
 Use synthetic input for testing. A question reaches the local service. Detected sensitive requests, changes, order lookups and instruction overrides return `unavailable` with empty sources and citations. The widget displays visitor text only for responses with evidence. The selector receives a prompt built from the verified product name and filtered catalog sentences. No visitor text is forwarded to a business endpoint.

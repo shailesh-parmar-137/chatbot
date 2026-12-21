@@ -39,6 +39,12 @@ MESSAGES = {
 }
 
 
+PACK_PRICE_NOTE = {
+    "en": "The catalog gives a starting price only. The exact price for this pack is unconfirmed.",
+    "hi": "कैटलॉग में सिर्फ शुरुआती कीमत है। इस पैक की सटीक कीमत की पुष्टि नहीं हुई है।",
+    "hinglish": "Catalog mein sirf shuruaati price hai. Is pack ki exact price confirm nahi hai.",
+}
+
 MISSING = {
     "en": {
         "price": "Starting price unavailable.",
@@ -205,11 +211,17 @@ def render(
             lines.append(f"{pack} · {value}")
         else:
             lines.append(value)
+    gaps = [MISSING[language][field] for field in missing]
     if not facts:
-        return result(missing=missing)
+        return result(text="\n".join(gaps), missing=missing)
     label = p["name"]
-    if matches.reason == "selected" and p["pack"] and "pack" not in facts:
+    identified_pack = p["pack"] and (
+        matches.reason == "selected" or matches.pack_matched
+    )
+    if identified_pack and "pack" not in facts:
         label += " · " + p["pack"]
         facts.append("pack")
-    lines.extend(MISSING[language][field] for field in missing)
+    if identified_pack and "price" in facts:
+        lines.append(PACK_PRICE_NOTE[language])
+    lines.extend(gaps)
     return result("answered", "\n".join([label, *lines]), [p], [facts], missing)

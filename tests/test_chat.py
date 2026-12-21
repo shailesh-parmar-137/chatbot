@@ -182,6 +182,11 @@ def test_clarify_preserves_field_and_resolves_only_selected_size(sizes):
     assert "₹" not in result["answer"]
     chosen = answer(question, sizes, model, selected_slug="large")
     assert chosen["status"] == "answered" and "₹90.00" in chosen["answer"]
+    assert (
+        "100g" in chosen["answer"]
+        and "exact price for this pack is unconfirmed" in chosen["answer"]
+    )
+    assert chosen["citations"][0]["fields"] == ["name", "price", "pack"]
     assert [s["slug"] for s in chosen["sources"]] == ["large"]
     for invalid in ["choc", "not-from-this-catalog"]:
         assert (
@@ -319,7 +324,14 @@ def test_auto_language_preserves_amount_pack_and_source(catalog):
 @pytest.mark.parametrize("slug,amount", [("vanilla", "₹50.00"), ("choc", "₹70.00")])
 def test_selected_product_preserves_original_intent(catalog, slug, amount):
     model = Model()
+    options = answer("Novo ki price?", catalog, model, "hi")
+    assert options["status"] == "clarify" and "₹" not in options["answer"]
+    assert {s["slug"] for s in options["sources"]} == {"vanilla", "choc"}
     result = answer("Novo ki price?", catalog, model, "hi", selected_slug=slug)
     assert result["status"] == "answered"
-    assert "शुरुआती कीमत · " + amount in result["answer"]
+    assert "शुरुआती कीमत · " + amount in result["answer"].splitlines()
+    assert result["answer"].count("₹") == 1
+    assert result["sources"] == [{"name": catalog.products[slug]["name"], "slug": slug}]
+    assert result["citations"][0]["synced_at"] == catalog.synced_at
+    assert result["citations"][0]["snapshot_id"] == options["snapshot_id"]
     assert result["citations"][0]["slug"] == slug and model.calls == 0

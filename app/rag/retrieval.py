@@ -27,6 +27,7 @@ class Matches:
     reason: Literal[
         "absent", "exact", "terms", "browse", "ambiguous", "conflict", "selected"
     ]
+    pack_matched: bool = False
 
 
 def retrieve(
@@ -56,7 +57,8 @@ def retrieve(
     terms = {correct(term, vocabulary) for term in query.terms}
     possible = {slug for slug, name in names.items() if terms <= name}
     exact = {slug for slug in possible if names[slug] == terms}
-    if terms and exact:
+    # The family itself can have a record alongside its named variants.
+    if terms and exact and not query.browse:
         possible = exact
     if query.size:
         possible = {
@@ -116,12 +118,10 @@ def retrieve(
         reason = "ambiguous"
     else:
         reason = "exact" if exact else "terms"
-    if reason not in {"ambiguous", "browse"} and not any(
-        field in project.allowed_fields and docs[0][field].strip() for field in fields
-    ):
-        return empty
     if "pack" not in project.allowed_fields:
         docs = [dict(doc, pack="") for doc in docs]
         if len({doc["name"] for doc in docs}) != len(docs):
             return empty
-    return Matches(query.language, docs, query.fields, reason)
+    return Matches(
+        query.language, docs, query.fields, reason, pack_matched=bool(query.size)
+    )

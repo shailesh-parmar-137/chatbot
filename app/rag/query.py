@@ -12,12 +12,23 @@ HINGLISH = set(
     rupaye wajan vajan jankari""".split()
 )
 
-FILLER = set(
-    """a the is are there about which tell me show i want list all please do you have
-of how what s for in give your products product options catalogue catalog flavours flavors available
-ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse se sa wale wala
-wali mujhe mein mai aur milta milti milega chahiye baare bare
-की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी दिखाओ""".split()
+CATALOG = set(
+    "products catalogue catalog flavours flavors variants प्रोडक्ट्स फ्लेवर".split()
+)
+LIST = set("show list options dikhao दिखाओ विकल्प लिस्ट".split())
+AVAILABILITY = set("available milta milti milega उपलब्ध".split())
+DIET_LABELS = set("veg vegetarian vegan eggless वेज शाकाहारी एगलेस".split())
+FILLER = (
+    CATALOG
+    | LIST
+    | AVAILABILITY
+    | set(
+        """a the is are there about which tell me i want all please do you have
+of how what s for in give your product
+ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
+wali mujhe mein mai aur chahiye baare bare
+की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
+    )
 )
 FIELDS = {
     "price": set(
@@ -105,17 +116,20 @@ def parse(question: str, project: Project, language: str) -> Query:
     terms = words.difference(
         FILLER, tokens(project.name, project.aliases), *FIELDS.values()
     )
-    browse = bool(
-        not terms
-        and not fields
-        and not sizes
-        and words & {"products", "catalog", "catalogue", "flavours", "flavors"}
-    )
+    browse = not fields and bool(words & CATALOG or (terms and words & LIST))
+    valid = len(sizes) <= 1 and bool(terms or (browse and not sizes))
+    if words & AVAILABILITY and not browse:
+        valid = False
+    # A product name can include a dietary label without proving a claim.
+    if words & DIET_LABELS and not (
+        fields or browse or words & {"about", "baare", "बारे"}
+    ):
+        valid = False
     return Query(
         language,
         terms,
         tuple(fields),
         _quantity(sizes[0]) if sizes else None,
         browse,
-        len(sizes) <= 1 and bool(terms or browse),
+        valid,
     )

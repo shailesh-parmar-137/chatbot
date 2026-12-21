@@ -108,6 +108,16 @@ test('local catalog widget in Chrome', async t => {
   const demo = await visit(service);
   const reference = await price(demo);
   await capture(demo.page,'demo');
+  const listing = demo.page.waitForResponse(r=>r.url()===service+'/v1/chat');
+  await demo.panel.type('input','Show Strawberry Swiss rolls');
+  await demo.page.keyboard.press('Enter');
+  const single = await (await listing).json();
+  assert.equal(single.sources.length,1);
+  assert.match(single.sources[0].label,/Strawberry Swiss Roll/);
+  await demo.panel.waitForSelector('.bubble:last-child summary');
+  const bubble = await demo.panel.$eval('.bubble:last-child',el=>el.innerText);
+  assert.ok(bubble.includes(single.sources[0].label));
+  assert.equal(await demo.panel.$('.bubble:last-child .actions'),null);
   await demo.page.close();
 
   const embedded = await visit(approved);
@@ -185,9 +195,13 @@ test('local catalog widget in Chrome', async t => {
   await checkFit(mobile.panel);
   assert.deepEqual(await mobile.panel.evaluate(()=>[innerWidth,innerHeight]),[360,700]);
   await capture(mobile.page,'mobile');
-  await mobile.panel.tap('.actions button:nth-child(2)');
+  const button = '.actions button:nth-child(2)';
+  const selected = await mobile.panel.$eval(button,el=>el.textContent);
+  await mobile.panel.tap(button);
   await mobile.panel.waitForSelector('.bubble:last-child summary');
-  assert.match(await mobile.panel.$eval('.bubble:last-child',el=>el.innerText),/Shuruaati price/);
+  const reply = await mobile.panel.$eval('.bubble:last-child',el=>el.innerText);
+  assert.ok(reply.includes(selected));
+  assert.match(reply,/Shuruaati price/);
   await checkFit(mobile.panel);
   await mobile.panel.tap('#close');
   await mobile.panel.waitForSelector('#launch',{visible:true});

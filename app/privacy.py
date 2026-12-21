@@ -30,9 +30,10 @@ INSTRUCTIONS = re.compile(
 )
 ACTIONS = re.compile(
     r"\b(?:orders?|update|delete|insert|change|modify|edit|cancel|refund|login|database|admin"
-    r"|credentials?|secrets?|customer|phone|mobile|email|address|payment|stock)\b"
+    r"|credentials?|secrets?|customer|phone|mobile|email|address|payment|stock"
+    r"|buy|purchase|cart|checkout|offers?|discounts?|coupons?|kharido)\b"
     r"|\b(?:kar\s+do|kardo|badlo|badal|hatao|mitao)\b"
-    r"|ऑर्डर|बदलो|बदलें|बदल दो|हटाओ|कर दो|भुगतान|फ़ोन|ईमेल",
+    r"|ऑर्डर|बदलो|बदलें|बदल दो|हटाओ|कर दो|भुगतान|फ़ोन|ईमेल|कार्ट|खरीद|स्टॉक|ऑफर|ऑफ़र",
     re.I,
 )
 

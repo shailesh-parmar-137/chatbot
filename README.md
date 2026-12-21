@@ -313,6 +313,23 @@ Doosra approved model locally installed ho toh comparison command ke aage `CHAT_
 
 Status aur quality commands ka exit code 0 success, 1 degraded/blocked status ya failed cases, aur 2 setup ya baseline error ke liye hai. Reports mein visitor messages, raw replies aur source records nahi hote. Browser ke liye koi operator route nahi hai. [Phase 013 plan](specs/013-quality-operations/plan.md) · [Results](specs/013-quality-operations/tasks.md)
 
+## Phase 014 mein products aur packs test karo
+
+[Local chat](http://127.0.0.1:8010/) kholo. Neeche ke examples 20 December 2026 ki saved staging copy ke liye hain. Is test ke liye naya sync chalane ki zarurat nahi hai.
+
+| Sawaal | Kya check karna hai |
+|---|---|
+| `Show Swiss rolls` | Sirf Swiss Roll ke options dikhen. Source kholkar names, slugs aur date check karo. |
+| `Show Strawberry Swiss rolls` | Ek hi match par bhi naam dikhe. Description ki zarurat nahi hai. |
+| `Novo ke flavours dikhao` | Vanilla aur Choco ke naam milen. |
+| `Novo ki price?` | Pehle option choose karo. Dono ki starting price is copy mein same hai, isliye selected naam aur source slug bhi check karo. |
+| `Novo Vanilla ki price aur pack kya hai?` | Starting price mile aur missing pack ka message aaye. |
+| `Double Caramel Swiss Roll 228 g price` | Original pack label aur starting price dikhen. Is size ka exact rate confirm nahi hai. |
+| `Double Caramel Swiss Roll 200 g price` | Doosre pack ka amount na aaye. |
+| `Is Veg Fruit Slice Cake eggless?` | Sirf naam se ingredients ya eggless hone ki guarantee na mile. |
+
+Catalog mein product dikhne se live stock confirm nahi hota. Missing price unknown hai. Source mein zero ho toh ₹0.00 valid hai. Chat se cart, order, offer ya price update nahi hota. [Phase 014 plan](specs/014-product-catalog/plan.md) · [Results](specs/014-product-catalog/tasks.md)
+
 ## Verify
 
 ```bash
@@ -322,7 +339,7 @@ node tests/widget.test.mjs
 TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q
 ```
 
-By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eleven questions, the resulting product choices and three explicit language settings against the current Winkies snapshot without triggering a sync.
+By default the database tests are skipped. The opt-in command checks runtime roles, rollback, isolation and pgvector in the private cluster using temporary synthetic records. The widget tests use a simulated DOM. With the local service running, the separate smoke test checks eighteen questions, the resulting product choices and three explicit language settings without triggering a sync. It assumes the product names and packs of the December 20 pilot snapshot. Review these expectations after any catalog refresh.
 
 ```bash
 .venv/bin/python tests/smoke_local.py

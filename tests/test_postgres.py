@@ -490,7 +490,7 @@ def test_retrieval_uses_only_current_enabled_project(isolated, owner, monkeypatc
         "Vanilla · 100g",
         "Vanilla · 50g",
     ]
-    for slug, amount in [("same", "10.00"), ("b", "20.00")]:
+    for slug, pack, amount in [("same", "50g", "10.00"), ("b", "100g", "20.00")]:
         reply = chat.ask(
             project,
             "Vanilla price",
@@ -499,7 +499,12 @@ def test_retrieval_uses_only_current_enabled_project(isolated, owner, monkeypatc
             selected_snapshot=current,
         )
         assert reply["snapshot_id"] == str(current)
-        assert reply["answer"].endswith("₹" + amount)
+        assert reply["answer"].splitlines() == [
+            f"Vanilla · {pack}",
+            f"Starting price · ₹{amount}",
+            "The catalog gives a starting price only. The exact price for this pack is unconfirmed.",
+        ]
+        assert reply["citations"][0]["fields"] == ["name", "price", "pack"]
         assert [s["slug"] for s in reply["sources"]] == [slug]
     owner.execute(
         "UPDATE chatbot.projects SET enabled=false WHERE tenant_id=%s AND project_id=%s",

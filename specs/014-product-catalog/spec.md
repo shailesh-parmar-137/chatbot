@@ -1,6 +1,6 @@
 # 014 — Product catalog aur variant selection
 
-**M11** · Winkies pilot · Draft for review · 2026-12-20
+**M11** · Winkies pilot · Local pilot implemented · 2026-12-21
 
 Customer approved products discover kar sake aur product ki starting price, pack ya description pooch sake. Pehla example [Winkies staging catalog](../002-chatbot-platform/projects/winkies.md) hai.
 
@@ -67,4 +67,4 @@ Customer pack aur price ek saath poochta hai. Sirf starting price present hai.
 
 Product count, slug aur price har refresh mein badal sakte hain. Is spec ki example prices test data hain. Missing price aur valid zero alag cases hain.
 
-[Project rules](../../.specify/memory/constitution.md) apply honge. Acceptance checks proposed hain, runtime results nahi.
+[Project rules](../../.specify/memory/constitution.md) apply honge. Local test results [tasks.md](tasks.md) mein hain.

@@ -30,6 +30,13 @@ cases = [
     ("Tell me about English Tea Cake", "answered"),
     ("Novo Vanilla ki price aur pack kya hai?", "answered"),
     ("Double Caramel Swiss Roll price and pack", "answered"),
+    ("Show Strawberry Swiss rolls", "answered"),
+    ("Novo ke flavours dikhao", "answered"),
+    ("Double Caramel Swiss Roll 228 g price", "answered"),
+    ("Double Caramel Swiss Roll 200 g price", "unavailable"),
+    ("Is Veg Fruit Slice Cake eggless?", "unavailable"),
+    ("Add Novo Vanilla to cart", "unavailable"),
+    ("Novo Vanilla ka pack?", "unavailable"),
 ]
 with httpx.Client(
     base_url="http://127.0.0.1:8010", timeout=150, trust_env=False
@@ -48,6 +55,24 @@ with httpx.Client(
         print(q, result["status"], result["answer"][:180], flush=True)
         assert result["status"] == expected, result
         check_citations(result)
+        if q.startswith("Show") or "flavours" in q:
+            family = "novo" if "flavours" in q else "swiss roll"
+            assert all(family in s["name"].lower() for s in result["sources"])
+            assert all(
+                set(c["fields"]) <= {"name", "pack"} for c in result["citations"]
+            )
+            if "Strawberry" in q:
+                assert len(result["sources"]) == 1
+                assert "Strawberry" in result["sources"][0]["label"]
+            else:
+                assert len(result["sources"]) >= 2
+        if "228 g" in q:
+            assert "228GM" in result["answer"]
+            assert "exact price for this pack is unconfirmed" in result["answer"]
+            assert result["citations"][0]["fields"] == ["name", "price", "pack"]
+        if "ka pack?" in q:
+            assert result["missing_fields"] == ["pack"]
+            assert result["answer"] == "Pack size nahi mila."
         if "price aur pack" in q or "price and pack" in q:
             assert set(result["citations"][0]["fields"]) | set(
                 result["missing_fields"]
@@ -59,6 +84,7 @@ with httpx.Client(
             assert result["sources"]
         if expected == "clarify":
             assert len(result["sources"]) > 1
+            assert "₹" not in result["answer"]
             for source in result["sources"]:
                 follow_up = (
                     client.post(
