@@ -98,6 +98,19 @@ def fingerprint():
     return hashlib.sha256(DATA.read_bytes()).hexdigest()
 
 
+def state(identity):
+    """Why the local intent model is or is not usable with this embedder."""
+    if not ARTIFACT.is_file():
+        return "missing"
+    try:
+        model = Classifier.model_validate_json(ARTIFACT.read_bytes())
+    except (ValueError, OSError):
+        return "invalid"
+    if model.fingerprint != fingerprint():
+        return "dataset_changed"
+    return "ready" if model.embedding == identity else "embedding_changed"
+
+
 @lru_cache(maxsize=1)
 def load():
     if not ARTIFACT.is_file():

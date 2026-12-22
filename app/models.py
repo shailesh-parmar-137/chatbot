@@ -6,6 +6,7 @@ import psycopg
 
 from app import store
 from app.access import current_profile
+from app.intent import state as intent_state
 from app.knowledge.ingestion import SyncFailure, reindex
 from app.privacy import BlockedContent
 from app.provider import compatible, provider_for
@@ -46,6 +47,10 @@ def main(argv=None):
                 f"Answer model {project.models.chat} unavailable. Price and pack queries only need search."
             )
             ready = False
+        intent = intent_state(search)
+        print("Intent", intent)
+        if intent != "ready":
+            print("Retrain with python -m app.train_intent, then --promote.")
         if not snapshot:
             print("No local catalog. Setup required.")
             ready = False

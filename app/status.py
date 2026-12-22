@@ -9,6 +9,7 @@ import psycopg
 from app import store
 from app.access import current_profile
 from app.database import session
+from app.intent import state as intent_state
 from app.privacy import BlockedContent
 from app.provider import compatible, provider_for
 from app.providers import ModelUnavailable
@@ -23,6 +24,15 @@ REASONS = {
     "publication",
     "interrupted",
     "blocked_content",
+}
+
+
+INTENT_ACTIONS = {
+    "missing": "Train the local intent model: python -m app.train_intent, review, then --promote.",
+    "invalid": "Restore storage/intent-v1.previous.json or retrain: python -m app.train_intent, then --promote.",
+    "dataset_changed": "Training examples changed. Retrain the intent model: python -m app.train_intent, then --promote.",
+    "embedding_changed": "The search model changed since training. Retrain the intent model: python -m app.train_intent, then --promote.",
+    "unknown": "Check local Ollama, then confirm the intent model matches the search model.",
 }
 
 
@@ -123,6 +133,8 @@ def summarize(project, active, runs, models):
         )
     elif models["search"] != "ready":
         actions.append("Check local Ollama and search model compatibility.")
+    if models.get("intent", "ready") != "ready":
+        actions.append(INTENT_ACTIONS[models["intent"]])
     if models["answer"] != "ready":
         actions.append("Check the local answer model before requesting descriptions.")
     for key in ("last_attempt", "last_reindex"):
@@ -160,7 +172,12 @@ def inspect_project():
     with session(project.scope, importer=True, inspect=True) as conn:
         active, snapshot = catalog(conn, project.scope, datetime.now(UTC))
         runs = history(conn, project.scope)
-    models = probe(provider_for(project.models), snapshot)
+    provider = provider_for(project.models)
+    models = probe(provider, snapshot)
+    try:
+        models["intent"] = intent_state(provider.identity)
+    except ModelUnavailable:
+        models["intent"] = "unknown"
     if current_profile() != profile:
         raise ValueError("Profile changed")
     return summarize(project, active, runs, models)
