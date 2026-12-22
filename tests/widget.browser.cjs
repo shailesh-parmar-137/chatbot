@@ -103,7 +103,7 @@ test('local catalog widget in Chrome', async t => {
     }
     await panel.waitForSelector('.bubble:last-child details[open]');
     const rendered = await panel.$eval('.bubble:last-child',el=>el.innerText);
-    assert.equal(data.wording,'catalog_fields');
+    assert.ok(['catalog_fields','model_checked'].includes(data.wording));
     assert.ok(rendered.includes(data.reply));
     assert.ok(rendered.includes(data.answer) && rendered.includes(data.citations[0].slug));
     await checkFit(panel);

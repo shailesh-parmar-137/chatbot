@@ -4,7 +4,7 @@
 
 - [x] T001 · FR-001 · Establish baseline, fit local intent weights and evaluate without fitting on evaluation examples.
 - [x] T002 · FR-002 · Check counterfactual factuality, citation scope, privacy and zero cross-project disclosures.
-- [ ] T003 · FR-003 · Define release thresholds, manual promotion and rollback. Include latency and model resource measurements.
+- [x] T003 · FR-003 · Define release thresholds, manual promotion and rollback. Include latency and model resource measurements.
 - [ ] T004 · FR-004 · Only if justified, prepare a compatible local base model, training job and separate adapter evaluation.
 
 ## Evidence required

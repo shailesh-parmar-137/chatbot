@@ -105,6 +105,12 @@ def checked_wording(text, name, price, pack, language):
     return text if LATIN_TEXT.fullmatch(rest) else None
 
 
+# Verified wording per exact facts. A changed price or pack is a new key, so a
+# stale sentence can never be shown. Temporary model failures are not stored.
+NATURAL: dict[tuple, str | None] = {}
+NATURAL_LIMIT = 512
+
+
 def natural_reply(provider, plan, index, project):
     """Optional model wording. Any failure leaves the authored sentence in place."""
     phrase = getattr(provider, "phrase", None)
@@ -116,16 +122,23 @@ def natural_reply(provider, plan, index, project):
         facts["starting_price"] = project.currency + record["price"]
     if "pack" in plan.fields:
         facts["pack"] = record["pack"]
-    try:
-        text = checked_wording(
-            phrase(facts, plan.language),
-            facts["name"],
-            facts.get("starting_price"),
-            facts.get("pack"),
-            plan.language,
-        )
-    except (ModelUnavailable, ValueError, TypeError):
-        return None
+    key = (project.models.chat, plan.language, tuple(sorted(facts.items())))
+    if key in NATURAL:
+        text = NATURAL[key]
+    else:
+        try:
+            text = checked_wording(
+                phrase(facts, plan.language),
+                facts["name"],
+                facts.get("starting_price"),
+                facts.get("pack"),
+                plan.language,
+            )
+        except (ModelUnavailable, ValueError, TypeError):
+            return None
+        if len(NATURAL) >= NATURAL_LIMIT:
+            NATURAL.clear()
+        NATURAL[key] = text
     if text and plan.fields == {"pack", "price"}:
         text += " " + PACK_PRICE_NOTE[plan.language]
     return text

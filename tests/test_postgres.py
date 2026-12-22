@@ -268,6 +268,65 @@ def test_operator_profile_lifecycle(owner, isolated, monkeypatch, tmp_path):
     )
 
 
+def test_optional_setting_changes_leave_supported_answers_unchanged(
+    owner, isolated, monkeypatch, tmp_path
+):
+    """SC-07: toggling an optional setting or the project switch changes no answer."""
+    scope = Scope(tenant_id=isolated, project_id="one")
+    draft = tmp_path / "profile.toml"
+    source = (
+        projects.DRAFT.read_text()
+        .replace('tenant_id = "winkies"', f'tenant_id = "{isolated}"')
+        .replace('project_id = "winkies"', 'project_id = "one"')
+    )
+    draft.write_text(source)
+    monkeypatch.setattr(projects, "DRAFT", draft)
+    for module in (access, projects, manage_project):
+        monkeypatch.setattr(module, "WINKIES", scope)
+    manage_project.manage(owner, "bootstrap")
+    model = Mock(identity="fixture")
+    model.embed.return_value = [[1, 0]]
+    monkeypatch.setattr(chat, "session", store.session)
+    monkeypatch.setattr(chat, "provider_for", lambda _: model)
+    store.publish(
+        scope,
+        store.begin_run(scope, "staging"),
+        [dict(sample("10"), pack="50g")],
+        [[1, 0]],
+        model.identity,
+    )
+    questions = [
+        "Vanilla price",
+        "Vanilla weight",
+        "Vanilla price and weight",
+        "Mango cheesecake price",
+    ]
+
+    def answers():
+        project = access.current_profile().project
+        return [chat.ask(project, q, "en") for q in questions]
+
+    before = answers()
+    assert [r["status"] for r in before] == [
+        "answered",
+        "answered",
+        "answered",
+        "unavailable",
+    ]
+    assert access.current_profile().project.show_suggestions
+    draft.write_text(
+        source.replace("show_suggestions = true", "show_suggestions = false")
+    )
+    manage_project.manage(owner, "apply")
+    assert not access.current_profile().project.show_suggestions
+    assert answers() == before
+    manage_project.manage(owner, "disable")
+    with pytest.raises(access.Unavailable):
+        access.current_profile()
+    manage_project.manage(owner, "enable")
+    assert answers() == before
+
+
 def test_missing_and_mismatched_scope_reject_writes(owner, isolated):
     with owner.transaction():
         owner.execute("SET LOCAL ROLE chatbot_importer")
@@ -552,8 +611,10 @@ def test_answer_switch_retains_prices_and_sources(isolated, monkeypatch):
         prices.append(chat.ask(profile, "Vanilla price", "en"))
         details = chat.ask(profile, "Vanilla details", "en")
         assert details["answer"].endswith(record["description"])
-    assert selected == ["llama3.2", "qwen3:4b"]
-    assert prices[0] == prices[1]
+    # Each ask uses the selected model twice: a rewrite attempt for the price
+    # reply (this fake returns an index, so it is rejected) and a description pick.
+    assert selected == ["llama3.2"] * 2 + ["qwen3:4b"] * 2
+    assert prices[0] == prices[1] and prices[0]["wording"] == "catalog_fields"
     assert prices[0]["answer"].endswith("₹25.00")
     assert prices[0]["citations"][0]["snapshot_id"] == str(snapshot)
     assert len(store.recent_runs(scope)) == 1

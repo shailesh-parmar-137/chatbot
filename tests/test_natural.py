@@ -133,3 +133,35 @@ def test_cheapest_ties_list_every_minimum(pilot):  # noqa: F811
     pilot.products["d"]["price"] = "45"
     result, _ = pilot.turn("sabse sasta kya hai", "other", confidence=0.2)
     assert {s["slug"] for s in result["sources"]} == {"a", "d"}
+
+
+def test_verified_wording_is_reused_until_a_fact_changes(pilot):  # noqa: F811
+    c = pilot.project.currency
+    pilot.products["a"]["price"] = "12.34"
+    pilot.provider.phrase.side_effect = lambda facts, lang: (
+        f"Choco Slice has a starting price of {facts['starting_price']}."
+    )
+    for _ in range(3):
+        result = ask(pilot.project, "Choco Slice price", "en")
+        assert result["reply"] == f"Choco Slice has a starting price of {c}12.34."
+    assert pilot.provider.phrase.call_count == 1
+    pilot.products["a"]["price"] = "15.00"
+    result = ask(pilot.project, "Choco Slice price", "en")
+    assert (
+        result["reply"].endswith(f"{c}15.00.") and result["wording"] == "model_checked"
+    )
+    assert pilot.provider.phrase.call_count == 2
+
+
+def test_rejected_wording_is_remembered_but_outages_are_not(pilot):  # noqa: F811
+    pilot.provider.phrase.return_value = "Choco Slice is in stock."
+    for _ in range(2):
+        assert (
+            ask(pilot.project, "Choco Slice price", "en")["wording"] == "catalog_fields"
+        )
+    assert pilot.provider.phrase.call_count == 1
+    pilot.products["a"]["price"] = "16.00"
+    pilot.provider.phrase.side_effect = ModelUnavailable()
+    for _ in range(2):
+        ask(pilot.project, "Choco Slice price", "en")
+    assert pilot.provider.phrase.call_count == 3

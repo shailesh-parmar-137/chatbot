@@ -1,6 +1,6 @@
 # Winkies local chatbot · 21 December 2026
 
-[Audit](audit.md) · [Roadmap and task lists](roadmap.md) · [API contract](../001-local-catalog-rag/contracts/chat.md)
+[Audit](audit.md) · [Roadmap and task lists](roadmap.md) · [SC-01–07 verification](verification.md) · [Release gates](../031-training-evaluation/release.md) · [API contract](../001-local-catalog-rag/contracts/chat.md)
 
 ## Kya train hua?
 
