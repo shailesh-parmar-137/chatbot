@@ -36,11 +36,30 @@ CHEAPEST = re.compile(
 )
 
 
+def categories(index, project):
+    """Public category words per product, from the saved product sections."""
+    sections = getattr(index, "sections", None)
+    found = {}
+    for section in sections() if callable(sections) else ():
+        slug = section.slug.removeprefix("products/")
+        if (
+            section.slug.startswith("products/")
+            and section.title.endswith(" · Category")
+            and slug in index.products
+        ):
+            found.setdefault(slug, set()).update(
+                tokens(section.body, project.aliases) - FILLER
+            )
+    return found
+
+
 def candidates(index, project, terms):
-    """Name intersection on the whole scoped catalog. Unknown modifiers fail closed."""
+    """Name or category intersection on the whole scoped catalog. Unknown modifiers fail closed."""
     brand = tokens(project.name, project.aliases)
+    category = categories(index, project)
     names = {
-        slug: tokens(p["name"], project.aliases) - brand - FILLER
+        slug: (tokens(p["name"], project.aliases) - brand - FILLER)
+        | category.get(slug, set())
         for slug, p in index.products.items()
     }
     vocabulary = set().union(*names.values())

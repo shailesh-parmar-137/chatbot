@@ -165,3 +165,29 @@ def test_rejected_wording_is_remembered_but_outages_are_not(pilot):  # noqa: F81
     for _ in range(2):
         ask(pilot.project, "Choco Slice price", "en")
     assert pilot.provider.phrase.call_count == 3
+
+
+def test_category_makes_a_product_part_of_its_family(pilot):  # noqa: F811
+    from app.knowledge.sections import Section
+
+    pilot.index.sections = lambda: [
+        Section(slug="products/a", title="Choco Slice · Category", body="Slice Cakes"),
+        # Highlights are marketing text, never a category.
+        Section(slug="products/b", title="Choco Roll · Highlights", body="cake lovers"),
+        Section(slug="products/gone", title="Missing · Category", body="Cakes"),
+    ]
+    result, _ = pilot.turn("sabse sasta cake konsa hai", "other", confidence=0.2)
+    assert [s["slug"] for s in result["sources"]] == ["a"] and "₹45" in result["answer"]
+    result, _ = pilot.turn("cakes under 100", "budget")
+    assert [s["slug"] for s in result["sources"]] == ["a"]
+    result, _ = pilot.turn("sabse sasta slice cake", "other", confidence=0.2)
+    assert [s["slug"] for s in result["sources"]] == ["a"]
+    result, _ = pilot.turn("sabse sasta roll konsa hai", "other", confidence=0.2)
+    assert [s["slug"] for s in result["sources"]] == ["d"]
+
+
+def test_without_categories_only_names_define_a_family(pilot):  # noqa: F811
+    result, _ = pilot.turn("sabse sasta cake konsa hai", "other", confidence=0.2)
+    assert [s["slug"] for s in result["sources"]] == ["e"] and "₹110" in result[
+        "answer"
+    ]
