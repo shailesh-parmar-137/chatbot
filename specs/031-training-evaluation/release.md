@@ -29,6 +29,8 @@ Measured data: 8 sequential asks har type ke liye, CPU only (8 cores, koi GPU na
 | List, budget, cheapest, FAQ pick | 0.11–0.14 s | ≤ 0.15 s |
 | Refusal (rules only) | 0.03 s | 0.05 s |
 
+Warm-up (`app/warm.py`): server start par aur har naye snapshot ke baad background thread saare products ke summaries aur price/pack wording pehle se banata hai. Kuch haath se likhna nahi padta. Naya, badla ya hataya product agle manual sync ke baad apne aap handle hota hai. Is machine par 16 products ke liye ~13 minute lagte hain. Us dauran sawaal turant aate hain (0.07–3.6 s). Uske baad price/pack ~0.1 s, description ~2–4 s (description wala sentence har baar Llama se chuna jata hai). Band karne ke liye `CHATBOT_WARMUP=0`.
+
 Model memory (`ollama ps`): EmbeddingGemma 692 MB, Llama 3.2 2.6 GB. Active classifier file 124 KB. Local Postgres storage 69 MB.
 
 ## Manual promotion

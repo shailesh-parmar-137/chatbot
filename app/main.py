@@ -1,9 +1,10 @@
 import hmac
+import os
 from contextlib import asynccontextmanager
 from html import escape
 from pathlib import Path
 from string import Template
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -26,10 +27,27 @@ from app.intent import load as load_intent
 from app.rag.query import HINGLISH
 from app.rag.site import permitted
 from app.store import Index, active
+from app.warm import warm
 
 WIDGET = Path(__file__).resolve().parents[1] / "widget"
 LANGUAGES = {"en": "English", "hi": "Hindi", "hinglish": "Hinglish"}
 DENIED = "Catalog unavailable"
+
+
+def keep_wording_ready(stop):
+    """Refill generated wording after startup and after every new snapshot."""
+    done = None
+    while not stop.is_set():
+        try:
+            project = current_profile().project
+            with session(project.scope) as conn:
+                current = active(conn, project.scope)
+            marker = current and (current["snapshot_id"], project.models.chat)
+            if marker and marker != done and warm(project, stop=stop.is_set, pause=1.0):
+                done = marker
+        except Exception:  # noqa: BLE001 - a warm-up problem must never stop chat
+            pass
+        stop.wait(60)
 
 
 @asynccontextmanager
@@ -38,7 +56,11 @@ async def lifespan(app):
         app.state.classifier = load_intent()
     except (ValueError, OSError):
         app.state.classifier = None
+    stop = Event()
+    if os.environ.get("CHATBOT_WARMUP") != "0":
+        Thread(target=keep_wording_ready, args=(stop,), daemon=True).start()
     yield
+    stop.set()
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)

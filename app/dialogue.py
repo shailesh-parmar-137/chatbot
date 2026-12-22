@@ -50,6 +50,13 @@ OTHER_TOPIC = re.compile(
     r"|\d\s*[+*/×÷]\s*\d",
     re.I,
 )
+# Winkies questions the saved catalog cannot answer. Say so instead of redirecting.
+UNSUPPORTED = re.compile(
+    r"\b(?:best[ -]?sell(?:ing|ers?)|top[ -]?sell(?:ing|ers?)|most (?:popular|sold|ordered|selling)"
+    r"|trending|sabse (?:zyada|jyada) (?:bikta|bikne|bikti|popular)|sabse popular)\b"
+    r"|सबसे ज़्यादा बिकने|सबसे ज्यादा बिकने|सबसे लोकप्रिय",
+    re.I,
+)
 SOCIAL = {
     "thanks": rf"(?:{THANKS}|great|awesome|perfect|nice|ok(?:ay)?|th[ehi]+k hai|sahi hai|बहुत बढ़िया)(?: (?:bhai|winkies|yaar|bot))?",
     "welcome": rf"(?:{SALUTATION})(?: (?:winkies|bhai|bot))?",
@@ -100,6 +107,11 @@ COPY = {
         "hinglish": "Main sirf {name} ke baare mein madad kar sakta hoon. Aapko products dekhne hain ya kisi policy ke baare mein poochna hai?",
         "hi": "मैं सिर्फ़ {name} के बारे में मदद कर सकता हूँ। आप प्रोडक्ट देखना चाहेंगे या किसी नीति के बारे में पूछना है?",
     },
+    "unsupported": {
+        "en": 'I don\'t have sales or popularity data. I can show products, prices and pack sizes, for example "Show Swiss rolls" or "cheapest cake".',
+        "hinglish": 'Mere paas sales ya popularity ka data nahi hai. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
+        "hi": 'मेरे पास बिक्री या लोकप्रियता का डेटा नहीं है। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
+    },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
         "hinglish": "Aap {name} ke kis product ki baat kar rahe hain? Naam ya flavour bata denge?",
@@ -125,6 +137,8 @@ def prepare(question, project, language):
         lang = "hinglish"
     if OTHER_TOPIC.search(text):
         return text, lang, "scope"
+    if UNSUPPORTED.search(text):
+        return text, lang, "unsupported"
     original = phrase(text)
     complaint = False
     while text:

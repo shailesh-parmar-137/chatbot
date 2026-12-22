@@ -611,9 +611,9 @@ def test_answer_switch_retains_prices_and_sources(isolated, monkeypatch):
         prices.append(chat.ask(profile, "Vanilla price", "en"))
         details = chat.ask(profile, "Vanilla details", "en")
         assert details["answer"].endswith(record["description"])
-    # Each ask uses the selected model twice: a rewrite attempt for the price
-    # reply (this fake returns an index, so it is rejected) and a description pick.
-    assert selected == ["llama3.2"] * 2 + ["qwen3:4b"] * 2
+    # Per model: a price rewrite, a description pick and a description summary.
+    # This fake always returns an index, so both rewrites are rejected.
+    assert selected == ["llama3.2"] * 3 + ["qwen3:4b"] * 3
     assert prices[0] == prices[1] and prices[0]["wording"] == "catalog_fields"
     assert prices[0]["answer"].endswith("₹25.00")
     assert prices[0]["citations"][0]["snapshot_id"] == str(snapshot)

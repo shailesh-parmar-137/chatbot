@@ -191,3 +191,196 @@ def test_without_categories_only_names_define_a_family(pilot):  # noqa: F811
     assert [s["slug"] for s in result["sources"]] == ["e"] and "₹110" in result[
         "answer"
     ]
+
+
+# ---- Grounded summaries of one saved description ----
+from app.rag.plans import checked_summary  # noqa: E402
+
+SOURCE = [
+    "Why settle for plain when you can have a fruity twist?",
+    "The Sample Cake features a soft sponge with a strawberry jam center.",
+    "It is made without added colour.",
+]
+SAMPLE = "Sample Cake"
+
+
+@pytest.mark.parametrize(
+    "text,ok",
+    [
+        ("Sample Cake is a soft sponge with a strawberry jam center.", True),
+        (
+            "Sample Cake is a soft sponge. It is made without added colour.",
+            True,
+        ),
+        ("Sample Cake is a soft sponge with a mango jam center.", False),
+        ("Sample Cake is a soft sponge with 2 layers of jam center.", False),
+        ("Sample Cake is a soft sponge with almonds and a jam center.", False),
+        ("Sample Cake is a soft sponge made with added colour.", True),
+        ("Sample Cake is a soft sponge, not made without colour.", False),
+        ("Sample Cake is a soft sponge with a jam center, only ₹50.", False),
+        ("Sample Cake is a soft sponge with a jam center. Order now.", False),
+        (
+            "Sample Cake is a soft sponge. It is a jam center. A twist. More soft.",
+            False,
+        ),
+        ("Sample Cake is 100% soft sponge with a jam center.", False),
+        ("Soft.", False),
+        (None, False),
+    ],
+)
+def test_checked_summary(text, ok):
+    assert (checked_summary(text, SAMPLE, SOURCE) is not None) is ok
+
+
+def test_percent_is_allowed_only_when_the_source_says_it():
+    source = ["It is a 100% vegetarian soft sponge."]
+    assert checked_summary(
+        "Sample Cake is a 100% vegetarian soft sponge.", SAMPLE, source
+    )
+    assert not checked_summary("Sample Cake is a 100% soft sponge.", SAMPLE, SOURCE)
+
+
+DESCRIPTION = (
+    "Why settle for plain? The Choco Slice features a soft sponge with a cocoa "
+    "cream center. Sweet, soft, and undeniably chocolate."
+)
+
+
+def describe(pilot, outcome, language="en"):  # noqa: F811
+    pilot.products["a"]["description"] = DESCRIPTION
+    pilot.provider.select.return_value = 1
+    if isinstance(outcome, Exception):
+        pilot.provider.summarize.side_effect = outcome
+    else:
+        pilot.provider.summarize.return_value = outcome
+    return ask(pilot.project, "Tell me about Choco Slice", language)
+
+
+def test_grounded_summary_is_shown_with_the_saved_text_as_source(pilot):  # noqa: F811
+    result = describe(pilot, "Choco Slice is a soft sponge with a cocoa cream center.")
+    assert result["wording"] == "grounded_summary"
+    assert result["reply"].startswith("Choco Slice is a soft sponge")
+    assert "features a soft sponge" in result["answer"]
+    assert result["citations"][0]["fields"] == ["name", "description"]
+
+
+def test_hinglish_summary_is_labelled_as_english(pilot):  # noqa: F811
+    result = describe(
+        pilot, "Choco Slice is a soft sponge with a cocoa cream center.", "hinglish"
+    )
+    assert result["reply"].startswith(
+        "Choco Slice ke baare mein (English description):\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        "Choco Slice is a soft sponge with a hazelnut cream center.",
+        "Choco Slice has 3 layers.",
+        ModelUnavailable(),
+        ValueError(),
+        None,
+    ],
+)
+def test_bad_summary_keeps_the_verbatim_excerpt(pilot, outcome):  # noqa: F811
+    result = describe(pilot, outcome)
+    assert result["wording"] == "source_excerpt" and "reply" not in result
+    assert "features a soft sponge" in result["answer"]
+
+
+def test_summary_is_reused_until_the_description_changes(pilot):  # noqa: F811
+    good = "Choco Slice is a soft sponge with a cocoa cream center."
+    describe(pilot, good)
+    describe(pilot, good)
+    assert pilot.provider.summarize.call_count == 1
+    pilot.products["a"]["description"] = DESCRIPTION + " Made for tea time."
+    ask(pilot.project, "Tell me about Choco Slice", "en")
+    assert pilot.provider.summarize.call_count == 2
+
+
+def test_summary_is_not_used_when_other_fields_are_requested(pilot):  # noqa: F811
+    pilot.products["a"]["description"] = DESCRIPTION
+    pilot.provider.select.return_value = 1
+    pilot.provider.summarize.return_value = (
+        "Choco Slice is a soft sponge with a cocoa cream center."
+    )
+    result = ask(pilot.project, "Choco Slice price", "en")
+    assert result["wording"] in {"catalog_fields", "model_checked"}
+    pilot.provider.summarize.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "question", ["Choco Slice kaisa hai?", "Choco Slice कैसा है", "Choco Slice kaisi hai"]
+)
+def test_how_is_it_questions_describe_the_named_product(pilot, question):  # noqa: F811
+    pilot.products["a"]["description"] = DESCRIPTION
+    pilot.provider.select.return_value = 1
+    result = ask(pilot.project, question, "auto")
+    assert result["status"] == "answered" and result["sources"][0]["slug"] == "a"
+    assert result["citations"][0]["fields"] == ["name", "description"]
+
+
+# ---- Facts the saved data does not contain ----
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Choco Slice ingredients",
+        "Choco Slice ki ingradiants kya hai",
+        "Choco Slice allergens?",
+        "Choco Slice की सामग्री क्या है",
+    ],
+)
+def test_ingredient_questions_say_the_list_is_missing(pilot, question):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert (
+        result["status"] == "unavailable" and result["wording"] == "missing_ingredients"
+    )
+    assert result["missing_fields"] == ["ingredients"]
+    assert not result["sources"] and not result["citations"]
+    assert "Choco Slice" in result["answer"]
+
+
+def test_ingredient_follow_up_uses_the_product_in_context(pilot):  # noqa: F811
+    _, previous = pilot.turn("Choco Slice price", "price")
+    result, _ = pilot.turn(
+        "isme ingradiants kya hia", "other", previous, confidence=0.2
+    )
+    assert result["wording"] == "missing_ingredients"
+    assert "Choco Slice" in result["answer"] and "Choco Roll" not in result["answer"]
+    # With no product in context there is nothing to attach it to.
+    result, _ = pilot.turn("isme ingradiants kya hia", "other", confidence=0.2)
+    assert result["wording"] != "missing_ingredients"
+
+
+def test_price_and_ingredients_answers_price_and_states_the_gap(pilot):  # noqa: F811
+    result, _ = pilot.turn("Choco Slice price kya hai ingradient kya hia", "price")
+    assert result["status"] == "answered" and "₹45" in result["reply"]
+    assert result["reply"].endswith(
+        "mere catalog mein nahi hai. Apne pack ka label check karein."
+    )
+    assert result["missing_fields"] == ["ingredients"]
+    assert result["citations"][0]["fields"] == ["name", "price"]
+
+
+def test_general_ingredient_question_is_left_to_the_faq(pilot):  # noqa: F811
+    result, _ = pilot.turn(
+        "What ingredients do you use in your cakes?", "other", confidence=0.2
+    )
+    assert result.get("wording") != "missing_ingredients"
+
+
+@pytest.mark.parametrize(
+    "question,language",
+    [
+        ("give me best selling product", "en"),
+        ("which is your most popular cake", "en"),
+        ("sabse zyada bikne wala cake konsa hai", "hinglish"),
+        ("सबसे लोकप्रिय केक कौन सा है", "hi"),
+    ],
+)
+def test_sales_popularity_says_the_data_is_missing(pilot, question, language):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "unavailable" and result["wording"] == "unsupported"
+    assert result["language"] == language and not result["sources"]
+    assert "I can only help" not in result["answer"]

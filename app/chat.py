@@ -10,6 +10,7 @@ from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
+from app.rag.gaps import ingredient_gap
 from app.rag.nutrition import nutrition_answer
 from app.rag.plans import catalog_reply
 from app.rag.query import parse
@@ -106,7 +107,9 @@ def ask(
                     return profile_reply(project, language)
                 if kind:
                     return refused(language, snapshot) | {
-                        "status": "unavailable" if kind == "scope" else "conversation",
+                        "status": "unavailable"
+                        if kind in {"scope", "unsupported"}
+                        else "conversation",
                         "wording": kind,
                         "answer": dialogue.COPY[kind][language].format(
                             name=project.name
@@ -121,7 +124,10 @@ def ask(
         if not compatible(snapshot["embedding_model"], provider.identity):
             raise ReindexRequired
         index = store.Index(conn, snapshot)
-        page = nutrition_answer(
+        gap, question, note = ingredient_gap(
+            question, index, project, provider, language, previous, selected_slug
+        )
+        page = gap or nutrition_answer(
             question, index, project, provider, language, previous, selected_slug
         )
         result = page or answer(
@@ -182,6 +188,12 @@ def ask(
         if page is None:
             verify_citations(result, index, project)
             catalog_reply(result, index, project, provider)
+            if note and result["status"] == "answered" and len(result["sources"]) == 1:
+                # The answered fields stay verified. The gap is stated, not guessed.
+                result["reply"] = (
+                    (result.get("reply") or result["answer"]) + "\n" + note
+                )
+                result["missing_fields"] = [*result["missing_fields"], "ingredients"]
             if (
                 project.scope == WINKIES
                 and result["status"] == "unavailable"

@@ -30,9 +30,9 @@ FILLER = (
     | set(
         """a the is are there about which tell me i want all please do you have
 of how many what does s for in give your product saare sare sabhi sab
-kis iska iski iske ka ke ki ko starting hai hain h kya kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
+kis iska iski iske ka ke ki ko starting hai hain h kya hia kaisa kaisi kaise kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
 wali mujhe mein mai aur chahiye baare bare
-इसका इसकी इसके की का के है हैं क्या कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
+इसका इसकी इसके की का के है हैं क्या कैसा कैसी कैसे कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
     )
 )
 FIELDS = {

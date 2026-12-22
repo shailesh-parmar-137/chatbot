@@ -3,9 +3,10 @@
 import re
 from dataclasses import dataclass
 
+from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
 from app.privacy import unsafe_text
 from app.providers import ModelUnavailable
-from app.rag.answers import PACK_PRICE_NOTE
+from app.rag.answers import COMMERCIAL, PACK_PRICE_NOTE
 
 # Wording is authored. Product, amount and unit always come from the current row.
 PRODUCT = {
@@ -144,6 +145,90 @@ def natural_reply(provider, plan, index, project):
     return text
 
 
+# Words that carry no product fact. Every other long word in a model summary
+# must already appear in the saved description or the product name.
+NEUTRAL = frozenset(
+    """this that these those with from into over your their there where which while
+about also each have has been being were was are the and for you our its them they than
+then when what will would could should such more some very just here make makes made
+comes come gives give gets get every like take takes bite single serve classic everyday
+favorite favourite treat perfect perfectly simple simply light lightly featuring features delivers together create creates because""".split()
+)
+NEGATION = re.compile(r"\b(?:not|no|non|nor|never|without|cannot)\b|n't", re.I)
+WORD = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?", re.UNICODE)
+
+
+def stem(word):
+    word = word.lower().replace("’", "'").split("'")[0]
+    return word[:-1] if len(word) > 4 and word.endswith("s") else word
+
+
+def checked_summary(text, name, sentences):
+    """Return the model summary only if it restates the saved sentences."""
+    if not isinstance(text, str):
+        return None
+    text = " ".join(text.split())
+    source = " ".join(sentences)
+    if (
+        not 25 <= len(text) <= 420
+        or len(BOUNDARY.split(text)) > 3
+        or unsafe_text(text)
+        or COMMERCIAL.search(text)
+        or re.search(r"[₹$€£@#]|https?|www\.", text)
+        or ("%" in text and "%" not in source)
+    ):
+        return None
+    if set(re.findall(r"\d+(?:[.,]\d+)?", text)) - set(
+        re.findall(r"\d+(?:[.,]\d+)?", source + " " + name)
+    ):
+        return None
+    if len(NEGATION.findall(text)) > len(NEGATION.findall(source)):
+        return None
+    allowed = {stem(w) for w in WORD.findall(source + " " + name)} | {
+        stem(w) for w in NEUTRAL
+    }
+    words = [w for w in WORD.findall(text) if len(w) >= 4]
+    if len(words) < 4 or any(stem(w) not in allowed for w in words):
+        return None
+    return text
+
+
+SUMMARY_LEAD = {
+    "en": "",
+    "hi": "{name} के बारे में (अंग्रेज़ी विवरण):\n",
+    "hinglish": "{name} ke baare mein (English description):\n",
+}
+
+
+def grounded_reply(provider, slug, language, index, project):
+    """Optional model summary of one saved description. Failure keeps the excerpt."""
+    summarize = getattr(provider, "summarize", None)
+    if not callable(summarize) or "description" not in project.allowed_fields:
+        return None
+    record = index.products[slug]
+    sentences = [
+        s
+        for s in BOUNDARY.split(record["description"].strip())[:MAX_SENTENCES]
+        if s and not COMMERCIAL.search(s)
+    ]
+    if not sentences:
+        return None
+    key = ("summary", project.models.chat, record["name"], tuple(sentences))
+    if key in NATURAL:
+        text = NATURAL[key]
+    else:
+        try:
+            text = checked_summary(
+                summarize(record["name"], sentences), record["name"], sentences
+            )
+        except (ModelUnavailable, ValueError, TypeError):
+            return None
+        if len(NATURAL) >= NATURAL_LIMIT:
+            NATURAL.clear()
+        NATURAL[key] = text
+    return SUMMARY_LEAD[language].format(name=record["name"]) + text if text else None
+
+
 def catalog_reply(result, index, project, provider=None):
     """After citation verification, preserve the existing API breakdown in answer."""
     if (
@@ -156,6 +241,13 @@ def catalog_reply(result, index, project, provider=None):
     fields = frozenset(citation["fields"]) - {"name"}
     if "description" in fields:
         result["wording"] = "source_excerpt"
+        if fields == {"description"} and (
+            text := grounded_reply(
+                provider, citation["slug"], result["language"], index, project
+            )
+        ):
+            result["reply"] = text
+            result["wording"] = "grounded_summary"
     elif (
         fields
         and "label" not in result["sources"][0]
