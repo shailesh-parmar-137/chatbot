@@ -181,7 +181,7 @@ def ask(
             raise ValueError("Stale answer")
         if page is None:
             verify_citations(result, index, project)
-            catalog_reply(result, index, project)
+            catalog_reply(result, index, project, provider)
             if (
                 project.scope == WINKIES
                 and result["status"] == "unavailable"

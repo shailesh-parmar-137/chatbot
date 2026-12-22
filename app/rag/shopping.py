@@ -28,6 +28,14 @@ CAP = re.compile(
 )
 
 
+# An unambiguous superlative needs no classifier. compare() still checks every price.
+CHEAPEST = re.compile(
+    r"\b(?:sabse\s+(?:sasta|sasti|cheap|kam\s+(?:price|daam|dam|rate|kimat|keemat))"
+    r"|cheapest|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
+    r"|सबसे\s+(?:सस्ता|सस्ती)|सबसे\s+कम\s+(?:कीमत|दाम)"
+)
+
+
 def candidates(index, project, terms):
     """Name intersection on the whole scoped catalog. Unknown modifiers fail closed."""
     brand = tokens(project.name, project.aliases)
@@ -119,6 +127,8 @@ def interpret(question, index, project, provider, language, model, previous, sel
     if previous and query.fields and not amounts and terms <= REFERENCE:
         intent = query.fields[0]
         requested, slugs = set(), previous.slugs
+    elif CHEAPEST.search(raw) and not amounts:
+        intent = "cheapest"
     else:
         intent, confidence = model.classify(provider.embed([question])[0])
         if confidence < (0.70 if intent == "identity" else 0.5):
@@ -141,6 +151,8 @@ def interpret(question, index, project, provider, language, model, previous, sel
             return "identity"
     if requested is None or not slugs:
         return None
+    # With no product named, the superlative covers the whole saved catalog.
+    whole_catalog = intent == "cheapest" and not requested and not previous
     budget = previous.budget if previous else None
     if amounts:
         if (
@@ -152,7 +164,11 @@ def interpret(question, index, project, provider, language, model, previous, sel
             return None
         budget = Budget(Decimal(amounts[0]), bool(STRICT.search(raw)))
         return compare(index, project, provider, lang, slugs, budget, selected=selected)
-    if intent == "cheapest" and "pack" not in query.fields and (previous or requested):
+    if (
+        intent == "cheapest"
+        and "pack" not in query.fields
+        and (previous or requested or whole_catalog)
+    ):
         if previous:
             slugs = [s for s in previous.slugs if s in slugs]
         return compare(index, project, provider, lang, slugs, budget, True, selected)

@@ -1,7 +1,10 @@
 """Build optional conversational replies from checked, language-independent facts."""
 
+import re
 from dataclasses import dataclass
 
+from app.privacy import unsafe_text
+from app.providers import ModelUnavailable
 from app.rag.answers import PACK_PRICE_NOTE
 
 # Wording is authored. Product, amount and unit always come from the current row.
@@ -58,7 +61,77 @@ class ProductPlan:
         return wording
 
 
-def catalog_reply(result, index, project):
+# A catalog match proves no availability, delivery, offer or dietary claim.
+UNSUPPORTED = re.compile(
+    r"\b(?:stock|available|availability|deliver\w*|order\w*|offers?|discounts?|mrp|"
+    r"cart|buy|purchase|shipping|egg\w*|vegan|vegetarian|sugar\w*|healthy|fresh\w*|"
+    r"guarantee\w*|free|best|cheap\w*|only|limited|hurry|rs|inr|rupees?|uplabdh|"
+    r"sabse|taaza|taza|per|each|every)\b"
+    r"|स्टॉक|उपलब्ध|डिलीवरी|ऑर्डर|ऑफर|डिस्काउंट|एगलेस|ताज़ा|ताजा|सेहत|मुफ़्त|खरीद|सबसे|रुपये|रुपए",
+    re.I,
+)
+DEVANAGARI = re.compile("[\u0900-\u097f]")
+LATIN_TEXT = re.compile("[\x00-\x7f’‘“”–—]*")
+
+
+# A catalog price is a starting price. The wording must say so.
+STARTING = re.compile(r"\b(?:start(?:s|ing)?|from|shuru\w*)\b|शुरुआती|शुरू", re.I)
+
+
+def checked_wording(text, name, price, pack, language):
+    """Return the model sentence only when it adds nothing beyond the facts."""
+    if not isinstance(text, str):
+        return None
+    text = " ".join(text.split())
+    required = [name, *(v for v in (price, pack) if v)]
+    if (
+        not 10 <= len(text) <= 220
+        or any(text.count(value) != 1 for value in required)
+        or unsafe_text(text)
+    ):
+        return None
+    rest = text
+    for value in required:
+        rest = rest.replace(value, " ")
+    if (
+        re.search(r"\d|[₹$€£%]|https?|www\.", rest)
+        or UNSUPPORTED.search(rest)
+        or (price and not STARTING.search(rest))
+        or len(re.findall(r"[^\W\d_]|[\u0900-\u097f]", rest)) < 6
+    ):
+        return None
+    if language == "hi":
+        return text if DEVANAGARI.search(rest) else None
+    return text if LATIN_TEXT.fullmatch(rest) else None
+
+
+def natural_reply(provider, plan, index, project):
+    """Optional model wording. Any failure leaves the authored sentence in place."""
+    phrase = getattr(provider, "phrase", None)
+    if not callable(phrase):
+        return None
+    record = index.products[plan.slug]
+    facts = {"name": record["name"]}
+    if "price" in plan.fields:
+        facts["starting_price"] = project.currency + record["price"]
+    if "pack" in plan.fields:
+        facts["pack"] = record["pack"]
+    try:
+        text = checked_wording(
+            phrase(facts, plan.language),
+            facts["name"],
+            facts.get("starting_price"),
+            facts.get("pack"),
+            plan.language,
+        )
+    except (ModelUnavailable, ValueError, TypeError):
+        return None
+    if text and plan.fields == {"pack", "price"}:
+        text += " " + PACK_PRICE_NOTE[plan.language]
+    return text
+
+
+def catalog_reply(result, index, project, provider=None):
     """After citation verification, preserve the existing API breakdown in answer."""
     if (
         result["status"] != "answered"
@@ -78,3 +151,6 @@ def catalog_reply(result, index, project):
         plan = ProductPlan(citation["slug"], result["language"], fields)
         result["reply"] = plan.sentence(index, project)
         result["wording"] = "catalog_fields"
+        if (text := natural_reply(provider, plan, index, project)) is not None:
+            result["reply"] = text
+            result["wording"] = "model_checked"
