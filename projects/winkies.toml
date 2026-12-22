@@ -5,10 +5,10 @@ connector = "synnnc_catalog"
 min_similarity = 0.20
 origins = ["http://127.0.0.1:8010", "http://localhost:8010", "http://127.0.0.1:3001", "http://localhost:3001", "http://127.0.0.1:5173", "http://localhost:5173"]
 languages = ["en", "hi", "hinglish"]
-theme = "#a91747"
-greeting = "Hi! Ask me about Winkies products, prices, pack sizes, our story, FAQs or policies."
+theme = "#b12525"
+greeting = "Ask me about Winkies cakes, prices, pack sizes, nutrition or policies."
 show_suggestions = true
-suggestions = ["Novo Vanilla ki price kya hai?", "Show Swiss rolls", "Winkies Choco Swiss Roll kitne gram ka hai?", "About Winkies"]
+suggestions = ["Show Swiss rolls", "How much is Novo Vanilla?", "Choco Swiss Roll nutrition", "When was Winkies launched?"]
 
 [scope]
 tenant_id = "winkies"

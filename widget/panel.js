@@ -10,14 +10,15 @@ const panel = find('#panel');
 const language = find('#language');
 const greeting = find('#greeting');
 const suggestions = find('#suggestions');
-const welcome = greeting.textContent;
+const intro = find('#intro');
+const welcome = intro.textContent;
 const enabled = Array.from(language.options, option => option.value).slice(1);
 const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat',
-    greeting:'Hi! Ask about products, prices, pack sizes, FAQs or policies.',
+    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat',
+    greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
     expired:'These choices have expired. Check the current options.', again:'Ask again',
@@ -25,8 +26,8 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.'
   },
   hi: {
-    lang:'hi', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें',
-    greeting:'नमस्ते! प्रोडक्ट, कीमत, पैक, आम सवाल या नीतियों के बारे में पूछें।',
+    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें',
+    greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
     expired:'ये विकल्प अब मान्य नहीं हैं। नए विकल्प देखें।', again:'फिर से पूछें',
@@ -34,8 +35,8 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।'
   },
   hinglish: {
-    lang:'hi-Latn', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo',
-    greeting:'Namaste! Products, price, pack, FAQs ya policies ke baare mein poochho.',
+    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo',
+    greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
     expired:'Ye options expire ho gaye hain. Naye options dekho.', again:'Dobara poochho',
@@ -63,8 +64,11 @@ function localize(key) {
   field.placeholder = text.prompt;
   field.setAttribute('aria-label', text.prompt);
   send.setAttribute('aria-label', text.send);
-  find('footer').textContent = text.footer;
-  greeting.textContent = language.value === 'auto' && enabled[0] === 'en' ? welcome : text.greeting;
+  find('#privacy').textContent = text.footer;
+  find('#role').textContent = text.role;
+  find('#hello').textContent = text.hello;
+  find('#prompt').textContent = text.promptTitle;
+  intro.textContent = language.value === 'auto' && enabled[0] === 'en' ? welcome : text.greeting;
   return text;
 }
 
@@ -90,8 +94,10 @@ function toggle(open, initial = false) {
     field.value = '';
     language.value = 'auto';
     if (!form.hidden) {
+      greeting.className = '';
       suggestions.hidden = false;
       log.replaceChildren(greeting, suggestions);
+      log.scrollTop = 0;
       localize(preferred());
     }
     busy(false);
@@ -150,7 +156,23 @@ function offer(reply, text, options) {
   reply.appendChild(group);
 }
 
-suggestions.querySelectorAll('button').forEach(b => b.onclick = () => ask(b.textContent));
+suggestions.querySelectorAll('button').forEach(button => {
+  const question = button.textContent;
+  const artwork = [
+    [/price|cost|how much|कीमत/i, 'tag'],
+    [/nutrition|label|pack|weight|पोषण/i, 'label'],
+    [/about|story|launch|history/i, 'book'],
+    [/cake|roll/i, 'cake']
+  ].find(([pattern]) => pattern.test(question));
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS(svg.namespaceURI, 'use');
+  use.setAttribute('href', '#' + (artwork?.[1] || 'chat'));
+  svg.setAttribute('class', 'line');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.appendChild(use);
+  button.prepend(svg);
+  button.onclick = () => ask(question);
+});
 form.onsubmit = e => { e.preventDefault(); ask(field.value.trim()); };
 function sourceNote(result) {
   if (result.citations.length !== result.sources.length ||
@@ -179,6 +201,32 @@ function sourceNote(result) {
   return note;
 }
 
+// Keep the original wording intact if a label ever arrives in another format.
+function showNutrition(reply) {
+  const [heading, ...lines] = reply.textContent.split('\n');
+  const warning = lines.length && !lines.at(-1).startsWith('• ') ? lines.pop() : '';
+  const rows = lines.map(line => /^• (.+?) (\d+(?:\.\d+)? (?:kcal|g|mg))$/.exec(line));
+  if (!heading || !rows.length || rows.some(row => !row)) return;
+  const list = document.createElement('dl');
+  for (const [, name, value] of rows) {
+    const row = document.createElement('div');
+    const label = document.createElement('dt');
+    const amount = document.createElement('dd');
+    label.textContent = name;
+    amount.textContent = value;
+    row.append(label, amount);
+    list.appendChild(row);
+  }
+  reply.textContent = heading;
+  reply.appendChild(list);
+  if (warning) {
+    const note = document.createElement('div');
+    note.className = 'notice';
+    note.textContent = warning;
+    reply.appendChild(note);
+  }
+}
+
 async function ask(question, choice, display = question) {
   if (!question || pending || field.disabled || panel.hidden) return;
   discardActions();
@@ -190,10 +238,13 @@ async function ask(question, choice, display = question) {
     pending = null;
     context = undefined;
     bubble(display, 'mine');
-    bubble(greeting.textContent);
+    suggestions.hidden = true;
+    greeting.className = 'bubble';
+    bubble(text.hello + ' ' + intro.textContent);
     return;
   }
   busy(true);
+  greeting.className = 'bubble';
   suggestions.hidden = true;
   // Wait for the server's privacy check before displaying free-form text.
   const mine = bubble('', 'mine');
@@ -255,6 +306,7 @@ async function ask(question, choice, display = question) {
         choice:{slug:source.slug,snapshot_id:result.snapshot_id,token:source.token}
       })));
     }
+    if (note && result.wording === 'nutrition_label') showNutrition(reply);
     if (note) reply.appendChild(note);
   } catch {
     if (controller !== pending) return;
@@ -266,7 +318,10 @@ async function ask(question, choice, display = question) {
       pending = null;
       reply.classList.remove('pending');
       busy(false);
-      log.scrollTop = log.scrollHeight;
+      // Keep the beginning of long answers visible inside the chat frame.
+      const overflow = log.scrollHeight - log.clientHeight;
+      const start = reply.offsetTop - log.offsetTop - 10;
+      log.scrollTop = Math.min(overflow, start);
       if (!panel.hidden && document.activeElement !== find('#close')) {
         if (form.hidden) find('#close').focus();
         else if (actions) actions.querySelector('button').focus();

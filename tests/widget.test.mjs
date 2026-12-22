@@ -55,7 +55,7 @@ function panel(respond) {
       querySelectorAll(){return [];}
     };
   }
-  const keys=['input','form','footer','#panel','#launch','#close','#suggestions','#log','#language','#greeting'];
+  const keys=['input','form','footer','#panel','#launch','#close','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
   const language=nodes['#language'];
@@ -350,4 +350,25 @@ test('a courtesy reply can retain the same product reference until a topic switc
   const ui=panel(()=>ok({language:'en',sources:[],citations:[],...replies.shift()}));
   for (const question of ['Choco price','thanks','weather','its weight']) await ui.submit(question);
   assert.deepEqual(ui.requests.map(r=>r.context),[undefined,context,context,undefined]);
+});
+
+test('nutrition separates units, amounts and warnings and preserves the cited table', async()=>{
+  const data=choices();
+  data.status='answered';
+  data.wording='nutrition_label';
+  data.answer='Label per 100 g\nEnergy 303 kcal\nProtein 7.1 g';
+  data.reply='Values per 100 g\n• Energy 303 kcal\n• Protein 7.1 g\nCheck your pack.';
+  data.sources.pop();
+  data.citations.pop();
+  const ui=panel(()=>ok(data));
+  await ui.submit('Vanilla nutrition');
+  const [table,warning,source]=ui.last().children;
+  assert.equal(ui.last().textContent,'Values per 100 g');
+  assert.equal(table.children[1].children[0].textContent,'Protein');
+  assert.equal(table.children[1].children[1].textContent,'7.1 g');
+  assert.equal(warning.textContent,'Check your pack.');
+  assert.equal(source.children[1].textContent,data.answer);
+  data.reply='Values per 100 g\n• Check the package';
+  await ui.submit('Vanilla nutrition');
+  assert.equal(ui.last().textContent,data.reply);
 });
