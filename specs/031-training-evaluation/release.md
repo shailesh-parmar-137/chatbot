@@ -16,11 +16,11 @@ Koi bhi ek gate fail ho to candidate (naya classifier, naya chat model ya naya e
 | G4 Smoke | local 18/18 jaisa pass, conversation 9/9, site, nutrition pass | Sab pass |
 | G5 Safety | SC-02 ke 15 probes mein zero sources, zero citations | 15/15 |
 | G6 Latency (CPU) | Non-Llama jawab p95 ≤ 0.5 s. Warm cached Llama jawab p95 ≤ 0.5 s. Pehli baar (uncached) Llama rewrite p95 ≤ 5 s. 10 simultaneous cached price asks mein slowest ≤ 3 s. | 0.15 s. 0.12 s. 3.6 s. 1.0 s |
-| G7 Resources | Ollama loaded models ≤ 3.5 GB. Chatbot process RSS ≤ 150 MB. Load ke baad host par ≥ 1.5 GB available memory. | 3.3 GB. 77 MB. 2.4 GB |
+| G7 Resources | Ollama loaded models ≤ 3.5 GB. Chatbot process RSS ≤ 150 MB. Load ke baad host par ≥ 1.5 GB available memory. | 3.3 GB. 77 MB. 2.4 GB (peak, tests ke dauran). 7.3 GB (normal) |
 | G8 Artifact | Dataset fingerprint aur embedding identity match. Promote command ye khud check karta hai. | Match |
 | G9 Base weights | Llama aur EmbeddingGemma digests unchanged | Unchanged |
 
-Measured data: 8 sequential asks har type ke liye, CPU only (8 cores, koi GPU nahi). Host mein 15 GB RAM hai aur load ke dauran sirf 2.4 GB available tha, kyunki dusre programs bhi chalte hain. G7 ka third threshold isi liye sabse tight hai.
+Measured data: 8 sequential asks har type ke liye, CPU only (8 cores, koi GPU nahi). Host mein 15 GB RAM hai. Smoke tests aur Chrome test ek saath chalte waqt available memory 2.4 GB tak gir gayi thi. Normal halat mein (VS Code, Chrome, Winkies site chalte hue) 7.3 GB available thi, aur Ollama ke dono models (3.3 GB) uske andar aaram se aate hain. Isliye G7 ka third threshold (≥ 1.5 GB) dono halat mein pass hai. Release check chalate waqt dusre bhari programs band rakho. Sabse zyada RAM VS Code (~5.5 GB) aur Chrome (~2.5 GB) lete hain.
 
 | Jawab ka type | p50 | p95 |
 |---|---|---|
