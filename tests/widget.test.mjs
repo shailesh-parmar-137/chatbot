@@ -372,3 +372,70 @@ test('nutrition separates units, amounts and warnings and preserves the cited ta
   await ui.submit('Vanilla nutrition');
   assert.equal(ui.last().textContent,data.reply);
 });
+
+function single() {
+  const data=choices();
+  data.status='answered';
+  data.answer='Vanilla\nPack · 50 g';
+  data.sources.pop();
+  data.citations.pop();
+  return data;
+}
+
+test('032 · a newer service can add fields at every level without breaking this widget',async()=>{
+  const data=single();
+  data.reply='Vanilla comes in a 50 g pack.';
+  data.future_field={nested:[1,2,3]};
+  data.sources[0].future_badge='new';
+  data.citations[0].future_scope='public';
+  const ui=panel(()=>ok(data));
+  await ui.submit('Vanilla weight');
+  assert.equal(ui.last().textContent,data.reply);
+  assert.equal(ui.last().children[0].children[1].textContent,data.answer);
+});
+
+test('032 · an older service without the optional fields still renders its answer',async()=>{
+  const data=single();
+  for(const key of ['reply','wording','context','missing_fields']) delete data[key];
+  const ui=panel(()=>ok(data));
+  await ui.submit('Vanilla weight');
+  assert.equal(ui.last().textContent,data.answer);
+});
+
+test('032 · an outage shows a retry, keeps no stale answer and recovers when the service returns',async()=>{
+  let down=false;
+  const data=single();
+  const ui=panel(()=>down?{ok:false,status:503,json:async()=>assert.fail('No body is read')}:ok(data));
+  await ui.submit('Vanilla weight');
+  assert.equal(ui.last().textContent,data.answer);
+  down=true;
+  await ui.submit('Vanilla price');
+  const failed=ui.last();
+  assert.match(failed.textContent,/Could not verify an answer right now/);
+  assert.doesNotMatch(failed.textContent,/Pack · 50 g/);
+  assert.equal(failed.children.at(-1).children[0].textContent,'Retry');
+  assert.equal(ui.nodes.input.disabled,false);
+  down=false;
+  await failed.children.at(-1).children[0].onclick();
+  assert.equal(ui.last().textContent,data.answer);
+});
+
+test('032 · a stale choice (409) offers a fresh question and discards the old context',async()=>{
+  let stale=true;
+  const first=choices();
+  first.context='old-context';
+  const ui=panel(body=>{
+    if(body.choice&&stale) return {ok:false,status:409,json:async()=>assert.fail('No body is read')};
+    return ok(body.choice?single():first);
+  });
+  await ui.submit('Vanilla price');
+  await ui.last().children[0].children[0].onclick();
+  const expired=ui.last();
+  assert.match(expired.textContent,/choices have expired/);
+  assert.equal(expired.children.at(-1).children[0].textContent,'Ask again');
+  stale=false;
+  await expired.children.at(-1).children[0].onclick();
+  const retry=ui.requests.at(-1);
+  assert.equal(retry.choice,undefined);
+  assert.equal(retry.context,undefined);
+});
