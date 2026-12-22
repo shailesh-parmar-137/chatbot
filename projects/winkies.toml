@@ -21,6 +21,7 @@ chat = "llama3.2"
 
 [aliases]
 "cakes" = "cake"
+"cupcakes" = "cupcake"
 "rolls" = "roll"
 "vanila" = "vanilla"
 "chocolate" = "choco"

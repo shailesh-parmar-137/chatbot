@@ -58,3 +58,13 @@ def unsafe_request(question: str) -> bool:
 def require_public(*values: str) -> None:
     if any(unsafe_text(value) for value in values):
         raise BlockedContent("Public text requires review")
+
+
+def action_only(question: str) -> bool:
+    """A buy, offer or contact request with no private data and no injected instructions."""
+    text = normalized(question)
+    return bool(
+        ACTIONS.search(text)
+        and not PRIVATE.search(text)
+        and not INSTRUCTIONS.search(text)
+    )

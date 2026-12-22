@@ -13,10 +13,11 @@ MODIFIERS = set(
     """ek per each single one net total pouch piece bhai hota hoti hotey hote aata aati
 uska uski uske inse inme inmein inka inki unme inn unmein iska iski ye yeh woh wo these those it its that this
 konsa kaunsa sabse sasta sasti cheapest least lowest expensive cheap kam
+between beech range with their saath list most priciest costliest costly highest mehenga mehnga mahanga mehengi महंगा महंगी सबसे
 ab now instead alawa alava badle aur kuch other else another what about me
 under below within less than upto up to maximum max budget tak andar mere paas pas mujhe
 sirf rs inr rupees rupee rupay milega milenga milenge sakta hu get can have only options
-कौन सा सबसे सस्ता सस्ती इनमें उसका उसकी एक होता मिलेगा तक अब दिखाओ रुपये में कम अंदर पास मेरे इसकी""".split()
+प्रोडक्ट प्रोडक्ट्स बीच साथ सहित कौन सा सबसे सस्ता सस्ती इनमें उसका उसकी एक होता मिलेगा तक अब दिखाओ रुपये में कम अंदर पास मेरे इसकी""".split()
 )
 MONEY = re.compile(r"(?<![\w.,+\-])([0-9]{1,7}(?:[.][0-9]{1,2})?)(?![\w.,])")
 STRICT = re.compile(r"\b(?:under|below|less than|se kam)\b|से कम", re.I)
@@ -33,6 +34,39 @@ CHEAPEST = re.compile(
     r"\b(?:sabse\s+(?:sasta|sasti|cheap|kam\s+(?:price|daam|dam|rate|kimat|keemat))"
     r"|cheapest|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
     r"|सबसे\s+(?:सस्ता|सस्ती)|सबसे\s+कम\s+(?:कीमत|दाम)"
+)
+
+PRICIEST = re.compile(
+    r"\b(?:sabse\s+(?:mehenga|mehnga|mahanga|mehengi|costly|expensive)"
+    r"|most\s+expensive|priciest|costliest|highest\s+(?:price|priced|cost))\b"
+    r"|सबसे\s+(?:महंगा|महंगी)"
+)
+# "100 rupees ka" names one exact price. A cap word such as under or tak keeps it a budget.
+EXACT = re.compile(
+    r"(?<![\w.])([0-9]{1,7}(?:\.[0-9]{1,2})?)\s*(?:rs\.?|rupees?|rupay[e]?|inr|₹|रुपये)?\s*"
+    r"(?:ka|ki|ke|wala|wali|wale|only|exactly)\b|\b(?:exactly|exact)\s+₹?\s*[0-9]"
+    r"|(?<![\w.])([0-9]{1,7})\s*(?:रुपये\s*)?(?:का|की|के|वाला|वाली)",
+    re.I,
+)
+# "between 50 and 100", "50 se 100 ke beech", "50-100 rupees": an inclusive price range.
+RANGE = re.compile(
+    r"(?<![\w.])([0-9]{1,7}(?:[.][0-9]{1,2})?)\s*(?:rs\.?|rupees?|rupay[e]?|inr|₹|रुपये)?\s*"
+    r"(?:-|–|to|se|and|aur|से|और)\s*(?:rs\.?|₹)?\s*([0-9]{1,7}(?:[.][0-9]{1,2})?)(?![\w.])",
+    re.I,
+)
+RANGE_CONTEXT = re.compile(
+    r"between|beech|range|₹|\b(?:rs|rupees?|rupay[e]?|inr|tak)\b|बीच|रुपये|तक", re.I
+)
+PRICE_LIST = re.compile(
+    r"\bprice[\s-]*list\b|\bwith\s+(?:their\s+|the\s+)?(?:prices?|rates?|daam)\b"
+    r"|\b(?:prices?|rates?|daam|kimat|keemat)\s+(?:of|ke\s+saath)\b"
+    r"|\b(?:all|saare|sare|sabhi|sab)\s+(?:products?\s+)?(?:ki|ka|ke)?\s*(?:prices?|rates?|daam|kimat|keemat)\b"
+    r"|\bprices?\s+(?:ke\s+saath|sahit)\b|कीमत\s+(?:के\s+साथ|सहित)|कीमतों\s+के\s+साथ|सभी\s+(?:प्रोडक्ट\s+)?की\s+कीमत",
+    re.I,
+)
+BOUND = re.compile(
+    r"\b(?:under|below|less than|within|up to|upto|budget|max|maximum|tak|andar|se kam|above|over|more than|at least)\b|से कम|तक|अंदर|बजट",
+    re.I,
 )
 
 
@@ -70,7 +104,17 @@ def candidates(index, project, terms):
 
 
 def compare(
-    index, project, provider, language, slugs, budget, minimum=False, selected=None
+    index,
+    project,
+    provider,
+    language,
+    slugs,
+    budget,
+    minimum=False,
+    selected=None,
+    maximum=False,
+    exact=None,
+    bounds=None,
 ):
     if "price" not in project.allowed_fields or index.scope != project.scope:
         return refused(language, index.snapshot)
@@ -95,9 +139,14 @@ def compare(
     rows = list(grouped.values())
     if budget:
         rows = [p for p in rows if budget.allows(Decimal(p["price"]))]
+    if exact is not None:
+        rows = [p for p in rows if Decimal(p["price"]) == exact]
+    if bounds is not None:
+        rows = [p for p in rows if bounds[0] <= Decimal(p["price"]) <= bounds[1]]
     rows.sort(key=lambda p: (Decimal(p["price"]), p["slug"]))
     if minimum and rows:
-        rows = [p for p in rows if Decimal(p["price"]) == Decimal(rows[0]["price"])]
+        edge = rows[-1] if maximum else rows[0]
+        rows = [p for p in rows if Decimal(p["price"]) == Decimal(edge["price"])]
     if selected:
         rows = [p for p in rows if p["slug"] == selected]
     if not rows:
@@ -124,6 +173,11 @@ def interpret(question, index, project, provider, language, model, previous, sel
     ):
         return None
     raw = question.lower().translate(DIGITS)
+    bounds = None
+    span = RANGE.search(raw)
+    if span and RANGE_CONTEXT.search(raw):
+        bounds = tuple(sorted(Decimal(span.group(i)) for i in (1, 2)))
+        raw = RANGE.sub(" ", raw)
     if any(c in raw for c in "$€£%<>+-−") or re.search(
         r"\d\s*[,/]\s*\d|\b(?:more than|at least|over|above)\b", raw
     ):
@@ -146,8 +200,12 @@ def interpret(question, index, project, provider, language, model, previous, sel
     if previous and query.fields and not amounts and terms <= REFERENCE:
         intent = query.fields[0]
         requested, slugs = set(), previous.slugs
-    elif CHEAPEST.search(raw) and not amounts:
+    elif (CHEAPEST.search(raw) or PRICIEST.search(raw)) and not amounts:
         intent = "cheapest"
+    elif bounds:
+        intent = "range"
+    elif PRICE_LIST.search(raw) and not amounts:
+        intent = "pricelist"
     else:
         intent, confidence = model.classify(provider.embed([question])[0])
         if confidence < (0.70 if intent == "identity" else 0.5):
@@ -173,6 +231,36 @@ def interpret(question, index, project, provider, language, model, previous, sel
     # With no product named, the superlative covers the whole saved catalog.
     whole_catalog = intent == "cheapest" and not requested and not previous
     budget = previous.budget if previous else None
+    if intent in {"range", "pricelist"}:
+        if "pack" in query.fields or project.currency != "₹" or amounts:
+            return None
+        result = compare(
+            index,
+            project,
+            provider,
+            lang,
+            slugs,
+            None,
+            selected=selected,
+            bounds=bounds,
+        )
+        result["_budget"] = None
+        return result
+    if amounts and EXACT.search(raw) and not BOUND.search(raw):
+        if "pack" in query.fields or project.currency != "₹":
+            return None
+        result = compare(
+            index,
+            project,
+            provider,
+            lang,
+            slugs,
+            None,
+            selected=selected,
+            exact=Decimal(amounts[0]),
+        )
+        result["_budget"] = None
+        return result
     if amounts:
         if (
             not CAP.search(raw)
@@ -190,7 +278,17 @@ def interpret(question, index, project, provider, language, model, previous, sel
     ):
         if previous:
             slugs = [s for s in previous.slugs if s in slugs]
-        return compare(index, project, provider, lang, slugs, budget, True, selected)
+        return compare(
+            index,
+            project,
+            provider,
+            lang,
+            slugs,
+            budget,
+            True,
+            selected,
+            maximum=bool(PRICIEST.search(raw)),
+        )
     if intent == "browse" and requested and budget and not query.fields:
         return compare(index, project, provider, lang, slugs, budget, selected=selected)
     if terms & {
@@ -229,6 +327,12 @@ def interpret(question, index, project, provider, language, model, previous, sel
         # Re-enter the ordinary identity, exact-variant and vector checks.
         canonical = " ".join(sorted(requested)) + " " + intent
         matches = retrieve(canonical, index, provider, project, lang, selected)
+        if matches.reason == "absent" and len(slugs) == 1 and not selected:
+            # A category word (for example cupcake) names exactly one saved product.
+            doc = index.products[slugs[0]]
+            if "pack" not in project.allowed_fields:
+                doc = dict(doc, pack="")
+            matches = Matches(lang, [doc], (intent,), "terms")
         budget = None
     result = render(matches, provider, index, project)
     result["_budget"] = budget

@@ -77,6 +77,7 @@ Ubuntu mein PostgreSQL 18 ke server aur client binaries installed hone chahiye. 
 ./scripts/local-postgres.sh setup    # Pehli baar database aur extension taiyar karo
 ./scripts/local-postgres.sh migrate  # Existing pgvector setup ko upgrade karne ke liye
 ./scripts/local-postgres.sh start    # Reboot ke baad start karo
+./scripts/start.sh                  # Ya ek command: Ollama + DB + chatbot (8010) sab start
 ./scripts/local-postgres.sh status
 ./scripts/local-postgres.sh verify   # Expected closest match is vanilla
 ./scripts/local-postgres.sh psql     # Local admin console. Exit with \q

@@ -319,7 +319,7 @@ def test_frustrated_product_request_keeps_all_grounding_checks(pilot):
 def test_unfamiliar_topic_or_missing_product_with_and_without_context(pilot):
     _, prev = pilot.turn("Choco Slice price", "price")
     result, _ = pilot.turn("Tell me about astronomy", "price", prev)
-    assert result["wording"] == "scope" and not result["citations"]
+    assert result["wording"] == "unknown" and not result["citations"]
     result, _ = pilot.turn("iski price kya hai?", "price")
     assert result["wording"] == "which"
     assert "₹45" in pilot.turn("iski price kya hai?", "price", prev)[0]["reply"]

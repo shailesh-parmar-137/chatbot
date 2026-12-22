@@ -186,6 +186,17 @@ def test_category_makes_a_product_part_of_its_family(pilot):  # noqa: F811
     assert [s["slug"] for s in result["sources"]] == ["d"]
 
 
+def test_single_product_category_word_finds_that_product(pilot):  # noqa: F811
+    from app.knowledge.sections import Section
+
+    pilot.index.sections = lambda: [
+        Section(slug="products/a", title="Choco Slice · Category", body="Zebracakes"),
+    ]
+    result, _ = pilot.turn("zebracakes price", "price")
+    assert [s["slug"] for s in result["sources"]] == ["a"]
+    assert result["status"] == "answered" and "₹45" in result["answer"]
+
+
 def test_without_categories_only_names_define_a_family(pilot):  # noqa: F811
     result, _ = pilot.turn("sabse sasta cake konsa hai", "other", confidence=0.2)
     assert [s["slug"] for s in result["sources"]] == ["e"] and "₹110" in result[
@@ -384,3 +395,102 @@ def test_sales_popularity_says_the_data_is_missing(pilot, question, language):  
     assert result["status"] == "unavailable" and result["wording"] == "unsupported"
     assert result["language"] == language and not result["sources"]
     assert "I can only help" not in result["answer"]
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("sabse mehenga cake konsa hai", "₹120"),
+        ("most expensive cake", "₹120"),
+        ("most expensive product", "₹120"),
+        ("sabse mehenga roll", "₹80"),
+        ("सबसे महंगा केक कौन सा है", "₹120"),
+    ],
+)
+def test_most_expensive_mirrors_cheapest(pilot, question, expected):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "answered" and expected in result["answer"]
+    assert len(result["sources"]) == 1
+
+
+def test_kitne_ka_hai_is_a_price_question_but_kitne_gram_is_not(pilot):  # noqa: F811
+    # The classifier wrongly says "description" here. The wording itself decides.
+    result, _ = pilot.turn("choco slice kitne ka hai", "description")
+    assert "₹45" in result["answer"] and result["wording"] != "grounded_summary"
+    result, _ = pilot.turn("choco slice kitne gram ka hai", "pack")
+    assert "35 g" in result["answer"] and "₹" not in result["answer"]
+
+
+def test_a_named_price_means_that_exact_price_unless_it_is_a_cap(pilot):  # noqa: F811
+    result, _ = pilot.turn("kaunsa product 65 rupees ka hai", "budget")
+    assert [s["slug"] for s in result["sources"]] == ["d"]
+    result, _ = pilot.turn("65 rupees tak kya milega", "budget")
+    assert {s["slug"] for s in result["sources"]} == {"a", "d"}
+    result, _ = pilot.turn("kaunsa product 77 rupees ka hai", "budget")
+    assert result["status"] == "unavailable"
+
+
+def test_buying_and_offer_questions_get_an_honest_capability_answer(pilot):  # noqa: F811
+    for question in ("where can I buy winkies", "do you have discounts"):
+        result, _ = pilot.turn(question, "other")
+        assert (
+            result["wording"] == "action" and "payment details" not in result["answer"]
+        )
+    result, _ = pilot.turn("my email is a@b.com", "other")
+    assert result["wording"] == "blocked"
+
+
+def test_two_named_products_are_compared_side_by_side(pilot):  # noqa: F811
+    result, _ = pilot.turn("choco slice vs choco roll", "other", confidence=0.2)
+    assert result["status"] == "answered"
+    assert [s["slug"] for s in result["sources"]] == ["a", "b"]
+    assert "₹45" in result["answer"] and "₹80" in result["answer"]
+    assert "35 g" in result["answer"] and "70 g" in result["answer"]
+    result, _ = pilot.turn("choco slice aur choco roll price compare", "other")
+    assert (
+        "₹45" in result["answer"] and "g" not in result["answer"].split("₹80")[0][-4:]
+    )
+    assert all(c["fields"] == ["name", "price"] for c in result["citations"])
+
+
+def test_comparing_a_family_asks_which_member_and_one_product_is_no_comparison(pilot):  # noqa: F811
+    result, _ = pilot.turn("compare choco roll and strawberry", "other")
+    assert result["status"] == "clarify"
+    result, _ = pilot.turn("compare choco slice", "other")
+    assert result["status"] != "answered" or len(result["sources"]) == 1
+
+
+@pytest.mark.parametrize(
+    "question,slugs",
+    [
+        ("products between 60 and 80", {"d", "b"}),
+        ("60 se 80 ke beech kya hai", {"d", "b"}),
+        ("₹65-110 ke cakes", {"e"}),
+        ("between 80 and 60 rupees", {"d", "b"}),
+        ("60 से 80 के बीच के प्रोडक्ट", {"d", "b"}),
+    ],
+)
+def test_price_range_is_inclusive_and_exact(pilot, question, slugs):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "answered"
+    assert {s["slug"] for s in result["sources"]} == slugs
+
+
+def test_empty_range_does_not_invent_products(pilot):  # noqa: F811
+    result, _ = pilot.turn("products between 500 and 600", "other", confidence=0.2)
+    assert result["status"] == "unavailable" and not result["sources"]
+
+
+@pytest.mark.parametrize(
+    "question,count",
+    [
+        ("product list with price", 5),
+        ("price list", 5),
+        ("roll with price", 2),
+        ("saare products ki price", 5),
+    ],
+)
+def test_list_with_price_shows_every_matching_product(pilot, question, count):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "answered" and len(result["sources"]) == count
+    assert all("₹" in s["label"] for s in result["sources"])

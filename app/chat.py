@@ -6,10 +6,12 @@ from uuid import UUID
 from app import dialogue, store
 from app.conversation import Context
 from app.database import session
+from app.privacy import action_only
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
+from app.rag.compare import compare_answer
 from app.rag.gaps import ingredient_gap
 from app.rag.nutrition import nutrition_answer
 from app.rag.plans import catalog_reply
@@ -93,9 +95,10 @@ def ask(
             lang = parse(question, project, language).language
             result = refused(lang, snapshot)
             if project.scope == WINKIES:
+                kind = "action" if action_only(question) else "blocked"
                 result.update(
-                    wording="blocked",
-                    answer=dialogue.COPY["blocked"][lang].format(name=project.name),
+                    wording=kind,
+                    answer=dialogue.COPY[kind][lang].format(name=project.name),
                 )
             return result
         if project.scope == WINKIES:
@@ -130,6 +133,8 @@ def ask(
         page = gap or nutrition_answer(
             question, index, project, provider, language, previous, selected_slug
         )
+        if page is None and selected_slug is None:
+            page = compare_answer(question, index, project, provider, language)
         result = page or answer(
             question,
             index,

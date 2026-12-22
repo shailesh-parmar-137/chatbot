@@ -112,6 +112,16 @@ COPY = {
         "hinglish": 'Mere paas sales ya popularity ka data nahi hai. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
         "hi": 'मेरे पास बिक्री या लोकप्रियता का डेटा नहीं है। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
     },
+    "action": {
+        "en": "I can't take orders, payments, offers or contact requests here. I can show {name} products, prices, pack sizes, nutrition labels and published pages.",
+        "hinglish": "Main yahan order, payment, offer ya contact request handle nahi kar sakta. Main {name} ke products, prices, pack sizes, nutrition labels aur published pages dikha sakta hoon.",
+        "hi": "मैं यहाँ ऑर्डर, पेमेंट, ऑफ़र या संपर्क अनुरोध नहीं संभाल सकता। मैं {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और प्रकाशित पेज दिखा सकता हूँ।",
+    },
+    "unknown": {
+        "en": "I couldn't find that in the {name} catalog or pages. I can help with products, prices, pack sizes, nutrition labels and published policies.",
+        "hinglish": "Ye jaankari mujhe {name} ke catalog ya pages mein nahi mili. Main products, prices, pack sizes, nutrition labels aur published policies mein madad kar sakta hoon.",
+        "hi": "यह जानकारी मुझे {name} के कैटलॉग या पेज में नहीं मिली। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और प्रकाशित नीतियों में मदद कर सकता हूँ।",
+    },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
         "hinglish": "Aap {name} ke kis product ki baat kar rahe hain? Naam ya flavour bata denge?",
@@ -189,5 +199,5 @@ def clarify(result, question, project, index, previous):
             for row in index.products.values()
         ):
             return
-        kind = "scope"
+        kind = "unknown"
     result.update(wording=kind, answer=COPY[kind][lang].format(name=project.name))

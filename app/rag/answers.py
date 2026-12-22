@@ -182,7 +182,12 @@ def render(
         return result()
     if matches.reason in {"ambiguous", "browse"}:
         clarify_needed = matches.reason == "ambiguous"
-        priced = matches.reason == "browse" and matches.fields == ("price",)
+        priced = (
+            matches.reason == "browse"
+            and "price" in matches.fields
+            and set(matches.fields) <= {"price", "pack"}
+        )
+        with_pack = priced and "pack" in matches.fields
         if priced and (
             "price" not in project.allowed_fields or any(not p["price"] for p in docs)
         ):
@@ -191,6 +196,7 @@ def render(
             p["name"]
             + (
                 f" · {price} {project.currency}{p['price']}"
+                + (f" · {pack} {p['pack']}" if with_pack and p["pack"] else "")
                 if priced
                 else (" · " + p["pack"] if p["pack"] else "")
             )
@@ -202,7 +208,12 @@ def render(
             + "\n"
             + "\n".join("• " + label for label in labels),
             docs,
-            [["price"] if priced else (["pack"] if p["pack"] else []) for p in docs],
+            [
+                ["price", *(["pack"] if with_pack and p["pack"] else [])]
+                if priced
+                else (["pack"] if p["pack"] else [])
+                for p in docs
+            ],
         )
         for source, label in zip(response["sources"], labels, strict=True):
             source["label"] = label

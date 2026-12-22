@@ -46,6 +46,11 @@ FIELDS = {
         "info information detail details description describe jankari जानकारी विवरण".split()
     ),
 }
+# "kitne ka hai" asks the price. "kitne gram" and "kitne products" do not match.
+PRICE_ASK = re.compile(
+    r"\b(?:kitne|kitna|kitni)\s+(?:ka|ki|ke|mein|me|mai|rupaye|rupay|rupees|rs)\b"
+    r"|कितने\s+(?:का|की|के|में|रुपये)|कितना\s+(?:पड़ेगा|लगेगा)"
+)
 SIZE = re.compile(
     r"(?<![\w.])([0-9]+(?:\.[0-9]+)?)\s*(kg|kilograms?|किलो|g|gms?|grams?|ग्राम|ml|l|litres?)(?!\w)"
 )
@@ -118,6 +123,8 @@ def parse(question: str, project: Project, language: str) -> Query:
         and not words.intersection({"and", "aur", "और"})
     ):
         fields.remove("pack")
+    if not fields and PRICE_ASK.search(text):
+        fields.append("price")
     if len(fields) > 1:
         words.difference_update({"and", "और"})
     terms = words.difference(
