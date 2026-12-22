@@ -113,6 +113,8 @@ def test_unrelated_questions_are_refused():
         "can I return a cake",
         "refund for the cake",
         "Choco Slice hygiene audits",
+        "expiry date",
+        "what is the shelf life",
     ],
 )
 def test_uncovered_topics_and_named_products_never_borrow_a_nearby_section(question):
@@ -160,3 +162,60 @@ def test_without_a_choice_model_only_certain_matches_are_shown():
         open_site_answer("tonnes of cake baked per day", index, project, provider, "en")
         is None
     )
+
+
+def test_model_cannot_pick_a_section_that_shares_no_question_word():
+    # "give me blog details" once returned an unrelated home page section.
+    project, index = world(dict(SCORES) | {5: 0.57})
+    result = open_site_answer(
+        "tell me blog details", index, project, Provider(choice=0), "en"
+    )
+    assert result is None
+
+
+def test_page_name_with_a_generic_word_still_reaches_the_page_router():
+    from app.rag.site import SKIP
+
+    assert {"details", "info", "information"} <= SKIP
+
+
+class HindiProvider(Provider):
+    def __init__(self, english, choice=None):
+        super().__init__(choice)
+        self.english = english
+        self.seen = []
+
+    def translate_query(self, question):
+        self.seen.append(question)
+        return self.english
+
+
+def test_hindi_question_is_searched_through_an_english_version_but_shows_source_text():
+    project, index = world()
+    provider = HindiProvider("Do you conduct hygiene audits?")
+    result = open_site_answer("हाइजीन ऑडिट होता है क्या", index, project, provider, "hi")
+    assert (
+        result["status"] == "answered"
+        and "Audits happen every quarter" in result["answer"]
+    )
+    assert (
+        "Audits happen every quarter" in result["reply"] and result["reply"][0] != "W"
+    )
+    assert provider.seen == ["हाइजीन ऑडिट होता है क्या"]
+
+
+@pytest.mark.parametrize(
+    "question", ["डिलीवरी कब होगी", "क्या ये शाकाहारी है", "रिफंड कैसे मिलेगा"]
+)
+def test_hindi_delivery_refund_and_diet_questions_are_never_searched(question):
+    project, index = world()
+    provider = HindiProvider("Do you conduct hygiene audits?")
+    assert open_site_answer(question, index, project, provider, "hi") is None
+    assert provider.seen == []
+
+
+def test_hindi_without_a_usable_translation_gives_no_guess():
+    project, index = world()
+    for english in (None, ""):
+        provider = HindiProvider(english)
+        assert open_site_answer("हाइजीन ऑडिट", index, project, provider, "hi") is None

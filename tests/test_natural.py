@@ -359,9 +359,10 @@ def test_ingredient_follow_up_uses_the_product_in_context(pilot):  # noqa: F811
     )
     assert result["wording"] == "missing_ingredients"
     assert "Choco Slice" in result["answer"] and "Choco Roll" not in result["answer"]
-    # With no product in context there is nothing to attach it to.
+    # With no product in context the answer is general and names no product.
     result, _ = pilot.turn("isme ingradiants kya hia", "other", confidence=0.2)
-    assert result["wording"] != "missing_ingredients"
+    assert result["wording"] == "missing_ingredients" and not result["sources"]
+    assert "Choco" not in result["answer"]
 
 
 def test_price_and_ingredients_answers_price_and_states_the_gap(pilot):  # noqa: F811
@@ -378,7 +379,9 @@ def test_general_ingredient_question_is_left_to_the_faq(pilot):  # noqa: F811
     result, _ = pilot.turn(
         "What ingredients do you use in your cakes?", "other", confidence=0.2
     )
-    assert result.get("wording") != "missing_ingredients"
+    # No FAQ page is saved here, so the honest general answer applies.
+    assert result["wording"] == "missing_ingredients" and not result["sources"]
+    assert "label on your pack" in result["answer"]
 
 
 @pytest.mark.parametrize(
@@ -506,3 +509,31 @@ def test_list_with_price_shows_every_matching_product(pilot, question, count):  
     result, _ = pilot.turn(question, "other", confidence=0.2)
     assert result["status"] == "answered" and len(result["sources"]) == count
     assert all("₹" in s["label"] for s in result["sources"])
+
+
+def test_category_name_lists_the_products_saved_under_it(pilot):  # noqa: F811
+    from app.knowledge.sections import Section
+
+    pilot.index.sections = lambda: [
+        Section(slug="products/a", title="Choco Slice · Category", body="Zebracakes"),
+        Section(slug="products/c", title="Choco Cake · Category", body="Zebracakes"),
+        Section(slug="products/b", title="Choco Roll · Category", body="Rollers"),
+    ]
+    for question in ("show zebracakes", "zebracakes dikhao", "list all zebracakes"):
+        result, _ = pilot.turn(question, "other", confidence=0.2)
+        assert result["status"] == "answered", question
+        assert {s["slug"] for s in result["sources"]} == {"a", "c"}
+        assert all("₹" in s["label"] and " g" in s["label"] for s in result["sources"])
+    result, _ = pilot.turn("show unicorncakes", "other", confidence=0.2)
+    assert not result["sources"]
+
+
+def test_ingredient_or_allergen_question_without_a_product_says_what_is_missing(pilot):  # noqa: F811
+    for question in (
+        "allergen information",
+        "ingredient list",
+        "ingredient information",
+    ):
+        result, _ = pilot.turn(question, "other", confidence=0.2)
+        assert result["wording"] == "missing_ingredients", question
+        assert "label on your pack" in result["answer"] and not result["sources"]

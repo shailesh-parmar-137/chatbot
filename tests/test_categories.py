@@ -1,0 +1,83 @@
+from types import SimpleNamespace
+
+import pytest
+
+from app.knowledge.sections import Section
+from app.projects import load_project
+from app.rag.categories import category_answer
+
+ROWS = [
+    ("a", "Choco Slice", "Slice Cakes"),
+    ("b", "Vanilla Slice", "Slice Cakes"),
+    ("c", "Berry Roll", "Swiss Rolls"),
+]
+
+
+@pytest.fixture
+def world():
+    project = load_project()
+    sections = [
+        Section(slug="products/" + s, title=n + " · Category", body=c)
+        for s, n, c in ROWS
+    ] + [
+        Section(slug="products/gone", title="Gone · Category", body="Ghost Cakes"),
+        Section(
+            slug="products/a", title="Choco Slice · Highlights", body="Rich and moist"
+        ),
+    ]
+    index = SimpleNamespace(
+        scope=project.scope,
+        products={s: {"name": n, "slug": s} for s, n, _ in ROWS},
+        sections=lambda: sections,
+        snapshot={
+            "synced_at": __import__("datetime").datetime.now(),
+            "snapshot_id": "x",
+        },
+        snapshot_id="x",
+        synced_at="2026-12-22T00:00:00+00:00",
+    )
+    return project, index
+
+
+@pytest.mark.parametrize(
+    "question,text",
+    [
+        (
+            "how many category in this project",
+            "2 product categories: Slice Cakes (2), Swiss Rolls (1)",
+        ),
+        ("kitni categories hain", "2 product categories hain"),
+        (
+            "list all categories",
+            "Winkies product categories: Slice Cakes (2), Swiss Rolls (1)",
+        ),
+        ("what types of cakes do you have", "Slice Cakes (2)"),
+        ("कितनी कैटेगरी हैं", "2 प्रोडक्ट कैटेगरी"),
+    ],
+)
+def test_categories_are_counted_from_saved_sections_only(world, question, text):
+    project, index = world
+    result = category_answer(question, index, project, "auto")
+    assert result["status"] == "answered" and text in result["answer"]
+    assert "Ghost" not in result["answer"] and "Highlights" not in result["answer"]
+    assert result["citations"][0]["section_ids"] == [0, 1, 2]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Choco Slice category",
+        "Berry Roll price",
+        "hello",
+        "choco slice pack size category",
+    ],
+)
+def test_product_questions_are_not_taken_over(world, question):
+    project, index = world
+    assert category_answer(question, index, project, "en") is None
+
+
+def test_no_category_data_means_no_answer(world):
+    project, index = world
+    index.sections = lambda: []
+    assert category_answer("how many categories", index, project, "en") is None

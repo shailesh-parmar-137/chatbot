@@ -88,3 +88,24 @@ def ingredient_gap(question, index, project, provider, language, previous, selec
     if previous and previous.slugs == (records[0]["slug"],):
         result["_keep_context"] = True
     return result, question, None
+
+
+GENERAL = {
+    "en": "I don't have ingredient or allergen lists in my catalog. Please check the label on your pack.",
+    "hinglish": "Mere catalog mein ingredient ya allergen ki list nahi hai. Apne pack ka label check karein.",
+    "hi": "मेरे कैटलॉग में सामग्री या एलर्जी की सूची नहीं है। कृपया अपने पैक का लेबल देखें।",
+}
+
+
+def general_gap(question, result, language):
+    """A question about ingredients or allergens with no product and no page answer."""
+    if not WORDS.search(question) or result.get("status") != "unavailable":
+        return None
+    if result.get("wording") not in {None, "which", "unknown"} or result.get("sources"):
+        return None
+    lang = result.get("language") or "en"
+    return result | {
+        "missing_fields": ["ingredients"],
+        "answer": GENERAL[lang],
+        "wording": "missing_ingredients",
+    }

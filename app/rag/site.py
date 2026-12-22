@@ -112,7 +112,7 @@ BRAND_EVENT = re.compile(
 )
 
 SKIP = set(
-    """winkies where when can does did why if or up us our to from their contain contains was were bana bataye made
+    """located location details detail detailed info information show dikhao dikhaiye batao bataiye winkies where when can does did why if or up us our to from their contain contains was were bana bataye made
 saal year happened during kidhar aapke jaate mein with my any how me many about site website policy policies please may on like want us contact pe
 कब कहाँ कैसे बारे बताएं kya kab kahan kaha kaise kis hote hoti hota karte bata tha thi and pehchane kare karu
 company brand history story journey shuru hui hua start started founded जानकारी क्या पॉलिसी""".split()

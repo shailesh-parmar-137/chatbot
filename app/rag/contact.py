@@ -76,7 +76,9 @@ def contact_answer(question, index, project, language):
         for row in index.products.values()
         for word in re.findall(r"[a-z]+", row["name"].lower())
     } - {"winkies", "cake", "cakes", "roll", "swiss", "slice", "fruit", "veg", "mini"}
-    if set(re.findall(r"[a-z]+", text.lower())) & names or query.fields:
+    if set(re.findall(r"[a-z]+", text.lower())) & names or {"price", "pack"} & set(
+        query.fields
+    ):
         return None
     sections = getattr(index, "sections", None)
     saved = sections() if callable(sections) else []

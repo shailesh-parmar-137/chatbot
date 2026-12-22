@@ -85,10 +85,16 @@ option{color:var(--ink);background:#fff}
 }
 .bubble:has(.actions){width:100%;max-width:none}
 .mine{max-width:89%;margin-left:auto;color:white;background:var(--jam);border-color:transparent;border-radius:17px 17px 4px 17px}
-.pending{color:var(--muted)}
-.pending::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--edge);border-top-color:var(--jam);border-radius:50%;animation:turn .9s linear infinite}
-@keyframes turn{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.pending::before{animation:none}}
+/* Typing dots. The status text stays in the DOM for screen readers but is not drawn. */
+.pending{display:flex;align-items:center;justify-content:center;width:62px;height:42px;padding:0;font-size:0;line-height:0;color:transparent;overflow:hidden}
+.pending::before{content:"";display:block;width:8px;height:8px;margin:0;border:0;border-radius:50%;background:var(--edge);box-shadow:-15px 0 var(--jam),15px 0 var(--edge);animation:dots 1.2s ease-in-out infinite}
+@keyframes dots{
+  0%{background:var(--edge);box-shadow:-15px 0 var(--jam),15px 0 var(--edge)}
+  33%{background:var(--jam);box-shadow:-15px 0 var(--edge),15px 0 var(--edge)}
+  66%{background:var(--edge);box-shadow:-15px 0 var(--edge),15px 0 var(--jam)}
+  100%{background:var(--edge);box-shadow:-15px 0 var(--jam),15px 0 var(--edge)}
+}
+@media(prefers-reduced-motion:reduce){.pending::before{animation:none;background:var(--jam);box-shadow:-15px 0 var(--edge),15px 0 var(--edge)}}
 .bubble details{margin:11px 0 -6px;border-top:1px solid var(--stroke);font-size:12px;color:var(--muted)}
 .bubble summary{cursor:pointer;display:flex;align-items:center;gap:10px;list-style:none;font-weight:550;padding-block:8px;min-height:39px}
 .bubble summary::-webkit-details-marker{display:none}

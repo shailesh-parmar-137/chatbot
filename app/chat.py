@@ -11,9 +11,10 @@ from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
+from app.rag.categories import category_answer, category_listing
 from app.rag.compare import compare_answer
 from app.rag.contact import contact_answer
-from app.rag.gaps import ingredient_gap
+from app.rag.gaps import general_gap, ingredient_gap
 from app.rag.nutrition import nutrition_answer
 from app.rag.opensite import open_site_answer
 from app.rag.plans import catalog_reply
@@ -129,6 +130,7 @@ def ask(
         if not compatible(snapshot["embedding_model"], provider.identity):
             raise ReindexRequired
         index = store.Index(conn, snapshot)
+        asked = question
         gap, question, note = ingredient_gap(
             question, index, project, provider, language, previous, selected_slug
         )
@@ -137,6 +139,10 @@ def ask(
         )
         if page is None and selected_slug is None:
             page = compare_answer(question, index, project, provider, language)
+        if page is None and selected_slug is None:
+            page = category_answer(question, index, project, language)
+            if page is None:
+                page = category_listing(question, index, project, provider, language)
         if page is None and selected_slug is None:
             page = contact_answer(question, index, project, language)
         if (
@@ -206,6 +212,14 @@ def ask(
             found = open_site_answer(question, index, project, provider, language)
             if found:
                 page, result = found, found
+        if (
+            project.scope == WINKIES
+            and selected_slug is None
+            and not previous
+            and (gap := general_gap(asked, result, language))
+        ):
+            # "Allergen information" with no product: say what the catalog lacks.
+            page, result = gap, gap
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
         if (

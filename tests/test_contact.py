@@ -178,3 +178,9 @@ def test_connector_reads_contact_details_and_platforms():
     assert dict(fields("home", where)) == {
         "Also available on": "Winkies is also available on Blinkit."
     }
+
+
+def test_contact_details_wording_is_not_treated_as_a_product_field(world):
+    project, index = world
+    result = contact_answer("contact details", index, project, "en")
+    assert "help@winkies.co.in" in result["answer"]
