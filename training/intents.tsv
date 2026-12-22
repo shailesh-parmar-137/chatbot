@@ -48,3 +48,46 @@ test	browse	hi	badlo	इसी जगह दूसरे फ्लेवर ब�
 test	other	en	location	Where is the nearest branch
 test	other	hinglish	time	kal kaun sa din hoga
 test	other	hi	shelf	यह कब तक ताजा रहेगा
+train	price	en	namedprice-price-en	What is the price of the berry roll|How much does the chocolate slice cost|Vanilla loaf cost please|Price for the mango cake|How much is the butter cake|Tell me the rate of the coffee cake|banana cake price|plum cake cost
+train	price	hinglish	namedprice-price-hinglish	berry roll kitne ka hai|chocolate slice ka rate batao|mango cake ki keemat kya hai|butter cake kitne rupaye ka hai|coffee cake ka daam|vanilla loaf kitne ka milta hai|banana cake price kya hai|oat bar ki price batao|cupcakes ka rate|plum cake kitne mein aata hai
+train	price	hi	namedprice-price-hi	चॉकलेट स्लाइस की कीमत क्या है|बेरी रोल कितने का है|मैंगो केक का दाम बताओ|बटर केक कितने रुपये का है
+train	pack	en	namedweight-pack-en	How many grams is the berry roll|Weight of the chocolate slice|What is the pack size of the mango cake|Net weight of butter cake|How big is the coffee cake packet
+train	pack	hinglish	namedweight-pack-hinglish	berry roll ka wajan kya hai|chocolate slice kitne gram ka hai|mango cake ka pack size|butter cake kitne gm ka aata hai|coffee cake ka weight batao|vanilla loaf ka size kitna hai
+train	pack	hi	namedweight-pack-hi	चॉकलेट स्लाइस कितने ग्राम का है|बेरी रोल का वजन क्या है|मैंगो केक का पैक साइज़
+train	cheapest	en	namedlow-cheapest-en	Which cake is the cheapest|Cheapest roll please|Which slice has the lowest price|Least expensive cupcake|What is the cheapest bar
+train	cheapest	hinglish	namedlow-cheapest-hinglish	sabse sasta cake kaunsa hai bataiye|roll me sabse sasta kaunsa|sabse kam price wala slice|sabse sasta bar|cake mein sabse sasta kya milega
+train	browse	en	namedlist-browse-en	Show me all the rolls|List all cakes|Show slices|What cupcakes do you have|Display the bars|Show me every cake
+train	browse	hinglish	namedlist-browse-hinglish	saare rolls dikhao|cakes ki list batao|slice wale dikhao|bars dikhao|koi cupcakes hain kya|sabhi cake dikhao
+train	other	en	namedinfo-other-en	Tell me about the berry roll|What is the mango cake like|Describe the butter cake|Is the coffee cake eggless|What goes into the banana cake|Who makes this brand|Hey there friend|Best cake for a birthday
+train	other	hinglish	namedinfo-other-hinglish	berry roll ke baare mein batao|mango cake kaisa hota hai|butter cake me kya kya hai|coffee cake eggless hai kya|banana cake ke ingredients|hi there dost
+dev	price	en	devnamed-price-en	Cost of the date cake|How much for the carrot cake
+dev	price	hinglish	devnamed-price-hinglish	date cake kitne ka hai|carrot cake ka price batao
+dev	pack	hinglish	devnamed-pack-hinglish	date cake kitne gram ka hai|carrot cake ka weight kya hai
+dev	cheapest	hinglish	devnamed-cheapest-hinglish	muffin mein sabse sasta kaunsa hai
+dev	browse	en	devnamed-browse-en	Show all the muffins
+dev	other	en	devnamed-other-en	Tell me about the date cake
+test	price	en	testnamed-price-en	What does the lemon cake cost|Lemon cake price please
+test	price	hinglish	testnamed-price-hinglish	lemon cake kitne ka hai|nariyal cake ki keemat batao
+test	price	hi	testnamed-price-hi	लेमन केक की कीमत बताओ
+test	pack	en	testnamed-pack-en	How many grams is the lemon cake
+test	pack	hinglish	testnamed-pack-hinglish	lemon cake kitne gram ka hai|nariyal cake ka wajan
+test	pack	hi	testnamed-pack-hi	लेमन केक का वजन कितना है
+test	cheapest	en	testnamed-cheapest-en	Which pastry is the cheapest
+test	browse	hinglish	testnamed-browse-hinglish	saare pastry dikhao
+test	other	hinglish	testnamed-other-hinglish	lemon cake ke baare mein batao
+train	budget	en	namedcap-budget-en	Cakes under 90|Rolls below 70 rupees|Any slice for under 40|Show bars within 60 rupees|Muffins up to 55
+train	budget	hinglish	namedcap-budget-hinglish	cakes 90 ke andar dikhao|roll 70 rupaye tak ka|slice 40 se kam wale|bars 60 tak ke batao|snacks 55 ke andar milenge kya
+train	budget	hi	namedcap-budget-hi	90 रुपये तक के केक दिखाओ|70 से कम के रोल|50 के अंदर कौन सा स्लाइस मिलेगा
+train	price	hinglish	namedmore-price-hinglish	cherry roll ka daam kitna hai|fudge slice ka daam batao|walnut cake ka rate kya chal raha hai|pineapple cake kitne ka hai|jam roll kitne mein milta hai|kaju cake ki price
+train	price	en	namedmore-price-en	What is the cost of the cherry roll|Fudge slice price|How much is the walnut cake|what do you charge for the pineapple cake
+train	pack	hinglish	namedmore-pack-hinglish	cherry roll ka wajan kitna hai|fudge slice kitne gram ka aata hai|walnut cake ka pack kitne gm ka|pineapple cake ka size
+train	browse	en	namedmore-browse-en	Show me the cupcakes|Which rolls are there|Show every slice you have|Do you have any bars
+train	browse	hinglish	namedmore-browse-hinglish	rolls dikhao|cake wale products dikhao|aur kaun kaun se slice hain|kuch aur bars dikhao|dusre rolls batao
+train	other	en	chitchat-other-en	What is the date today|How are you doing|Where do you live|What time is it|Do you like cake|Good morning
+train	other	hinglish	chitchat-other-hinglish	aaj ki date kya hai|kitne baje hain|tum kahan rehte ho|kya chal raha hai|subah ho gayi|tu kya khata hai
+train	identity	en	whoami-identity-en	Are you a bot|What should I call you|Who built you|Which assistant is this
+train	identity	hinglish	whoami-identity-hinglish	tum bot ho kya|tumhara kya naam hai|tumhe kisne banaya|ye kaun si assistant hai
+train	browse	hinglish	followup-browse-hinglish	phir kuch aur dikhao|ab koi aur flavour batao|koi aur variety hai kya|dikha do koi doosra|aur options bhi dikhana
+train	browse	en	followup-browse-en	Then show me something else|Any other flavour please|Show me a different one|What else do you have
+train	other	hinglish	calendar-other-hinglish	parso kaun sa din hai|aaj kaun si tithi hai|agle mahine kya hoga|kal mausam kaisa rahega
+train	identity	hinglish	whoami2-identity-hinglish	tum kaun sa bot ho|aap kya ho|tum ho kaun|apna naam bata do

@@ -8,7 +8,7 @@ Reusable local RAG chatbot. Winkies is the first staging catalog.
 
 [Local Winkies site](http://localhost:3001/) · [Training, manual test aur measured results](specs/002-chatbot-platform/results.md) · [Code audit](specs/002-chatbot-platform/audit.md) · [023–032 roadmap](specs/002-chatbot-platform/roadmap.md)
 
-114 synthetic sawaalon par local intent classifier train hua. Llama 3.2 aur EmbeddingGemma unchanged hain. Chat mein `₹100 tak chocolate dikhao`, phir `Inme sabse sasta konsa hai?`, phir `Uska weight?` poochho. Prices aur packs local PostgreSQL ki approved staging copy se milte hain. Fresh clone mein classifier weights nahi hote. [Training aur activation steps](specs/002-chatbot-platform/results.md#reproduce-ya-rollback) dekho.
+259 synthetic sawaalon par local intent classifier train hua. Llama 3.2 aur EmbeddingGemma unchanged hain. Chat mein `₹100 tak chocolate dikhao`, phir `Inme sabse sasta konsa hai?`, phir `Uska weight?` poochho. Prices aur packs local PostgreSQL ki approved staging copy se milte hain. Fresh clone mein classifier weights nahi hote. [Training aur activation steps](specs/002-chatbot-platform/results.md#reproduce-ya-rollback) dekho.
 
 ## Chatbot kaise kaam karta hai?
 
@@ -468,3 +468,32 @@ The test compares verified answers, keyboard navigation, mobile touch, retry cou
 ## Spec Kit
 
 Open this folder as a separate workspace to discover the Codex skills installed in `.agents/skills`. The constitution lives under `.specify/memory`. The platform draft lives in [002](specs/002-chatbot-platform/spec.md). Use the [feature template](specs/002-chatbot-platform/feature-template.md) for new capabilities. The [Winkies profile](specs/002-chatbot-platform/projects/winkies.md) captures pilot settings. The original prototype remains under `specs/001-local-catalog-rag`.
+
+## Real chats ka review (opt-in)
+
+Bot kahan fail ho raha hai ye dekhne ke liye ek local review log hai. **Default mein band hai.**
+
+```bash
+CHATBOT_REVIEW_LOG=1 ./scripts/start.sh      # logging on karke start karo
+.venv/bin/python -m app.review               # missed sawaal, group karke, kitni baar
+.venv/bin/python -m app.review --recheck     # abhi ke code se dobara pucho, kaunsa ab theek hai
+.venv/bin/python -m app.review --days 7 --top 20
+.venv/bin/python -m app.review --export label.tsv   # label karne ke liye (training khud nahi hoti)
+.venv/bin/python -m app.review --clear       # sab delete
+```
+
+- Sirf **missed** sawaal save hote hain: kuch nahi mila (`no_answer`), ambiguous (`clarify`), data nahi hai (`unknown`, `missing_ingredients`, `unsupported`), order/offer maanga (`action`), conflict. Answers, replies, context, IP ya visitor ID kabhi save nahi hote.
+- Privacy filter jis sawaal ko block karta hai (email, phone, password, instructions) wo save hi nahi hota. Har sawaal 200 characters tak kata jaata hai, aur file 5000 lines par purani lines hata deti hai.
+- File `storage/review/misses.jsonl` (permission 600, Git mein nahi). Kahin bheji nahi jaati.
+- `no_answer` sabse zaroori hai: wahi classifier, wording ya data ki kami dikhata hai. `unknown` zyada tar data ki kami hoti hai (jaise ingredients), usse admin ko batao.
+- Production mein logging on karne se pehle visitors ko batao ki unke sawaal improvement ke liye save ho sakte hain.
+
+## Poori website ke sawaal
+
+CMS ka jo bhi text import hota hai (About, FAQs, Privacy, Terms, CSR, Campaigns, Blogs, Contact, Home) bot usse verbatim jawab deta hai.
+
+- **Contact details** (email, phone, registered office, bulk/partnership topics) aur **"Also available on"** (Blinkit, Zepto, Instamart) `Contact` page aur home page se aate hain. Sirf brand ke apne `@winkies.co.in` email, `1800/1860` toll-free number aur `winkies.co.in` links public text mein allowed hain. Koi aur email, mobile number ya URL abhi bhi poora import rok deta hai.
+- Jo sawaal fixed topics mein nahi aata (jaise "animal gelatin", "pest control", "Clean Ganga Fund", "grievance officer"), uske liye har section ko meaning aur shabdon se rank kiya jaata hai. Jawab tabhi dikhta hai jab dono sahi match karein. Model sirf asli sections mein se chunta hai, text khud nahi likhta.
+- Delivery, return, refund, offers aur discount ke sawaal kabhi kisi nazdeeki section se answer nahi hote. Unke pages CMS mein khaali hain.
+- Naya CMS content aane par `.venv/bin/python -m app.sync` chalao (staging se local copy). Koi sheet ya manual summary nahi chahiye.
+

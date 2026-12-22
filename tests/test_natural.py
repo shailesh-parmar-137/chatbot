@@ -430,14 +430,26 @@ def test_a_named_price_means_that_exact_price_unless_it_is_a_cap(pilot):  # noqa
     assert result["status"] == "unavailable"
 
 
-def test_buying_and_offer_questions_get_an_honest_capability_answer(pilot):  # noqa: F811
-    for question in ("where can I buy winkies", "do you have discounts"):
+def test_offer_and_order_requests_get_an_honest_capability_answer(pilot):  # noqa: F811
+    for question in ("do you have discounts", "cancel my order", "update my address"):
         result, _ = pilot.turn(question, "other")
         assert (
             result["wording"] == "action" and "payment details" not in result["answer"]
         )
     result, _ = pilot.turn("my email is a@b.com", "other")
     assert result["wording"] == "blocked"
+
+
+def test_contact_and_where_to_buy_questions_are_not_treated_as_actions(pilot):  # noqa: F811
+    for question in (
+        "contact number kya hai",
+        "customer care email",
+        "where can I buy winkies",
+        "bulk order possible?",
+        "office address",
+    ):
+        result, _ = pilot.turn(question, "other")
+        assert result.get("wording") not in {"action", "blocked"}, question
 
 
 def test_two_named_products_are_compared_side_by_side(pilot):  # noqa: F811

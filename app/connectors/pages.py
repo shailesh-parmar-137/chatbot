@@ -11,6 +11,8 @@ from app.privacy import unsafe_text
 CMS = "https://api.winkies.synnnc.com/api/v1/cms-management/cms-pages-slug"
 
 
+# Only these retail names are read from the site's "also available on" row.
+PLATFORMS = {"blinkit": "Blinkit", "zepto": "Zepto", "instamart": "Instamart"}
 IGNORE_TAGS = {"script", "style", "template", "iframe", "form", "noscript"}
 BLOCK_TAGS = {"p", "li", "div", "h1", "h2", "h3", "h4", "h5", "h6"}
 
@@ -97,6 +99,42 @@ def fields(slug, item):
             yield "Statistics", f"{stat['number']} {clean(stat['label'])}"
     elif kind == "ContactForm":
         yield PAGES[slug], clean(data["title"])
+        subjects = [
+            clean(data[key])
+            for key in sorted(data)
+            if re.fullmatch(r"subject_r\d", key)
+        ]
+        if subjects:
+            yield (
+                "Contact · How can we help?",
+                "You can write to us about: " + "; ".join(subjects) + ".",
+            )
+    elif kind == "ContactInfo":
+        for detail in data.get("contact_details") or ():
+            label, value = clean(detail.get("label")), clean(detail.get("value"))
+            note = clean(detail.get("description"))
+            if label and value:
+                yield (
+                    "Contact · " + label,
+                    value
+                    + ((" " if value.endswith(":") else ". ") + note if note else ""),
+                )
+    elif kind == "AvailableOn":
+        names = PLATFORMS.keys() & {
+            key
+            for image in data.get("image") or ()
+            for key in PLATFORMS
+            if key in (image.get("title") or "").lower()
+        }
+        if names:
+            yield (
+                "Also available on",
+                (
+                    "Winkies is also available on "
+                    + ", ".join(PLATFORMS[key] for key in PLATFORMS if key in names)
+                    + "."
+                ),
+            )
     elif kind == "Campaign":
         for entry in data["campaigns"]:
             yield clean(entry["title"]), clean(entry["description"])

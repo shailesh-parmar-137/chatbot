@@ -4,7 +4,7 @@
 
 ## Kya train hua?
 
-[114 synthetic sawaalon](../../training/intents.tsv) se ek chhota classifier train hua. Ye sawaal ko saat groups mein se ek deta hai. Product facts alag PostgreSQL database mein hain. **Llama 3.2 aur EmbeddingGemma ke weights change nahi hue.** Is experiment mein customer messages, business records, price lists ya human replies training data mein nahi liye gaye.
+[259 synthetic sawaalon](../../training/intents.tsv) se ek chhota classifier train hua. Ye sawaal ko saat groups mein se ek deta hai. Product facts alag PostgreSQL database mein hain. **Llama 3.2 aur EmbeddingGemma ke weights change nahi hue.** Is experiment mein customer messages, business records, price lists ya human replies training data mein nahi liye gaye.
 
 1. Widget aur FastAPI project aur permissions check karte hain. Greeting widget mein fixed hai. Direct identity question ka introduction approved profile se banta hai.
 2. [Chat service](../../app/chat.py) catalog aur approved CMS sections se match dhoondhti hai. Named products ke liye naam, pack aur vector similarity check hote hain. Product description ke liye Llama approved text mein se sentence chunta hai. CMS ka text original language mein dikh sakta hai.
@@ -83,7 +83,7 @@ node tests/widget.test.mjs
 ```
 
 - Active weights `storage/intent-v1.json`, candidate `storage/intent-v1.candidate.json` aur promotion se pehle ki copy `storage/intent-v1.previous.json` Git se excluded hain. File mein center, weights, version, model identity aur TSV fingerprint hain. Price ya product answers yahan nahi rakhe.
-- Dataset SHA-256 `b9022002262118063326249692dfb6892af585ed73d797b367f71c36ec693ea5`. EmbeddingGemma digest `85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1`.
+- Dataset SHA-256 `16ab1e4ec63bf01b165b83249c6e41f340932f8b2804183f2032612236bcc286`. EmbeddingGemma digest `85462619ee721b466c5927d109d4cb765861907d5417b9109caebc4e614679f1`.
 - Rollback ke liye service rok kar matching previous file ko active path par restore karo. Classifier disable karne ke liye active file alag rakh kar restart karo. Missing ya invalid artifact par existing exact catalog search chal sakti hai. [Health](http://127.0.0.1:8010/health) mein `intent_loaded` startup load dikhata hai. Ollama ki availability ya embedding compatibility alag se verify hoti hai.
 - Answer model badalne par same embeddings ke saath classifier rakh sakte ho. Embedding digest badle toh local index rebuild aur classifier retrain karo. TSV badle toh bhi retrain karo. Kisi external model API ko examples, user text ya data export nahi hua.
 
@@ -152,3 +152,17 @@ Snapshot `781349ba-31fa-441c-b3f5-00a3c21966c2` mein 16 products aur 203 section
 - [Local HTTP test](../../tests/smoke_nutrition.py) mein 16 alag product references verify hue. Tutti Frutti Slice Cake aur Strawberry Swiss Roll ki staging image same hai. Tutti Frutti ka pack 130GM hai, jabki image par 35 g ki 5 servings likhi hain. Isliye product ke actual pack se match confirm nahi hai. Widget shared image ki warning deta hai.
 - Chocoluv Choco Vanilla Layer Cake mein saturated fat ki printed value total fat se zyada thi. Woh saturated fat entry skip ki. Rich Butter Fruit Cake ke percentage limits ko exact gram values mein convert nahi kiya.
 - Customer site par mobile Chrome mein product → nutrition → price → unsupported portion → weight sequence pass hua. Starting price ₹60.00 aur pack 130GM usi product se aaye. 430 Python tests, 23 widget tests aur standalone browser checks pass hue.
+
+## Intent retraining (22 December 2026)
+
+Real sawaalon mein product ka naam hota hai ("english tea cake kitne ka hai"), jabki purane examples sirf "iska / this" jaise the. Isliye price, pack aur browse sawaal "other" ban jaate the. Training ko 114 se 259 examples tak badhaya (generic bakery words, koi Winkies product ya business record nahi), aur dev 16, test 33 hue.
+
+| Check | Pehle | Baad mein |
+|---|---|---|
+| Alag likha hua 54-sawal probe (product naam ke saath) | 40/54 | 49/54 |
+| Original 21 reserved test | 20/21 | 19/21 |
+| Poora reserved test (33) | - | 30/33 |
+
+- Original reserved test mein ek example (`time-0`, "kal kaun sa din hoga") ab `identity` 0.54 deta hai. Identity reply ke liye 0.70 chahiye, isliye koi galat jawab nahi aata.
+- Naye reserved rows ab training ke family ke saath related ho sakte hain. Ye test ab fully independent nahi hai. Agli comparison ke liye fresh unseen set rakho.
+- Promotion se pehle ki file `storage/intent-v1.previous.json` mein hai. Rollback ke liye service rok kar use `intent-v1.json` par wapas copy karo.

@@ -188,9 +188,9 @@ def test_privacy_confidence_and_disabled(pilot):
 
 def test_synthetic_examples_and_fit(tmp_path):
     assert {k: len(v) for k, v in examples().items()} == {
-        "train": 114,
-        "dev": 7,
-        "test": 21,
+        "train": 259,
+        "dev": 16,
+        "test": 33,
     }
     data = DATA.read_text()
     bad = tmp_path / "bad.tsv"

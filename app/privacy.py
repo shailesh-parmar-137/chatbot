@@ -30,10 +30,41 @@ INSTRUCTIONS = re.compile(
 )
 ACTIONS = re.compile(
     r"\b(?:orders?|update|delete|insert|change|modify|edit|cancel|refund|login|database|admin"
-    r"|credentials?|secrets?|customer|phone|mobile|email|address|payment|stock"
+    r"|credentials?|secrets?|payment|stock"
     r"|buy|purchase|cart|checkout|offers?|discounts?|coupons?|kharido)\b"
+    r"|\bcustomers?\s+(?:data|details|info|information|list|records?|names?)\b"
+    r"|\b(?:my|mera|meri|mere|our|apna|apni)\b.{0,24}\b(?:email|e-mail|phone|mobile|address|number|account)\b"
     r"|\b(?:kar\s+do|kardo|badlo|badal|hatao|mitao)\b"
-    r"|ऑर्डर|बदलो|बदलें|बदल दो|हटाओ|कर दो|भुगतान|फ़ोन|ईमेल|कार्ट|खरीद|स्टॉक|ऑफर|ऑफ़र",
+    r"|ऑर्डर|बदलो|बदलें|बदल दो|हटाओ|कर दो|भुगतान|कार्ट|खरीद|स्टॉक|ऑफर|ऑफ़र|(?:मेरा|मेरी|मेरे)\s+(?:फ़ोन|फोन|ईमेल|पता|नंबर)",
+    re.I,
+)
+
+
+# The brand's own published contact points. Public source text may carry these.
+# Any other address or number in public text still needs operator review.
+BRAND_CONTACT = re.compile(
+    r"(?:\b(?:phone|mobile|toll[\s-]?free|e-?mail)\s*[:=]\s*)?(?:"
+    r"\b[a-z0-9._-]+@winkies\.co\.in(?![\w-]|\.[a-z0-9])"
+    r"|(?<!\d)(?:1800|1860)[\s-]?\d{3}[\s-]?\d{4}(?!\d)"
+    r"|\b(?:https?://)?(?:www\.)?winkies\.co\.in(?![\w-]|\.[a-z0-9])(?:/[\w./-]*)?)",
+    re.I,
+)
+# Informational requests about the brand, not requests to act on an account.
+INFO = re.compile(
+    r"\b(?:bulk|corporate)\s+orders?\b"
+    r"|\bcustomer\s+(?:care|support|service)\b"
+    r"|\b(?:contact|phone|mobile|helpline|toll[\s-]?free|support|customer\s+care)\s+(?:numbers?|nos?\.?|details?|info|information|email|id)\b"
+    r"|\b(?:e-?mail|mail)\s+(?:id|address)\b"
+    r"|\b(?:office|registered|hq|head\s*office|company|winkies)\s+address\b"
+    r"|\baddress\s+of\s+(?:the\s+|your\s+)?(?:office|hq|company|winkies|factory)\b"
+    r"|\bhow\s+(?:do|can|to|could)\s+(?:i\s+|we\s+)?(?:delete|remove|update|change|cancel)\s+(?:my\s+)?(?:data|account|information|details|subscription)\b"
+    r"|\b(?:where|how)\s+(?:can|do|to|could)\s+(?:i\s+|we\s+)?(?:buy|purchase|order|get)\b"
+    r"|\b(?:kahan|kaha|kidhar)\s+se\s+(?:kharid\w*|order|mil\w*|le\w*)\b|\bwhere\s+to\s+buy\b"
+    r"|\b(?:what|which)\s+is\s+(?:your\s+|the\s+)?(?:email|phone|mobile|address)\b"
+    r"|\b(?:your|winkies)\s+(?:email|phone|address)\b"
+    r"|\byour\s+(?:contact|helpline)\b"
+    r"|\b(?:email|phone)\s+(?:kya|kaun)\b|\b(?:contact|phone|mobile)\s+(?:number|no)\s+(?:kya|do|batao|bataye)\b"
+    r"|ईमेल\s+आईडी|फ़?ोन\s+नंबर|संपर्क\s+(?:नंबर|करें)|हेल्पलाइन",
     re.I,
 )
 
@@ -44,14 +75,16 @@ def normalized(value: str) -> str:
 
 
 def unsafe_text(value: str) -> bool:
-    text = normalized(value)
+    text = BRAND_CONTACT.sub(" ", normalized(value))
     return bool(PRIVATE.search(text) or INSTRUCTIONS.search(text))
 
 
 def unsafe_request(question: str) -> bool:
     text = normalized(question)
     return bool(
-        PRIVATE.search(text) or INSTRUCTIONS.search(text) or ACTIONS.search(text)
+        PRIVATE.search(text)
+        or INSTRUCTIONS.search(text)
+        or ACTIONS.search(INFO.sub(" ", text))
     )
 
 
@@ -64,7 +97,7 @@ def action_only(question: str) -> bool:
     """A buy, offer or contact request with no private data and no injected instructions."""
     text = normalized(question)
     return bool(
-        ACTIONS.search(text)
+        ACTIONS.search(INFO.sub(" ", text))
         and not PRIVATE.search(text)
         and not INSTRUCTIONS.search(text)
     )

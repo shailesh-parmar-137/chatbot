@@ -12,8 +12,10 @@ from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ReindexRequired
 from app.rag.answers import refused, render, verify_citations
 from app.rag.compare import compare_answer
+from app.rag.contact import contact_answer
 from app.rag.gaps import ingredient_gap
 from app.rag.nutrition import nutrition_answer
+from app.rag.opensite import open_site_answer
 from app.rag.plans import catalog_reply
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
@@ -135,6 +137,17 @@ def ask(
         )
         if page is None and selected_slug is None:
             page = compare_answer(question, index, project, provider, language)
+        if page is None and selected_slug is None:
+            page = contact_answer(question, index, project, language)
+        if (
+            page is not None
+            and page.get("wording") == "which"
+            and selected_slug is None
+        ):
+            # A general site question that only sounded like a product question.
+            page = (
+                open_site_answer(question, index, project, provider, language) or page
+            )
         result = page or answer(
             question,
             index,
@@ -183,6 +196,16 @@ def ask(
             elif scoped_browse:
                 # Never silently drop an earlier cap on an ambiguous switch.
                 result = refused(result["language"], snapshot)
+        if (
+            selected_slug is None
+            and result.get("status") == "unavailable"
+            and not result.get("missing_fields")
+            and result.get("wording") not in {"unsupported", "action", "blocked"}
+        ):
+            # Last resort, after the catalog and its classifier had their chance.
+            found = open_site_answer(question, index, project, provider, language)
+            if found:
+                page, result = found, found
         if store.active(conn, project.scope) != snapshot:
             raise ValueError("Snapshot changed during request")
         if (

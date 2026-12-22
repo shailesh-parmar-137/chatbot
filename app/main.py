@@ -26,6 +26,7 @@ from app.database import session
 from app.intent import load as load_intent
 from app.rag.query import HINGLISH
 from app.rag.site import permitted
+from app.review import record as record_review
 from app.store import Index, active
 from app.warm import warm
 
@@ -257,6 +258,7 @@ def chat(request: Request, query: Query):
                 ):
                     # Reuse the validated reference without extending its lifetime.
                     result["context"] = query.context
+                record_review(project.scope.project_id, question, result)
                 if len(result["sources"]) > 1:
                     for source in result["sources"]:
                         source["token"] = choice_token(
