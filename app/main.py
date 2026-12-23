@@ -24,6 +24,7 @@ from app.choices import choice_token
 from app.conversation import Conversations
 from app.database import session
 from app.intent import load as load_intent
+from app.privacy import action_only
 from app.rag.query import HINGLISH
 from app.rag.site import permitted
 from app.review import record as record_review
@@ -245,9 +246,9 @@ def chat(request: Request, query: Query):
                     "introduction",
                     "conversation",
                 }:
-                    result["show_question"] = permitted(question) and result.get(
-                        "show_question", True
-                    )
+                    result["show_question"] = (
+                        permitted(question) or action_only(question)
+                    ) and result.get("show_question", True)
                 if query.context and (
                     keep_context
                     or (

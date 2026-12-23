@@ -97,13 +97,35 @@ GENERAL = {
 }
 
 
+SHELF = re.compile(
+    r"\b(?:expir[a-z]*|best[ -]?before|use[ -]?by|shelf[ -]?life|mfg|manufactur(?:e|ing) date"
+    r"|(?:kitne|kab) (?:din|tak) (?:chalta|chalega|tikta|tikega|fresh)|storage|store it)\b"
+    r"|एक्सपायरी|शेल्फ|समाप्ति तिथि",
+    re.I,
+)
+SHELF_COPY = {
+    "en": "I don't have expiry, best-before or shelf-life details in my catalog. Please check the date printed on your pack.",
+    "hinglish": "Mere catalog mein expiry, best-before ya shelf-life ki jaankari nahi hai. Apne pack par chhapi date check karein.",
+    "hi": "मेरे कैटलॉग में एक्सपायरी, बेस्ट-बिफोर या शेल्फ-लाइफ की जानकारी नहीं है। कृपया अपने पैक पर छपी तारीख देखें।",
+}
+
+
 def general_gap(question, result, language):
-    """A question about ingredients or allergens with no product and no page answer."""
-    if not WORDS.search(question) or result.get("status") != "unavailable":
+    """Ingredients, allergens, expiry: facts the saved data does not hold."""
+    if result.get("status") != "unavailable":
+        return None
+    shelf = bool(SHELF.search(question))
+    if not (shelf or WORDS.search(question)):
         return None
     if result.get("wording") not in {None, "which", "unknown"} or result.get("sources"):
         return None
     lang = result.get("language") or "en"
+    if shelf:
+        return result | {
+            "missing_fields": ["shelf_life"],
+            "answer": SHELF_COPY[lang],
+            "wording": "missing_shelf_life",
+        }
     return result | {
         "missing_fields": ["ingredients"],
         "answer": GENERAL[lang],

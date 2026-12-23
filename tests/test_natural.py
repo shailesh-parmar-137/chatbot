@@ -537,3 +537,46 @@ def test_ingredient_or_allergen_question_without_a_product_says_what_is_missing(
         result, _ = pilot.turn(question, "other", confidence=0.2)
         assert result["wording"] == "missing_ingredients", question
         assert "label on your pack" in result["answer"] and not result["sources"]
+
+
+@pytest.mark.parametrize(
+    "question,expected",
+    [
+        ("konsi sasti hai", "₹45"),
+        ("ok konsi product sasti hai", "₹45"),
+        ("kaunsa cake sasta hai", "₹110"),
+    ],
+)
+def test_sasta_without_sabse_is_still_cheapest(pilot, question, expected):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "answered" and expected in result["answer"]
+
+
+def test_se_sasta_is_a_price_cap_without_classifier(pilot):  # noqa: F811
+    result, _ = pilot.turn("1000 se sasta kya hai", "other", confidence=0.2)
+    assert result["status"] == "answered" and result["sources"]
+
+
+@pytest.mark.parametrize(
+    "question", ["best before date?", "expiry date kya hai", "एक्सपायरी डेट क्या है"]
+)
+def test_expiry_questions_say_the_data_is_missing(pilot, question):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["wording"] == "missing_shelf_life"
+    assert result["missing_fields"] == ["shelf_life"] and not result["sources"]
+
+
+@pytest.mark.parametrize("question", ["konsa cake best hai", "recommend a cake"])
+def test_best_or_recommend_is_unsupported(pilot, question):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["wording"] == "unsupported"
+
+
+def test_typo_corrections_stay_unique_and_conservative():
+    from app.rag.query import correct
+
+    vocab = {"fruit", "mango", "cake"}
+    assert correct("fruite", vocab) == "fruit"  # one extra letter
+    assert correct("frutis", vocab) == "frutis"  # not a plain typo
+    assert correct("mangoes", vocab) == "mangoes"  # never guess a flavor form
+    assert correct("fruit", vocab) == "fruit"

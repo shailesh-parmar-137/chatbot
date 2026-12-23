@@ -8,8 +8,8 @@ from app.projects import Project
 
 HINGLISH = set(
     """apna apne isme ismein usme usmein uska uski sabse sasta inme alawa kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
-    wale wala wali mujhe mein aur milta milti milega chahiye baare daam dam kimat keemat
-    rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera""".split()
+    wale wala wali mujhe muje mje mein aur milta milti milega chahiye baare daam dam kimat keemat
+    rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera ok okay acha accha achha""".split()
 )
 
 REFERENCE = set(
@@ -31,7 +31,7 @@ FILLER = (
         """a the is are there about which tell me i want all please do you have
 of how many what does s for in give your product saare sare sabhi sab
 content contents amount level quantity kis iska iski iske ka ke ki ko starting hai hain h kya hia kaisa kaisi kaise kitne kitna kitni batao bataiye btao kaun konse kaunse se sa wale wala
-wali mujhe mein mai aur chahiye baare bare
+wali mujhe muje mje mein mai aur chahiye baare bare
 इसका इसकी इसके की का के है हैं क्या कैसा कैसी कैसे कितना कितनी कितने बताओ बताइए बारे में मुझे कौन से सभी""".split()
     )
 )
@@ -85,6 +85,8 @@ def correct(term, vocabulary):
         left, right = term[i : i + 2]
         replacement = left if left == right else right + left
         variants.add(term[:i] + replacement + term[i + 2 :])
+    # One extra letter ("fruite" for "fruit") is also a plain typo.
+    variants |= {term[:i] + term[i + 1 :] for i in range(len(term))}
     candidates = variants & vocabulary
     return candidates.pop() if len(candidates) == 1 else term
 

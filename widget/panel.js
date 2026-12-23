@@ -61,6 +61,8 @@ function localize(key) {
   language.options[0].textContent = text.auto;
   panel.setAttribute('aria-label', text.chat);
   find('#close').setAttribute('aria-label', text.close);
+  find('#copy').setAttribute('aria-label', text_for_copy().copy);
+  find('#copy').title = text_for_copy().copy;
   field.placeholder = text.prompt;
   field.setAttribute('aria-label', text.prompt);
   send.setAttribute('aria-label', text.send);
@@ -111,6 +113,37 @@ function toggle(open, initial = false) {
 }
 launch.onclick = () => toggle(true);
 find('#close').onclick = () => toggle(false);
+// Copy the visible conversation as plain text, handy for sharing a test chat.
+find('#copy').onclick = async () => {
+  const lines = Array.from(log.querySelectorAll('.bubble'))
+    .filter(item => (!item.hidden || item.redacted) &&
+      !item.classList.contains('pending') && item.id !== 'greeting')
+    .map(item => item.redacted ? 'User: [hidden: looked like private data]' :
+      (item.classList.contains('mine') ? 'User: ' : 'Bot: ') +
+      (item.innerText ?? item.textContent).trim());
+  const transcript = lines.join('\n');
+  if (!transcript) return;
+  let copied = false;
+  try { await navigator.clipboard.writeText(transcript); copied = true; } catch {}
+  if (!copied) {
+    const area = document.createElement('textarea');
+    area.value = transcript;
+    document.body.appendChild(area);
+    area.select();
+    try { copied = document.execCommand('copy'); } catch {}
+    area.remove();
+  }
+  const button = find('#copy');
+  button.classList.toggle('done', copied);
+  button.title = copied ? text_for_copy().copied : text_for_copy().copy;
+  setTimeout(() => { button.classList.remove('done'); button.title = text_for_copy().copy; }, 1800);
+};
+function text_for_copy() {
+  const hi = document.documentElement.lang;
+  return hi === 'hi' ? {copy:'चैट कॉपी करें', copied:'कॉपी हो गया'}
+    : hi === 'hi-Latn' ? {copy:'Chat copy karo', copied:'Copy ho gaya'}
+    : {copy:'Copy chat', copied:'Copied'};
+}
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !panel.hidden && !e.isComposing) toggle(false);
 });
@@ -246,9 +279,11 @@ async function ask(question, choice, display = question) {
   busy(true);
   greeting.className = 'bubble';
   suggestions.hidden = true;
-  // Wait for the server's privacy check before displaying free-form text.
+  // Show the question at once, like any chat. Text that looks personal (email, long numbers)
+  // waits for the server's privacy check, and the server can still retract any question.
   const mine = bubble('', 'mine');
-  mine.hidden = true;
+  const personal = choice === undefined && /@|\d[\d\s().-]{6,}\d/.test(display);
+  if (personal) mine.hidden = true; else mine.textContent = display;
   const reply = bubble(text.pending, 'pending');
   try {
     const response = await fetch('/v1/chat', {
@@ -296,6 +331,10 @@ async function ask(question, choice, display = question) {
     if (hasEvidence || result.show_question === true) {
       mine.textContent = display;
       mine.hidden = false;
+    } else {
+      // The server asked not to show it (private data). Keep a placeholder for the copy button.
+      mine.hidden = true;
+      mine.redacted = true;
     }
     reply.textContent = hasEvidence && typeof result.reply === 'string' && result.reply.trim()
       ? result.reply : result.answer;
@@ -310,10 +349,11 @@ async function ask(question, choice, display = question) {
     if (note) reply.appendChild(note);
   } catch {
     if (controller !== pending) return;
+    mine.hidden = true;
     reply.textContent = text.failure;
     offer(reply, text, [{label:text.retry,question,choice}]);
   } finally {
-    if (mine.hidden) mine.remove();
+    if (mine.hidden && !mine.redacted) mine.remove();
     if (controller === pending) {
       pending = null;
       reply.classList.remove('pending');

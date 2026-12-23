@@ -12,7 +12,7 @@ from app.rag.retrieval import Matches, retrieve
 MODIFIERS = set(
     """ek per each single one net total pouch piece bhai hota hoti hotey hote aata aati
 uska uski uske inse inme inmein inka inki unme inn unmein iska iski ye yeh woh wo these those it its that this
-konsa kaunsa sabse sasta sasti cheapest least lowest expensive cheap kam
+konsa kaunsa konsi konse kaunsi kaunse kon si sa sabse sasta sasti cheapest least lowest expensive cheap kam
 between beech range with their saath list most priciest costliest costly highest mehenga mehnga mahanga mehengi महंगा महंगी सबसे
 ab now instead alawa alava badle aur kuch other else another what about me
 under below within less than upto up to maximum max budget tak andar mere paas pas mujhe
@@ -20,11 +20,12 @@ sirf rs inr rupees rupee rupay milega milenga milenge sakta hu get can have only
 प्रोडक्ट प्रोडक्ट्स बीच साथ सहित कौन सा सबसे सस्ता सस्ती इनमें उसका उसकी एक होता मिलेगा तक अब दिखाओ रुपये में कम अंदर पास मेरे इसकी""".split()
 )
 MONEY = re.compile(r"(?<![\w.,+\-])([0-9]{1,7}(?:[.][0-9]{1,2})?)(?![\w.,])")
-STRICT = re.compile(r"\b(?:under|below|less than|se kam)\b|से कम", re.I)
+SE_KAM = re.compile(r"\bse\s+(?:kam|sast[ai])\b|से कम")
+STRICT = re.compile(r"\b(?:under|below|less than|se kam|se sast[ai])\b|से कम", re.I)
 
 
 CAP = re.compile(
-    r"₹|\b(?:under|below|less than|within|up to|upto|budget|max|maximum|tak|andar|se kam|rupees?|rupay[e]?|rs|inr)\b|रुपये|बजट|तक|से कम",
+    r"₹|\b(?:under|below|less than|within|up to|upto|budget|max|maximum|tak|andar|se kam|se sast[ai]|rupees?|rupay[e]?|rs|inr)\b|रुपये|बजट|तक|से कम",
     re.I,
 )
 
@@ -32,7 +33,7 @@ CAP = re.compile(
 # An unambiguous superlative needs no classifier. compare() still checks every price.
 CHEAPEST = re.compile(
     r"\b(?:sabse\s+(?:sasta|sasti|cheap|kam\s+(?:price|daam|dam|rate|kimat|keemat))"
-    r"|cheapest|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
+    r"|sast[ai]|cheapest|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
     r"|सबसे\s+(?:सस्ता|सस्ती)|सबसे\s+कम\s+(?:कीमत|दाम)"
 )
 
@@ -65,7 +66,7 @@ PRICE_LIST = re.compile(
     re.I,
 )
 BOUND = re.compile(
-    r"\b(?:under|below|less than|within|up to|upto|budget|max|maximum|tak|andar|se kam|above|over|more than|at least)\b|से कम|तक|अंदर|बजट",
+    r"\b(?:under|below|less than|within|up to|upto|budget|max|maximum|tak|andar|se kam|se sast[ai]|above|over|more than|at least)\b|से कम|तक|अंदर|बजट",
     re.I,
 )
 
@@ -206,6 +207,9 @@ def interpret(question, index, project, provider, language, model, previous, sel
         intent = "range"
     elif PRICE_LIST.search(raw) and not amounts:
         intent = "pricelist"
+    elif amounts and SE_KAM.search(raw):
+        # "100 se kam" / "50 se sasta" is a plain cap; no classifier guess needed.
+        intent = "budget"
     else:
         intent, confidence = model.classify(provider.embed([question])[0])
         if confidence < (0.70 if intent == "identity" else 0.5):

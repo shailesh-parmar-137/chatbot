@@ -52,8 +52,9 @@ header{display:flex;align-items:center;gap:11px;padding:17px 12px 17px 19px;back
 .language::after{position:absolute;right:13px;top:14px;transform:rotate(45deg);pointer-events:none}
 select{appearance:none;min-height:39px;font-size:13px;font-weight:550;cursor:pointer;border:none;border-radius:30px;padding:0 27px 0 34px;background:transparent}
 option{color:var(--ink);background:#fff}
-#close{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
-#close:hover,.language:hover{background:#ffffff24}
+#close,#copy{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
+#close:hover,#copy:hover,.language:hover{background:#ffffff24}
+#copy.done{background:#ffffff38}
 
 #log{overscroll-behavior:contain;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#dacac5 transparent;padding:18px 17px 2px;background:#fdfaf8}
 #log:has(#suggestions:not([hidden])){background:linear-gradient(#fff1e6,white 55%)}

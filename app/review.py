@@ -28,6 +28,7 @@ KINDS = {
     "clarify": "Product ambiguous tha. Naam ya family theek karo",
     "unknown": "Catalog/pages mein jaankari nahi hai",
     "missing_ingredients": "Ingredient/allergen data nahi hai",
+    "missing_shelf_life": "Expiry/shelf-life data nahi hai",
     "unsupported": "Sales/popularity data nahi hai",
     "action": "Order, offer ya contact maanga gaya",
     "conflict": "Data mein conflict hai",

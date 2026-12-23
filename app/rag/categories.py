@@ -1,6 +1,7 @@
 """Product categories, counted and named from the saved product sections only."""
 
 import re
+from difflib import SequenceMatcher
 
 from app.privacy import normalized
 from app.projects import WINKIES
@@ -100,6 +101,18 @@ LISTING = re.compile(
 )
 
 
+def close(typed, real):
+    """Same word, or a typo of it ("cuckes" for "cupcake"): same first letter, long enough."""
+    if typed == real:
+        return True
+    return (
+        len(real) >= 5
+        and len(typed) >= 5
+        and typed[0] == real[0]
+        and SequenceMatcher(None, typed, real).ratio() >= 0.75
+    )
+
+
 def stem(word):
     return word[:-1] if word.endswith("s") and len(word) > 3 else word
 
@@ -127,7 +140,10 @@ def category_listing(question, index, project, provider, language):
     if not rest_words or len(rest_words) != len(rest.split()):
         return None
     for name, slugs in groups.items():
-        if rest_words == [stem(w) for w in re.findall(r"[a-z]+", name.casefold())]:
+        wanted = [stem(w) for w in re.findall(r"[a-z]+", name.casefold())]
+        if len(wanted) == len(rest_words) and all(
+            close(a, b) for a, b in zip(rest_words, wanted)
+        ):
             query = parse(question, project, language)
             docs = [index.products[s] for s in slugs]
             if "pack" not in project.allowed_fields:

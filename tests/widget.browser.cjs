@@ -114,6 +114,7 @@ test('local catalog widget in Chrome', async t => {
   await demo.panel.type('input','tum kon ho');
   await demo.page.keyboard.press('Enter');
   await demo.panel.waitForSelector('.mine',{visible:true});
+  await demo.panel.waitForSelector('.bubble:last-child:not(.pending)');
   assert.equal(await demo.panel.$eval('.mine',el=>el.innerText),'tum kon ho');
   assert.match(await demo.panel.$eval('.bubble:last-child',el=>el.innerText),/Main Winkies ka AI chatbot hoon/);
   assert.equal(await demo.panel.$('.bubble:last-child summary'),null);

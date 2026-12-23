@@ -55,7 +55,7 @@ function panel(respond) {
       querySelectorAll(){return [];}
     };
   }
-  const keys=['input','form','footer','#panel','#launch','#close','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
+  const keys=['input','form','footer','#panel','#launch','#close','#copy','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
   const language=nodes['#language'];

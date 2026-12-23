@@ -81,3 +81,19 @@ def test_no_category_data_means_no_answer(world):
     project, index = world
     index.sections = lambda: []
     assert category_answer("how many categories", index, project, "en") is None
+
+
+@pytest.mark.parametrize(
+    "typed,real,expected",
+    [
+        ("cuckes", "cupcake", True),
+        ("cupcake", "cupcake", True),
+        ("pund", "pound", False),  # too short to guess
+        ("rounds", "pound", False),  # different first letter
+        ("swiss", "slice", False),
+    ],
+)
+def test_category_typos_need_a_long_close_match(typed, real, expected):
+    from app.rag.categories import close
+
+    assert close(typed, real) is expected

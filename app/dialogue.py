@@ -10,7 +10,7 @@ from app.rag.site import phrase
 # inside a request, where they may identify a variant or constrain a price.
 HINDI_ADDRESS = (
     r"abe+y?|oye|saale|sala|pagal|bewakoof|bewakuf|gadha|nalayak|"
-    r"ch[uo]+tiy[ae]|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc|"
+    r"ch[uo]+i?t(?:iy[ae]|ye|ia)|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc|"
     r"बेवकूफ|पागल|साले|चूतिया"
 )
 RUDE = (
@@ -29,7 +29,7 @@ SALUTATION = r"bhai|भाई|yaar|arre|arey|hi+|hey+|hello+|namaste|नमस�
 THANKS = (
     r"thanks?(?: you| a lot)?|thank you so much|thx|shukriya|dhanyavad|धन्यवाद|शुक्रिया"
 )
-EDGE = rf"(?:{RUDE}|{SALUTATION}|{THANKS}|please|plz|pls|zara)"
+EDGE = rf"(?:{RUDE}|{SALUTATION}|{THANKS}|ok(?:ay)?|ach?ha|please|plz|pls|zara)"
 PREFIX = re.compile(rf"^{EDGE}(?:[ ,!?:।]+|[.]+(?: |$)|$)", re.I)
 SUFFIX = re.compile(
     rf"[ ,!?:।]+(?:{EDGE}|(?:sahi se )?bata(?: na)?|batao na)[ ,!?.।]*$", re.I
@@ -53,7 +53,9 @@ OTHER_TOPIC = re.compile(
 # Winkies questions the saved catalog cannot answer. Say so instead of redirecting.
 UNSUPPORTED = re.compile(
     r"\b(?:best[ -]?sell(?:ing|ers?)|top[ -]?sell(?:ing|ers?)|most (?:popular|sold|ordered|selling)"
-    r"|trending|sabse (?:zyada|jyada) (?:bikta|bikne|bikti|popular)|sabse popular)\b"
+    r"|trending|recommend(?:ation)?s?|suggest(?:ion)?s?|sabse (?:achh?a|acha|badhiya|best)"
+    r"|(?:which|what|konsa|konsi|kaunsa|kaunsi|kon (?:sa|si))\b[^?]*\bbest\b(?! before)"
+    r"|\bbest (?:cake|product|one|wala|choice)|sabse (?:zyada|jyada) (?:bikta|bikne|bikti|popular)|sabse popular)\b"
     r"|सबसे ज़्यादा बिकने|सबसे ज्यादा बिकने|सबसे लोकप्रिय",
     re.I,
 )
@@ -108,9 +110,9 @@ COPY = {
         "hi": "मैं सिर्फ़ {name} के बारे में मदद कर सकता हूँ। आप प्रोडक्ट देखना चाहेंगे या किसी नीति के बारे में पूछना है?",
     },
     "unsupported": {
-        "en": 'I don\'t have sales or popularity data. I can show products, prices and pack sizes, for example "Show Swiss rolls" or "cheapest cake".',
-        "hinglish": 'Mere paas sales ya popularity ka data nahi hai. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
-        "hi": 'मेरे पास बिक्री या लोकप्रियता का डेटा नहीं है। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
+        "en": 'I don\'t have sales, popularity or rating data, so I can\'t say which is best. I can show products, prices and pack sizes, for example "Show Swiss rolls" or "cheapest cake".',
+        "hinglish": 'Mere paas sales, popularity ya rating ka data nahi hai, isliye best nahi bata sakta. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
+        "hi": 'मेरे पास बिक्री, लोकप्रियता या रेटिंग का डेटा नहीं है, इसलिए बेस्ट नहीं बता सकता। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
     },
     "action": {
         "en": "I can't take orders, payments, offers or contact requests here. I can show {name} products, prices, pack sizes, nutrition labels and published pages.",
@@ -135,8 +137,11 @@ COPY = {
 }
 
 
+SPLIT_WORDS = re.compile(r"\bcup\s+cakes?\b", re.I)
+
+
 def prepare(question, project, language):
-    text = normalized(question)
+    text = SPLIT_WORDS.sub("cupcake", normalized(question))
     lang = parse(text, project, language).language
     if (
         language == "auto"
