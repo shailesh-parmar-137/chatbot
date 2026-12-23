@@ -469,18 +469,31 @@ The test compares verified answers, keyboard navigation, mobile touch, retry cou
 
 Open this folder as a separate workspace to discover the Codex skills installed in `.agents/skills`. The constitution lives under `.specify/memory`. The platform draft lives in [002](specs/002-chatbot-platform/spec.md). Use the [feature template](specs/002-chatbot-platform/feature-template.md) for new capabilities. The [Winkies profile](specs/002-chatbot-platform/projects/winkies.md) captures pilot settings. The original prototype remains under `specs/001-local-catalog-rag`.
 
-## Real chats ka review (opt-in)
+## Real chats ka review
 
-Bot kahan fail ho raha hai ye dekhne ke liye ek local review log hai. **Default mein band hai.**
+Bot kahan fail ho raha hai ye dekhne ke liye ek local review log hai. `scripts/start.sh` se start karo to ye **on** rehta hai (band karna ho: `CHATBOT_REVIEW_LOG=0 ./scripts/start.sh`). Seedha `uvicorn` chalao to band rehta hai.
 
 ```bash
-CHATBOT_REVIEW_LOG=1 ./scripts/start.sh      # logging on karke start karo
+./scripts/start.sh                           # logging on rehti hai
 .venv/bin/python -m app.review               # missed sawaal, group karke, kitni baar
 .venv/bin/python -m app.review --recheck     # abhi ke code se dobara pucho, kaunsa ab theek hai
 .venv/bin/python -m app.review --days 7 --top 20
 .venv/bin/python -m app.review --export label.tsv   # label karne ke liye (training khud nahi hoti)
 .venv/bin/python -m app.review --clear       # sab delete
 ```
+
+### Chats se seekhna (aap approve karoge)
+
+```bash
+.venv/bin/python -m app.learn suggest   # missed sawaal + bot ka guess -> storage/review/candidates.tsv
+# file kholo, 'ok' column mein: y (guess sahi) ya sahi label (price, budget, cheapest, browse, other...)
+.venv/bin/python -m app.learn apply     # approved rows -> training -> retrain -> promote
+./scripts/start.sh                       # service restart (pehle pkill karo)
+```
+
+- Sirf sawaal ka **matlab** (label) seekha jaata hai. Facts (price, pack, policy) kabhi chat se nahi aate, wo sirf staging data se aate hain.
+- Bina `ok` ke kuch nahi seekhta. Private text (phone, email, instructions) hat jaata hai.
+- Naya model dev/test par purane se kharab ho to promote nahi hota aur training file wapas ho jaati hai. Purana model `storage/intent-v1.previous.json` mein bacha rehta hai.
 
 - Sirf **missed** sawaal save hote hain: kuch nahi mila (`no_answer`), ambiguous (`clarify`), data nahi hai (`unknown`, `missing_ingredients`, `unsupported`), order/offer maanga (`action`), conflict. Answers, replies, context, IP ya visitor ID kabhi save nahi hote.
 - Privacy filter jis sawaal ko block karta hai (email, phone, password, instructions) wo save hi nahi hota. Har sawaal 200 characters tak kata jaata hai, aur file 5000 lines par purani lines hata deti hai.

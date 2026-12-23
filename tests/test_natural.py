@@ -580,3 +580,12 @@ def test_typo_corrections_stay_unique_and_conservative():
     assert correct("frutis", vocab) == "frutis"  # not a plain typo
     assert correct("mangoes", vocab) == "mangoes"  # never guess a flavor form
     assert correct("fruit", vocab) == "fruit"
+
+
+def test_longer_words_accept_one_missing_or_wrong_letter():
+    from app.rag.query import correct
+
+    vocab = {"cupcake", "chocolate", "mango", "tango"}
+    assert correct("cupcak", vocab) == "cupcake"
+    assert correct("chocolste", vocab) == "chocolate"
+    assert correct("mangi", vocab) == "mangi"  # short: never guess

@@ -6,6 +6,9 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 log="$root/storage/chatbot-8010.log"
 port=8010
+# Local review log is on by default so real chats show where the bot fails (stays on this PC).
+# Turn off with: CHATBOT_REVIEW_LOG=0 ./scripts/start.sh
+export CHATBOT_REVIEW_LOG="${CHATBOT_REVIEW_LOG:-1}"
 
 if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
     echo "Starting Ollama..."

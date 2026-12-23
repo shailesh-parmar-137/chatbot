@@ -88,6 +88,15 @@ def correct(term, vocabulary):
     # One extra letter ("fruite" for "fruit") is also a plain typo.
     variants |= {term[:i] + term[i + 1 :] for i in range(len(term))}
     candidates = variants & vocabulary
+    if not candidates:
+        # A missing letter ("buttr", "cupcak"), or in longer words a wrong one.
+        letters = "abcdefghijklmnopqrstuvwxyz"
+        edits = {term[:i] + c + term[i:] for i in range(len(term) + 1) for c in letters}
+        if len(term) >= 6:
+            edits |= {
+                term[:i] + c + term[i + 1 :] for i in range(len(term)) for c in letters
+            }
+        candidates = edits & vocabulary
     return candidates.pop() if len(candidates) == 1 else term
 
 
