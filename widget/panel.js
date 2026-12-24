@@ -79,6 +79,35 @@ function localize(key) {
 let context;
 let actions = null;
 let pending = null;
+// The visible chat survives page changes in this tab only (sessionStorage), never longer.
+// Only the displayed texts are kept. Choice buttons, handles and private-looking text are not.
+const STORE = 'catalog.chat.' + (params.get('project') || '');
+function saveChat() {
+  try {
+    const items = Array.from(log.querySelectorAll('.bubble'))
+      .filter(item => !item.hidden && !item.redacted && item.id !== 'greeting' &&
+        !item.classList.contains('pending') && !item.querySelector('.actions'))
+      .map(item => [item.classList.contains('mine') ? 'mine' : '',
+        (item.fullText ?? item.innerText ?? item.textContent).trim()])
+      .filter(([, text]) => text);
+    const text = JSON.stringify(items.slice(-40));
+    if (text.length < 40000) sessionStorage.setItem(STORE, text);
+  } catch {}
+}
+function clearChat() {
+  try { sessionStorage.removeItem(STORE); } catch {}
+}
+function restoreChat() {
+  try {
+    const items = JSON.parse(sessionStorage.getItem(STORE) || '[]');
+    if (!Array.isArray(items) || !items.length) return;
+    greeting.className = 'bubble';
+    suggestions.hidden = true;
+    for (const [who, text] of items) {
+      if (typeof text === 'string' && text) bubble(text, who === 'mine' ? 'mine' : '');
+    }
+  } catch {}
+}
 function discardActions() {
   actions?.remove();
   actions = null;
@@ -89,6 +118,7 @@ function busy(value) {
 }
 function toggle(open, initial = false) {
   if (!open) {
+    if (!initial) clearChat();
     context = undefined;
     pending?.abort();
     pending = null;
@@ -153,6 +183,7 @@ language.onchange = () => {
   localize(preferred());
 };
 localize(preferred());
+restoreChat();
 toggle(params.has('open'), true);
 
 function bubble(message, who = '') {
@@ -274,6 +305,7 @@ async function ask(question, choice, display = question) {
     suggestions.hidden = true;
     greeting.className = 'bubble';
     bubble(text.hello + ' ' + intro.textContent);
+    saveChat();
     return;
   }
   busy(true);
@@ -359,6 +391,7 @@ async function ask(question, choice, display = question) {
       pending = null;
       reply.classList.remove('pending');
       busy(false);
+      saveChat();
       // Keep the beginning of long answers visible inside the chat frame.
       const overflow = log.scrollHeight - log.clientHeight;
       const start = reply.offsetTop - log.offsetTop - 10;

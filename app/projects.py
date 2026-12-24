@@ -1,12 +1,13 @@
 """Trusted deployment configuration. A browser can only confirm the selected ID."""
 
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.privacy import require_public
 
@@ -24,10 +25,40 @@ class Scope(Settings):
     project_id: Identifier
 
 
+OLLAMA_CHAT = {"llama3.2", "llama3.2:latest", "qwen3:4b"}
+MODEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+
+
 class Models(Settings):
-    provider: Literal["ollama"]
-    embedding: Literal["embeddinggemma"]
-    chat: Literal["llama3.2", "llama3.2:latest", "qwen3:4b"]
+    provider: Literal["ollama", "openai_compatible"]
+    embedding: str
+    chat: str
+    base_url: str | None = None
+
+    @model_validator(mode="after")
+    def approved(self):
+        if self.provider == "ollama":
+            if (
+                self.embedding != "embeddinggemma"
+                or self.chat not in OLLAMA_CHAT
+                or self.base_url is not None
+            ):
+                raise ValueError("Model is not approved")
+            return self
+        if not (MODEL_NAME.match(self.embedding) and MODEL_NAME.match(self.chat)):
+            raise ValueError("Invalid model name")
+        parts = urlsplit(self.base_url or "")
+        local = parts.hostname in {"127.0.0.1", "localhost", "::1"}
+        if (
+            parts.scheme not in ({"https", "http"} if local else {"https"})
+            or not parts.hostname
+            or parts.username
+            or parts.password
+            or parts.query
+            or parts.fragment
+        ):
+            raise ValueError("Invalid base URL")
+        return self
 
 
 Text = Annotated[str, Field(min_length=1, max_length=240, pattern=r"\S")]

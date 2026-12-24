@@ -510,3 +510,31 @@ CMS ka jo bhi text import hota hai (About, FAQs, Privacy, Terms, CSR, Campaigns,
 - Delivery, return, refund, offers aur discount ke sawaal kabhi kisi nazdeeki section se answer nahi hote. Unke pages CMS mein khaali hain.
 - Naya CMS content aane par `.venv/bin/python -m app.sync` chalao (staging se local copy). Koi sheet ya manual summary nahi chahiye.
 
+
+
+## Koi bhi AI provider (Ollama ya online API)
+
+Default mein local **Ollama** chalta hai, kuch set karne ki zaroorat nahi. Online API ke liye `.env` mein (ya Coolify ke environment mein) ye daalo. Template `.env.example` mein hai:
+
+```
+CHATBOT_PROVIDER=openai_compatible
+CHATBOT_BASE_URL=https://.../v1
+CHATBOT_CHAT_MODEL=...
+CHATBOT_EMBEDDING_MODEL=...
+CHATBOT_API_KEY=...        # sirf .env mein, kabhi chat ya code mein nahi
+```
+
+OpenAI, Gemini (OpenAI-compatible address), Groq, OpenRouter, vLLM, aur kisi aur server par Ollama (`/v1`) sab isi se chalte hain.
+
+**Provider badalne ka tareeka (ek baar):**
+1. `.env` mein upar ki settings daalo.
+2. Naye embeddings banao: `.venv/bin/python -m app.sync` (staging par).
+3. Classifier dobara train karo: `python -m app.train_intent`, phir `python -m app.train_intent --promote`.
+4. Service restart karo.
+
+Jab tak step 2-3 nahi hote, bot "unavailable" bolega, kyunki purane vectors naye model ke saath mel nahi khate.
+
+**Dhyan rakho:**
+- Online provider par visitor ke **sawaal us company ke server par jaate hain** (sirf wording aur sahi section chunne ke liye). Products ke facts abhi bhi sirf DB se aate hain, aur har jawab pehle ki tarah code se verify hota hai.
+- Online provider par background warm-up band rehta hai (wo har snapshot par saikdon calls karta hai). Chaho to `CHATBOT_WARMUP=1`.
+- Ye connector abhi tak **asli provider ke saath test nahi hua**. Tests sirf mock server se hain. Pehli baar apni key se ek chhota sa try karo (`quality` check) aur dekho.

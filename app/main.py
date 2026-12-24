@@ -18,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app import envfile
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
@@ -59,7 +60,11 @@ async def lifespan(app):
     except (ValueError, OSError):
         app.state.classifier = None
     stop = Event()
-    if os.environ.get("CHATBOT_WARMUP") != "0":
+    # A paid remote API is not called in the background unless CHATBOT_WARMUP=1.
+    envfile.load()
+    remote = os.environ.get("CHATBOT_PROVIDER", "ollama") != "ollama"
+    flag = os.environ.get("CHATBOT_WARMUP")
+    if (flag == "1") if remote else (flag != "0"):
         Thread(target=keep_wording_ready, args=(stop,), daemon=True).start()
     yield
     stop.set()

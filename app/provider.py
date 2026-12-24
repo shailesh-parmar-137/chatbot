@@ -1,8 +1,11 @@
+import os
 import re
 from typing import Protocol
 
+from app import envfile
 from app.projects import Models
 from app.providers.ollama import Ollama
+from app.providers.openai_compatible import OpenAICompatible
 
 
 class Embedder(Protocol):
@@ -35,7 +38,27 @@ def compatible(stored: str, current: str) -> bool:
     return stored == current
 
 
+def env_models(settings: Models) -> Models:
+    """CHATBOT_PROVIDER=openai_compatible switches every caller at once. Unset means unchanged."""
+    envfile.load()
+    if os.environ.get("CHATBOT_PROVIDER", "ollama") == "ollama":
+        return settings
+    if os.environ["CHATBOT_PROVIDER"] != "openai_compatible":
+        raise ValueError("Unsupported provider")
+    names = ("CHATBOT_BASE_URL", "CHATBOT_CHAT_MODEL", "CHATBOT_EMBEDDING_MODEL")
+    missing = [n for n in names if not os.environ.get(n)]
+    if missing:
+        raise ValueError("Set " + ", ".join(missing))
+    return Models(
+        provider="openai_compatible",
+        base_url=os.environ["CHATBOT_BASE_URL"],
+        chat=os.environ["CHATBOT_CHAT_MODEL"],
+        embedding=os.environ["CHATBOT_EMBEDDING_MODEL"],
+    )
+
+
 def provider_for(settings: Models) -> Provider:
+    settings = env_models(settings)
     if settings.provider == "ollama":
         return Ollama(settings)
-    raise ValueError("Unsupported local provider")
+    return OpenAICompatible(settings)
