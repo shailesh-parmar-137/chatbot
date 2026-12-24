@@ -281,6 +281,16 @@ def compare(report, previous):
 
 
 def main(argv=None):
+    from app.rag import retrieval
+
+    retrieval.DEGRADE = False  # report a search outage instead of answering around it
+    try:
+        return _main(argv)
+    finally:
+        retrieval.DEGRADE = True
+
+
+def _main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument(
         "--json", action="store_true", help="Emit a reusable JSON report."

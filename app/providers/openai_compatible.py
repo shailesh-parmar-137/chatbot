@@ -124,7 +124,9 @@ class OpenAICompatible(Ollama):
         return self._chat(payload)
 
     def _cache_key(self, text):
-        raw = "\0".join((self.embed_base, self.model, text))
+        # Case, spacing and trailing punctuation never change what a question means here.
+        plain = " ".join(text.casefold().split()).strip(" .?!।")
+        raw = "\0".join((self.embed_base, self.model, plain))
         return hashlib.sha256(raw.encode("utf-8")).digest()
 
     def _embed(self, payload):

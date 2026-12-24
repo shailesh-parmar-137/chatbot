@@ -7,6 +7,7 @@ from uuid import UUID
 from app.privacy import unsafe_request
 from app.projects import Project, Scope
 from app.provider import Embedder
+from app.providers import ModelUnavailable
 from app.rag.query import FILLER, correct, pack_key, parse, tokens
 
 
@@ -17,6 +18,10 @@ class CatalogIndex(Protocol):
     products: dict[str, dict[str, str]]
 
     def rank(self, vector: list[float]) -> list[tuple[dict[str, str], float]]: ...
+
+
+# The quality check turns this off so a search outage is reported, not hidden.
+DEGRADE = True
 
 
 @dataclass(frozen=True)
@@ -69,12 +74,24 @@ def retrieve(
     if not possible or (selected_slug is not None and selected_slug not in possible):
         return empty
 
-    vector = embedder.embed([" ".join(sorted(terms)) or f"{project.name} products"])[0]
-    eligible = [
-        p
-        for p, score in index.rank(vector)
-        if p["slug"] in possible and score >= project.min_similarity
-    ]
+    try:
+        vector = embedder.embed(
+            [" ".join(sorted(terms)) or f"{project.name} products"]
+        )[0]
+    except ModelUnavailable:
+        if not DEGRADE:
+            raise
+        # Search is down or rate limited. Words already named the product (every term is
+        # inside its name), so answer from them. Without any term there is nothing to go on.
+        if not terms:
+            raise
+        eligible = [p for p in index.products.values() if p["slug"] in possible]
+    else:
+        eligible = [
+            p
+            for p, score in index.rank(vector)
+            if p["slug"] in possible and score >= project.min_similarity
+        ]
     if not eligible:
         return empty
     # A weak runner-up must never turn an ambiguous fact into a single answer.

@@ -114,6 +114,11 @@ COPY = {
         "hinglish": 'Mere paas sales, popularity ya rating ka data nahi hai, isliye best nahi bata sakta. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
         "hi": 'मेरे पास बिक्री, लोकप्रियता या रेटिंग का डेटा नहीं है, इसलिए बेस्ट नहीं बता सकता। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
     },
+    "busy": {
+        "en": "The assistant is a little busy right now. Please ask again in a minute.",
+        "hinglish": "Assistant abhi thoda busy hai. Ek minute baad dobara poochhiye.",
+        "hi": "असिस्टेंट अभी थोड़ा व्यस्त है। कृपया एक मिनट बाद दोबारा पूछें।",
+    },
     "action": {
         "en": "I can't take orders, payments, offers or contact requests here. I can show {name} products, prices, pack sizes, nutrition labels and published pages.",
         "hinglish": "Main yahan order, payment, offer ya contact request handle nahi kar sakta. Main {name} ke products, prices, pack sizes, nutrition labels aur published pages dikha sakta hoon.",

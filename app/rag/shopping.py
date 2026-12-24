@@ -12,7 +12,7 @@ from app.rag.retrieval import Matches, retrieve
 MODIFIERS = set(
     """ek per each single one net total pouch piece bhai hota hoti hotey hote aata aati
 uska uski uske inse inme inmein inka inki unme inn unmein iska iski ye yeh woh wo these those it its that this
-konsa kaunsa konsi konse kaunsi kaunse kon si sa sabse sasta sasti cheapest least lowest expensive cheap kam
+konsa kaunsa konsi konse kaunsi kaunse kon si sa sabse sasta sasti cheapest least lowest expensive cheap chep cheep kam mahenga
 between beech range with their saath list most priciest costliest costly highest mehenga mehnga mahanga mehengi महंगा महंगी सबसे
 ab now instead alawa alava badle aur kuch other else another what about me
 under below within less than upto up to maximum max budget tak andar mere paas pas mujhe
@@ -33,12 +33,13 @@ CAP = re.compile(
 # An unambiguous superlative needs no classifier. compare() still checks every price.
 CHEAPEST = re.compile(
     r"\b(?:sabse\s+(?:sasta|sasti|cheap|kam\s+(?:price|daam|dam|rate|kimat|keemat))"
-    r"|sast[ai]|cheapest|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
+    r"|sast[ai]|cheap(?:est)?|ch[e]{1,2}p|inexpensive|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
     r"|सबसे\s+(?:सस्ता|सस्ती)|सबसे\s+कम\s+(?:कीमत|दाम)"
 )
 
 PRICIEST = re.compile(
     r"\b(?:sabse\s+(?:mehenga|mehnga|mahanga|mehengi|costly|expensive)"
+    r"|(?:mehenga|mehnga|mahanga|mehengi|mahenga|costly|priciest)\b"
     r"|most\s+expensive|priciest|costliest|highest\s+(?:price|priced|cost))\b"
     r"|सबसे\s+(?:महंगा|महंगी)"
 )
@@ -280,7 +281,8 @@ def interpret(question, index, project, provider, language, model, previous, sel
         and "pack" not in query.fields
         and (previous or requested or whole_catalog)
     ):
-        if previous:
+        # "of those" narrows to the last list. Naming a product word starts a new search.
+        if previous and not requested:
             slugs = [s for s in previous.slugs if s in slugs]
         return compare(
             index,

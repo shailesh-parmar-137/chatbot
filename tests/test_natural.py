@@ -607,3 +607,44 @@ def test_related_wording_does_not_hide_the_product(pilot):  # noqa: F811
         "give me strawberry cake realted price", "other", confidence=0.2
     )
     assert result["status"] == "answered" and "₹110" in result["answer"]
+
+
+def test_named_product_still_answers_when_search_is_down(pilot):  # noqa: F811
+    from app.providers import ModelUnavailable
+
+    pilot.provider.embed.side_effect = ModelUnavailable
+    result, _ = pilot.turn("Strawberry Cake price", None)
+    assert result["status"] == "answered" and "₹110" in result["answer"]
+
+
+def test_busy_provider_gives_a_retry_message_not_an_error(pilot, monkeypatch):  # noqa: F811
+    from app import chat
+    from app.providers import ModelUnavailable
+
+    def down(*args, **kwargs):
+        raise ModelUnavailable
+
+    monkeypatch.setattr(chat, "_ask", down)
+    for language, text in (("en", "busy"), ("hinglish", "busy"), ("hi", "व्यस्त")):
+        result = chat.ask(pilot.project, "Show me something", language)
+        assert result["status"] == "unavailable" and result["wording"] == "busy"
+        assert text in result["answer"] and not result["sources"]
+
+
+def test_bare_priciest_and_cheap_typos_are_recognised():
+    from app.rag.shopping import CHEAPEST, PRICIEST
+
+    for text in ("muje mehnga wala cake dikhao", "mehnga cake", "costly cake"):
+        assert PRICIEST.search(text)
+    for text in ("give me chep cake", "cheap cake", "sasta cake"):
+        assert CHEAPEST.search(text)
+
+
+def test_typo_in_grammar_word_is_corrected():
+    from app.projects import load_project
+    from app.rag.query import parse
+
+    project = load_project()
+    assert parse("give me gram of this porducts", project, "en").terms == parse(
+        "give me gram of this products", project, "en"
+    ).terms

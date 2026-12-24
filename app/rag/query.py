@@ -100,6 +100,9 @@ def correct(term, vocabulary):
     return candidates.pop() if len(candidates) == 1 else term
 
 
+GRAMMAR = {w for w in CATALOG | REFERENCE | set().union(*FIELDS.values()) if len(w) >= 5}
+
+
 @dataclass(frozen=True)
 class Query:
     language: str
@@ -114,6 +117,8 @@ def parse(question: str, project: Project, language: str) -> Query:
     text = question.lower().translate(DIGITS)
     sizes = list(SIZE.finditer(text))
     words = tokens(SIZE.sub(" ", text), project.aliases)
+    # Typos in the plain grammar words ("porducts") never name a product.
+    words = {correct(word, GRAMMAR) for word in words}
     if language == "auto":
         if re.search(r"[\u0900-\u097f]", question):
             language = "hi"

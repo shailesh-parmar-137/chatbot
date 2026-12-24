@@ -221,13 +221,16 @@ def chat(request: Request, query: Query):
                     options["classifier"] = classifier
                 if query.context:
                     prior = threads.get(query.context, profile)
-                    if (
+                    if query.choice and (
                         not classifier
                         or not prior
-                        or (query.choice and query.choice.slug not in prior.slugs)
+                        or query.choice.slug not in prior.slugs
                     ):
                         raise ExpiredChoice("Expired context")
-                    options["previous"] = prior
+                    # A plain question with an old handle (server restarted, timed out)
+                    # is simply answered as a new question.
+                    if prior and classifier:
+                        options["previous"] = prior
                 if query.choice:
                     options.update(
                         selected_slug=query.choice.slug,
@@ -299,6 +302,21 @@ def chat(request: Request, query: Query):
             raise HTTPException(503, "Catalog temporarily unavailable.") from None
 
 
+def site_url() -> str:
+    """The public website, used only to build links to its own pages. Empty = no links."""
+    envfile.load()
+    value = os.environ.get("CHATBOT_SITE_URL", "").strip().rstrip("/")
+    parts = urlsplit(value)
+    local = parts.hostname in {"127.0.0.1", "localhost"}
+    ok = (
+        parts.scheme in ({"http", "https"} if local else {"https"})
+        and parts.hostname
+        and not (parts.username or parts.password or parts.path or parts.query)
+        and not parts.fragment
+    )
+    return escape(value) if ok else ""
+
+
 def page(filename: str, profile: Profile):
     project = profile.project
     suggestions = project.suggestions if project.show_suggestions else []
@@ -322,6 +340,7 @@ def page(filename: str, profile: Profile):
             else "",
             project_id=project.scope.project_id,
             revision=profile.revision,
+            site_url=site_url(),
         )
     )
 

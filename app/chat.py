@@ -9,7 +9,7 @@ from app.database import session
 from app.privacy import action_only
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
-from app.providers import ReindexRequired
+from app.providers import ModelUnavailable, ReindexRequired
 from app.rag.answers import refused, render, verify_citations
 from app.rag.categories import category_answer, category_listing
 from app.rag.compare import compare_answer
@@ -74,7 +74,26 @@ def answer(
     return render(matches, provider, index, project)
 
 
-def ask(
+def ask(project, question, language, **kwargs):
+    """Answer one question. A busy AI provider gives a plain retry message, never an error page."""
+    try:
+        return _ask(project, question, language, **kwargs)
+    except ModelUnavailable:
+        with session(project.scope) as conn:
+            snapshot = store.active(conn, project.scope)
+        if not snapshot:
+            raise
+        lang = parse(question, project, language).language
+        if project.scope == WINKIES:
+            copy = dialogue.COPY["busy"].get(lang) or dialogue.COPY["busy"]["en"]
+            return refused(lang, snapshot) | {
+                "wording": "busy",
+                "answer": copy.format(name=project.name),
+            }
+        raise
+
+
+def _ask(
     project: Project,
     question: str,
     language: str,

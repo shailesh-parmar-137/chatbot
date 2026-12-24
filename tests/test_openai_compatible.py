@@ -352,3 +352,11 @@ def test_cache_is_bounded_hashed_and_model_specific(monkeypatch, fresh_cache):
     other.transport = made.transport
     other.embed(["d"])
     assert len(calls) == 6  # another model never reuses this vector
+
+
+def test_case_spacing_and_trailing_punctuation_share_one_cache_entry(monkeypatch):
+    made, calls = counting(monkeypatch)
+    made.embed(["Tea Cake  price?"])
+    made.embed(["tea cake price"])
+    made.embed(["tea cake price!"])
+    assert len(calls) == 1

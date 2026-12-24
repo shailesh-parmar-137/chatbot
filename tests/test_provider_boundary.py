@@ -118,8 +118,9 @@ def test_transport_failure_has_no_fallback_provider(pilot, monkeypatch):  # noqa
         return broken
 
     monkeypatch.setattr("app.chat.provider_for", choose)
-    with pytest.raises(ModelUnavailable):
-        ask(pilot.project, "Choco Slice price", "en")
+    # A named product is still answered from the saved catalog, never from another model.
+    result = ask(pilot.project, "Choco Slice price", "en")
+    assert result["status"] == "answered" and "₹45" in result["answer"]
     # One provider per request, no retry and no second implementation.
     assert attempts == [1]
     use(pilot, monkeypatch, Alpha())

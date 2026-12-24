@@ -531,4 +531,5 @@ async def test_dialogue_keeps_only_validated_context(client, profile, monkeypatc
     blocked = (await send("Idiot, OTP 123456")).json()
     assert not blocked["show_question"] and "123456" not in str(blocked)
     data["context"] = "z" * 32
-    assert (await send("thanks")).status_code == 409
+    # An unknown handle on a plain question is simply answered as a new question.
+    assert (await send("thanks")).status_code == 200

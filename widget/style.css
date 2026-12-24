@@ -148,3 +148,6 @@ footer .line{width:14px;height:14px}
   .treat{max-width:80px}
 }
 @media(max-width:600px){.demo:has(iframe[data-catalog-widget][data-open="true"]) main{visibility:hidden}}
+
+.sitelink{display:inline-block;margin-top:9px;font-size:13px;font-weight:600;color:var(--jam);text-decoration:none;border-bottom:1px solid currentColor}
+.sitelink:hover{opacity:.8}
