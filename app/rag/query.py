@@ -100,7 +100,9 @@ def correct(term, vocabulary):
     return candidates.pop() if len(candidates) == 1 else term
 
 
-GRAMMAR = {w for w in CATALOG | REFERENCE | set().union(*FIELDS.values()) if len(w) >= 5}
+GRAMMAR = {
+    w for w in CATALOG | REFERENCE | set().union(*FIELDS.values()) if len(w) >= 5
+}
 
 
 @dataclass(frozen=True)

@@ -74,3 +74,11 @@ def test_only_stage_media_over_https_without_redirects():
         with pytest.raises(httpx.HTTPStatusError):
             get(root + "redirect.png")
         assert len(urls) == 2
+
+
+def test_nutrient_word_typo_is_corrected():
+    from app.rag.nutrition import ATTRIBUTES, NUTRIENT_WORDS
+    from app.rag.query import correct
+
+    assert correct("cholestreol", NUTRIENT_WORDS) == "cholesterol"
+    assert "cholesterol" in ATTRIBUTES

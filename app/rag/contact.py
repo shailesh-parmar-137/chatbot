@@ -2,6 +2,7 @@
 
 import re
 
+from app.labels import source as source_label
 from app.privacy import normalized
 from app.projects import WINKIES
 from app.rag.answers import refused
@@ -126,7 +127,7 @@ def contact_answer(question, index, project, language):
         "citations": [
             source
             | {
-                "source": project.name + " · Staging website",
+                "source": source_label(project.name, "website"),
                 "project_id": project.scope.project_id,
                 "snapshot_id": str(index.snapshot_id),
                 "synced_at": index.synced_at,

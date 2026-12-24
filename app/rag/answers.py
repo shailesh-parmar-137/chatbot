@@ -3,6 +3,7 @@
 import re
 
 from app.knowledge.passages import BOUNDARY, MAX_SENTENCES
+from app.labels import source as source_label
 from app.privacy import unsafe_text
 from app.projects import Project
 from app.provider import Selector
@@ -116,7 +117,7 @@ def verify_citations(result, index: CatalogIndex, project: Project):
             not record
             or index.scope != project.scope
             or citation["project_id"] != project.scope.project_id
-            or citation["source"] != f"{project.name} · Staging catalog"
+            or citation["source"] != source_label(project.name, "catalog")
             or citation["slug"] != record["slug"]
             or citation["name"] != record["name"]
             or source["name"] != record["name"]
@@ -162,7 +163,7 @@ def render(
             "sources": [{"name": p["name"], "slug": p["slug"]} for p in docs],
             "citations": [
                 {
-                    "source": f"{project.name} · Staging catalog",
+                    "source": source_label(project.name, "catalog"),
                     "project_id": project.scope.project_id,
                     "name": p["name"],
                     "slug": p["slug"],

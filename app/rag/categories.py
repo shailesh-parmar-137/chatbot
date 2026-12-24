@@ -3,6 +3,7 @@
 import re
 from difflib import SequenceMatcher
 
+from app.labels import source as source_label
 from app.privacy import normalized
 from app.projects import WINKIES
 from app.rag.answers import refused, render
@@ -81,7 +82,7 @@ def category_answer(question, index, project, language):
         "citations": [
             source
             | {
-                "source": project.name + " · Staging catalog",
+                "source": source_label(project.name, "catalog"),
                 "project_id": project.scope.project_id,
                 "snapshot_id": str(index.snapshot_id),
                 "synced_at": index.synced_at,
@@ -94,7 +95,7 @@ def category_answer(question, index, project, language):
 
 
 LISTING = re.compile(
-    r"\b(?:show|list|display|give|see|dikhao|dikhaiye|batao|bataiye|all|saare|sare|sabhi|which|what|konse|kaunse|"
+    r"\b(?:show|list|display|give|see|dikhao|dikhaiye|batao|bataiye|bare|baare|about|tell|details?|info|information|all|saare|sare|sabhi|which|what|konse|kaunse|"
     r"options?|available|have|hain|hai|me|mein|ke|ki|ka|the|your|our|do|you|products?|items?|"
     r"under|in|of|from|winkies)\b|दिखाओ|सभी|सारे|के|में",
     re.I,
@@ -141,8 +142,12 @@ def category_listing(question, index, project, provider, language):
         return None
     for name, slugs in groups.items():
         wanted = [stem(w) for w in re.findall(r"[a-z]+", name.casefold())]
-        if len(wanted) == len(rest_words) and all(
-            close(a, b) for a, b in zip(rest_words, wanted)
+        # "enrobed cake" asks for the category "Enrobed": a spare "cake" is harmless.
+        typed = rest_words
+        if "cake" not in wanted and "cake" in typed and len(typed) > 1:
+            typed = [w for w in typed if w != "cake"]
+        if len(wanted) == len(typed) and all(
+            close(a, b) for a, b in zip(typed, wanted)
         ):
             query = parse(question, project, language)
             docs = [index.products[s] for s in slugs]

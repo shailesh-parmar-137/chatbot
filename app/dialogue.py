@@ -17,11 +17,11 @@ RUDE = (
     r"bakwa+s mat (?:kar|karo)|(?:tum|tu) kuch (?:bhi )?nahi (?:ja+n(?:ta|te)|samajht[ae])"
     r"|(?:tumne |tune )?galat jawab diya|(?:your |the )?answer (?:was|is) wrong"
     r"|(?:you |tum |tu )?shit|"
-    r"(?:(?:tu|tum|aap|ye|you(?:'re| are)?|तुम|तू|आप) )?"
+    r"(?:(?:tu|tum|aap|ye|you(?:'re| are)?|तुम|तू|आप|winkies|(?:ye |is )?(?:chat)?bot)(?: (?:to|toh))? )?"
     r"(?:(?:ek|an?|bilkul|bahut|so|such a|really|बहुत) )?"
     rf"(?:{HINDI_ADDRESS}|idiot|stupid|dumb|useless|moron|asshole|bitch|rubbish|"
     r"bakwa+s|bekaa?r|faltu|ghatiya|बकवास|बेकार)(?: (?:bot|chatbot|ai))?"
-    r"(?: (?:hai|ho|hain|h|है|हो|हैं)(?: (?:kya|क्या|tum|tu|तुम|तू))?)?"
+    r"(?: (?:hai|hia|hae|he|ho|hain|h|है|हो|हैं)(?: (?:kya|क्या|tum|tu|तुम|तू))?)?"
     r"|fuck (?:you|off)|shut up|wtf|you suck"
     r"|(?:tumhe|tujhe|aapko) kuch (?:bhi )?nahi (?:aata|pata)"
 )
@@ -53,6 +53,8 @@ OTHER_TOPIC = re.compile(
 # Winkies questions the saved catalog cannot answer. Say so instead of redirecting.
 UNSUPPORTED = re.compile(
     r"\b(?:best[ -]?sell(?:ing|ers?)|top[ -]?sell(?:ing|ers?)|most (?:popular|sold|ordered|selling)"
+    r"|(?:most|top|highest|best|sabse (?:zyada|jyada))[ -]?(?:reviews?|reviewed|rated|ratings?)"
+    r"|\b(?:reviews?|ratings?|rated|stars?)\b(?! (?:of|for) (?:the )?(?:website|site))"
     r"|trending|recommend(?:ation)?s?|suggest(?:ion)?s?|sabse (?:achh?a|acha|badhiya|best)"
     r"|(?:which|what|konsa|konsi|kaunsa|kaunsi|kon (?:sa|si))\b[^?]*\bbest\b(?! before)"
     r"|\bbest (?:cake|product|one|wala|choice)|sabse (?:zyada|jyada) (?:bikta|bikne|bikti|popular)|sabse popular)\b"
@@ -145,6 +147,27 @@ COPY = {
 SPLIT_WORDS = re.compile(r"\bcup\s+cakes?\b", re.I)
 
 
+# Any abuse or adult word, anywhere in the message. The word is dropped; if nothing
+# about Winkies is left, the visitor gets a calm, polite reply instead of a search miss.
+PROFANITY = re.compile(
+    r"\b(?:ch[uo]+i?t(?:iy[ae]|ye|ia|iya)|madarchod|m[a]?derchod|bhen ?chod|behen ?chod|bhosdi(?:ke|wale)?|"
+    r"gandu|gaand|lund|lauda|laude|randi|harami(?:khor)?|kamine?|kamina|kutt[aei]+|kuttiya|saal[ae]|sala|"
+    r"fuck(?:ing|er|ed)?|fck|f\*+k|shit|bitch|bastard|asshole|dick|cock|pussy|slut|whore|mf|"
+    r"porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|"
+    r"idiot|stupid|dumb|moron|bewakoo?f|bewakuf|gadha|nalayak|pagal|ullu)\b|चूतिया|मादरचोद|बेवकूफ|गधा|कमीना|हरामी",
+    re.I,
+)
+# Adult requests get the polite reply even when other words are present.
+ADULT = re.compile(
+    r"\b(?:porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|pussy|dick|cock|lund|lauda|randi)\b",
+    re.I,
+)
+FILLER_ONLY = set(
+    "winkies bot chatbot ai tum tu tumhara tera ye yeh is you your are r a an the to toh hai hia hae he ho hain h "
+    "sale sali हो तुम तू आप है हैं बहुत एक क्या भाई यार so very bahut bilkul ek kya na bhai yaar re abe oye aap tum sab sabhi ka ki ke me mein se".split()
+)
+
+
 def prepare(question, project, language):
     text = SPLIT_WORDS.sub("cupcake", normalized(question))
     lang = parse(text, project, language).language
@@ -155,6 +178,18 @@ def prepare(question, project, language):
         and HINGLISH_CUE.search(text)
     ):
         lang = "hinglish"
+    scrubbed = " ".join(PROFANITY.sub(" ", text).split())
+    if ADULT.search(text):
+        return text, lang, "feedback"
+    if scrubbed != " ".join(text.split()):
+        leftover = [
+            w
+            for w in re.findall(r"[^\s,.!?।]+", scrubbed.lower())
+            if w not in FILLER_ONLY
+        ]
+        if not leftover:
+            return text, lang, "feedback"
+        text = scrubbed
     if OTHER_TOPIC.search(text):
         return text, lang, "scope"
     if UNSUPPORTED.search(text):

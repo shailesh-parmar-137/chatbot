@@ -200,3 +200,11 @@ def test_ollama_output_must_only_contain_one_valid_index(content, monkeypatch):
     )
     with pytest.raises(ModelUnavailable):
         provider.select("Vanilla details", ["An approved sentence."])
+
+
+def test_stage_label_can_be_dropped_for_live(monkeypatch):
+    from app import labels
+
+    assert labels.source("Winkies", "catalog") == "Winkies · Staging catalog"
+    monkeypatch.setattr(labels, "STAGE", "")
+    assert labels.source("Winkies", "nutrition label") == "Winkies · Nutrition label"

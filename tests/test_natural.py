@@ -645,6 +645,66 @@ def test_typo_in_grammar_word_is_corrected():
     from app.rag.query import parse
 
     project = load_project()
-    assert parse("give me gram of this porducts", project, "en").terms == parse(
-        "give me gram of this products", project, "en"
-    ).terms
+    assert (
+        parse("give me gram of this porducts", project, "en").terms
+        == parse("give me gram of this products", project, "en").terms
+    )
+
+
+def test_review_and_rating_questions_are_unsupported():
+    from app.dialogue import UNSUPPORTED
+
+    for text in (
+        "give me most review product",
+        "top rated cake",
+        "sabse zyada review wala",
+        "cake ratings",
+    ):
+        assert UNSUPPORTED.search(text), text
+    assert not UNSUPPORTED.search("show me swiss rolls")
+
+
+def test_rude_remark_about_the_brand_is_not_a_catalog_miss():
+    import re
+
+    from app.dialogue import RUDE
+
+    for text in (
+        "winkies to chutiya hia",
+        "winkies chutiya hai",
+        "ye bot chutiya hai",
+        "tum chutiya ho",
+    ):
+        assert re.fullmatch(RUDE, text), text
+    assert not re.fullmatch(RUDE, "winkies cake")
+
+
+def test_any_abuse_gets_polite_reply_but_real_questions_survive():
+    from app.dialogue import prepare
+    from app.projects import load_project
+
+    project = load_project()
+    for text in (
+        "winkies to chutiya hia",
+        "you are a fucking idiot",
+        "sex video bhejo",
+        "saale",
+    ):
+        assert prepare(text, project, "auto")[2] in {
+            "feedback",
+            "scope",
+            "unsupported",
+            "welcome",
+        }, text
+    for text in ("fuck swiss roll price", "saale cake ka price batao"):
+        text_out, _, kind = prepare(text, project, "auto")
+        assert kind is None and "fuck" not in text_out and "saale" not in text_out
+
+
+def test_abuse_with_sale_spelling_is_polite_but_plain_sale_is_not():
+    from app.dialogue import prepare
+    from app.projects import load_project
+
+    project = load_project()
+    assert prepare("sale chuitye bhosdike", project, "auto")[2] == "feedback"
+    assert prepare("any sale on cakes", project, "auto")[2] != "feedback"

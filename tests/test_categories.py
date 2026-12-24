@@ -98,3 +98,9 @@ def test_category_typos_need_a_long_close_match(typed, real, expected):
     from app.rag.categories import close
 
     assert close(typed, real) is expected
+
+
+def test_category_with_spare_cake_word_and_about_phrase():
+    from app.rag.categories import LISTING
+
+    assert LISTING.sub(" ", "enrobed cake ke bare me batao").split() == ["enrobed", "cake"]

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from uuid import UUID
 
+from app.labels import source as source_label
 from app.projects import Scope
 
 
@@ -61,7 +62,7 @@ class Conversations:
             else "catalog"
         )
         if not all(
-            c["source"] == f"{profile.project.name} · Staging {label}"
+            c["source"] == source_label(profile.project.name, label)
             for c in result["citations"]
         ):
             return

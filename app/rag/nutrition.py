@@ -1,9 +1,10 @@
 """Resolve a nutrition question to one reviewed product label in this snapshot."""
 
 from app.knowledge.nutrition import HEADING, SUFFIX, unpack
+from app.labels import source as source_label
 from app.projects import WINKIES
 from app.rag.answers import refused, render
-from app.rag.query import DIGITS, REFERENCE, SIZE, parse, tokens
+from app.rag.query import DIGITS, REFERENCE, SIZE, correct, parse, tokens
 from app.rag.retrieval import Matches, retrieve
 
 NUTRIENTS = {
@@ -23,11 +24,15 @@ NUTRIENTS = {
 TOPIC = set(
     "nutrition nutritional nutritions nutrient nutrients पोषण न्यूट्रिशन पौष्टिक".split()
 )
+NUTRIENT_WORDS = {
+    w for t in NUTRIENTS.values() for w in t.split() if len(w) >= 5 and w.isascii()
+}
 ATTRIBUTES = TOPIC.union(*(terms.split() for terms in NUTRIENTS.values()))
 QUALIFIERS = set(
     "label table chart facts values value per contains contain has there total added trans saturated and कितना कितनी और प्रति पोषक तत्व".split()
 )
 
+_LIVE = not __import__("app.labels", fromlist=["STAGE"]).STAGE
 INTRO = {
     "en": "The staging label for {name} lists these approximate values per 100 g.",
     "hinglish": "{name} ke staging label par har 100 g ke liye ye approximate values hain.",
@@ -38,6 +43,17 @@ WARNING = {
     "hinglish": "Staging mein ek aur product par yahi label hai. Apne pack ka label zaroor check karein.",
     "hi": "स्टेजिंग में एक और प्रोडक्ट पर यही लेबल है। अपने पैक का लेबल ज़रूर जाँचें।",
 }
+if _LIVE:
+    INTRO = {
+        "en": "The label for {name} lists these approximate values per 100 g.",
+        "hinglish": "{name} ke label par har 100 g ke liye ye approximate values hain.",
+        "hi": "{name} के लेबल पर प्रति 100 ग्राम के अनुमानित मान ये हैं।",
+    }
+    WARNING = {
+        "en": "Another product has the same label. Please check your pack to confirm.",
+        "hinglish": "Ek aur product par yahi label hai. Apne pack ka label zaroor check karein.",
+        "hi": "एक और प्रोडक्ट पर यही लेबल है। अपने पैक का लेबल ज़रूर जाँचें।",
+    }
 MISSING = {
     "en": "I couldn't confirm those nutrition details for this product. Please check the label on your pack.",
     "hinglish": "Is product ki ye nutrition details confirm nahi ho paayi. Apne pack ka label check karein.",
@@ -51,11 +67,18 @@ WHICH = {
 
 
 def nutrition_answer(question, index, project, provider, language, previous, selected):
-    words = tokens(question, project.aliases)
+    # "cholestreol" is still cholesterol: fix typos of nutrient words only.
+    words = {correct(w, NUTRIENT_WORDS) for w in tokens(question, project.aliases)}
     if not words & ATTRIBUTES or project.scope != WINKIES or index.scope != WINKIES:
         return None
     query = parse(question, project, language)
-    names = query.terms - ATTRIBUTES - REFERENCE - QUALIFIERS - {"serving", "piece"}
+    names = (
+        {correct(t, NUTRIENT_WORDS) for t in query.terms}
+        - ATTRIBUTES
+        - REFERENCE
+        - QUALIFIERS
+        - {"serving", "piece"}
+    )
     # Preserve general FAQs about fats and oils, which are not product labels.
     if "oils" in words and "fats" in words and not previous and not words & TOPIC:
         return None
@@ -166,7 +189,7 @@ def nutrition_answer(question, index, project, provider, language, previous, sel
         "citations": [
             source
             | {
-                "source": project.name + " · Staging nutrition label",
+                "source": source_label(project.name, "nutrition label"),
                 "project_id": project.scope.project_id,
                 "snapshot_id": str(index.snapshot_id),
                 "synced_at": index.synced_at,
