@@ -10,7 +10,40 @@ from app.provider import provider_for
 from app.providers import ModelUnavailable
 
 
+def list_models():
+    """Model names this key can use (chat endpoint). Nothing is sent but the key, as a header."""
+    import os
+
+    import httpx
+
+    from app import envfile
+
+    envfile.load()
+    base = os.environ.get("CHATBOT_BASE_URL", "").rstrip("/")
+    key = os.environ.get("CHATBOT_API_KEY", "")
+    if not base or not key:
+        print("CHATBOT_BASE_URL aur CHATBOT_API_KEY .env mein set karo.")
+        return 1
+    try:
+        response = httpx.get(
+            base + "/models",
+            headers={"Authorization": "Bearer " + key},
+            timeout=30,
+            trust_env=False,
+            follow_redirects=False,
+        )
+        response.raise_for_status()
+        names = sorted(m["id"].removeprefix("models/") for m in response.json()["data"])
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as error:
+        print("Model list nahi mili:", type(error).__name__)
+        return 1
+    print("\n".join(names))
+    return 0
+
+
 def main():
+    if "--models" in sys.argv[1:]:
+        return list_models()
     project = load_project()
     try:
         provider = provider_for(project.models)

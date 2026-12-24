@@ -27,6 +27,8 @@ class OpenAICompatible(Ollama):
     # Tests inject httpx.MockTransport here. Production leaves it None.
     transport = None
     last_error = ""
+    patient = True  # False in the live service: never sleep through a rate limit
+    spike_wait = 1
     backoff = 20  # seconds between retries after a 429 (embeddings only)
 
     def __init__(self, models: Models):
@@ -36,20 +38,28 @@ class OpenAICompatible(Ollama):
         self.chat = approved.chat
         self.model = approved.embedding
         self.base = approved.base_url.rstrip("/")
+        self.embed_base = (approved.embedding_base_url or approved.base_url).rstrip("/")
         self._versions = {}
 
     @property
     def host(self):
-        parts = urlsplit(self.base)
-        return parts.netloc
+        return urlsplit(self.base).netloc
 
-    def _post(self, path, body, retries=0):
+    @property
+    def embed_host(self):
+        return urlsplit(self.embed_base).netloc
+
+    def _post(self, path, body, retries=0, spikes=2, embedding=False):
         self.last_error = ""
         headers = {"Content-Type": "application/json"}
+        base = self.embed_base if embedding else self.base
         key = os.environ.get("CHATBOT_API_KEY", "")
+        if embedding and self.embed_base != self.base:
+            # A separate embedding endpoint has its own key. Never send one vendor's key to another.
+            key = os.environ.get("CHATBOT_EMBEDDING_API_KEY", "")
         if key:
             headers["Authorization"] = "Bearer " + key
-        elif urlsplit(self.base).hostname not in LOCAL_HOSTS:
+        elif urlsplit(base).hostname not in LOCAL_HOSTS:
             raise ModelUnavailable
         try:
             with httpx.Client(
@@ -58,7 +68,7 @@ class OpenAICompatible(Ollama):
                 trust_env=False,
                 follow_redirects=False,
             ) as client:
-                response = client.post(self.base + path, json=body, headers=headers)
+                response = client.post(base + path, json=body, headers=headers)
             if response.status_code == 400:
                 self.last_error = "HTTP 400: " + response.text[:1200]
                 return None
@@ -66,10 +76,14 @@ class OpenAICompatible(Ollama):
                 self.last_error = (
                     f"HTTP {response.status_code}: " + response.text[:1200]
                 )
-            if response.status_code == 429 and retries:
-                # Rate limited. Offline work (sync, training) waits; live chat never does.
+            if response.status_code == 429 and retries and self.patient:
+                # Rate limited. Offline work (sync, training) waits; the live service never does.
                 time.sleep(self.backoff)
-                return self._post(path, body, retries - 1)
+                return self._post(path, body, retries - 1, spikes, embedding)
+            if response.status_code in {500, 502, 503, 504} and spikes:
+                # A short demand spike on the provider's side. Try again quickly.
+                time.sleep(self.spike_wait)
+                return self._post(path, body, retries, spikes - 1, embedding)
             response.raise_for_status()
             data = response.json()
         except (httpx.HTTPError, ValueError, RecursionError) as error:
@@ -85,7 +99,7 @@ class OpenAICompatible(Ollama):
 
     @property
     def identity(self):
-        return f"openai_compatible/embedding/{self.model}@{self.host}"
+        return f"openai_compatible/embedding/{self.model}@{self.embed_host}"
 
     @property
     def answer_identity(self):
@@ -102,7 +116,10 @@ class OpenAICompatible(Ollama):
         for start in range(0, len(texts), EMBED_BATCH):
             batch = texts[start : start + EMBED_BATCH]
             data = self._post(
-                "/embeddings", {"model": self.model, "input": batch}, retries=10
+                "/embeddings",
+                {"model": self.model, "input": batch},
+                retries=10,
+                embedding=True,
             )
             rows = data.get("data") if data else None
             if not isinstance(rows, list) or len(rows) != len(batch):

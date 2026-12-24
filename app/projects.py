@@ -34,6 +34,8 @@ class Models(Settings):
     embedding: str
     chat: str
     base_url: str | None = None
+    # Optional second endpoint for embeddings, e.g. chat on Grok/Groq and search on Gemini.
+    embedding_base_url: str | None = None
 
     @model_validator(mode="after")
     def approved(self):
@@ -42,22 +44,27 @@ class Models(Settings):
                 self.embedding != "embeddinggemma"
                 or self.chat not in OLLAMA_CHAT
                 or self.base_url is not None
+                or self.embedding_base_url is not None
             ):
                 raise ValueError("Model is not approved")
             return self
         if not (MODEL_NAME.match(self.embedding) and MODEL_NAME.match(self.chat)):
             raise ValueError("Invalid model name")
-        parts = urlsplit(self.base_url or "")
-        local = parts.hostname in {"127.0.0.1", "localhost", "::1"}
-        if (
-            parts.scheme not in ({"https", "http"} if local else {"https"})
-            or not parts.hostname
-            or parts.username
-            or parts.password
-            or parts.query
-            or parts.fragment
+        for url in (
+            self.base_url or "",
+            self.embedding_base_url or self.base_url or "",
         ):
-            raise ValueError("Invalid base URL")
+            parts = urlsplit(url)
+            local = parts.hostname in {"127.0.0.1", "localhost", "::1"}
+            if (
+                parts.scheme not in ({"https", "http"} if local else {"https"})
+                or not parts.hostname
+                or parts.username
+                or parts.password
+                or parts.query
+                or parts.fragment
+            ):
+                raise ValueError("Invalid base URL")
         return self
 
 

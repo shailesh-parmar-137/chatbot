@@ -54,6 +54,7 @@ def env_models(settings: Models) -> Models:
         base_url=os.environ["CHATBOT_BASE_URL"],
         chat=os.environ["CHATBOT_CHAT_MODEL"],
         embedding=os.environ["CHATBOT_EMBEDDING_MODEL"],
+        embedding_base_url=os.environ.get("CHATBOT_EMBEDDING_BASE_URL") or None,
     )
 
 

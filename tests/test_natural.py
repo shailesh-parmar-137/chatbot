@@ -600,3 +600,10 @@ def test_how_to_buy_is_informational_not_an_action(question):
 
     assert not unsafe_request(question)
     assert unsafe_request("mujhe order karna hai")
+
+
+def test_related_wording_does_not_hide_the_product(pilot):  # noqa: F811
+    result, _ = pilot.turn(
+        "give me strawberry cake realted price", "other", confidence=0.2
+    )
+    assert result["status"] == "answered" and "₹110" in result["answer"]

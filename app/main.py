@@ -26,6 +26,7 @@ from app.conversation import Conversations
 from app.database import session
 from app.intent import load as load_intent
 from app.privacy import action_only
+from app.providers.openai_compatible import OpenAICompatible
 from app.rag.query import HINGLISH
 from app.rag.site import permitted
 from app.review import record as record_review
@@ -62,6 +63,7 @@ async def lifespan(app):
     stop = Event()
     # A paid remote API is not called in the background unless CHATBOT_WARMUP=1.
     envfile.load()
+    OpenAICompatible.patient = False
     remote = os.environ.get("CHATBOT_PROVIDER", "ollama") != "ollama"
     flag = os.environ.get("CHATBOT_WARMUP")
     if (flag == "1") if remote else (flag != "0"):

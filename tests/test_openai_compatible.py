@@ -227,8 +227,73 @@ def test_embeddings_wait_out_a_rate_limit_but_chat_does_not(monkeypatch):
         return httpx.Response(429, json={"error": "slow down"})
 
     made = provider(handler, monkeypatch)
+    monkeypatch.setattr(OpenAICompatible, "patient", True)
     assert made.embed(["a"]) == [[1.0, 0.0]] and len(waits) == 2
     calls["n"] = 0
     with pytest.raises(ModelUnavailable):
         made.choose_section("q", ["a"])
     assert len(waits) == 2  # chat did not wait
+
+
+def test_live_service_never_sleeps_through_a_rate_limit(monkeypatch):
+    waits = []
+    monkeypatch.setattr("app.providers.openai_compatible.time.sleep", waits.append)
+    monkeypatch.setattr(OpenAICompatible, "patient", False)
+    made = provider(lambda r: httpx.Response(429, json={"error": "slow"}), monkeypatch)
+    with pytest.raises(ModelUnavailable):
+        made.embed(["a"])
+    assert waits == []
+
+
+def test_a_short_provider_spike_is_retried_quickly(monkeypatch):
+    waits = []
+    monkeypatch.setattr("app.providers.openai_compatible.time.sleep", waits.append)
+    calls = {"n": 0}
+
+    def handler(request):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            return httpx.Response(503, json={"error": "high demand"})
+        return httpx.Response(200, json=completion('{"index": 0}'))
+
+    assert provider(handler, monkeypatch).choose_faq("q", ["a"]) == 0
+    assert waits == [1, 1]
+
+
+def test_chat_and_embeddings_can_use_two_vendors_with_their_own_keys(monkeypatch):
+    seen = []
+
+    def handler(request):
+        seen.append((request.url.host, request.headers["authorization"]))
+        if request.url.path.endswith("/embeddings"):
+            return httpx.Response(200, json={"data": [{"embedding": [1.0, 0.0]}]})
+        return httpx.Response(200, json=completion('{"index": 0}'))
+
+    monkeypatch.setenv("CHATBOT_API_KEY", "chat-key")
+    monkeypatch.setenv("CHATBOT_EMBEDDING_API_KEY", "embed-key")
+    made = OpenAICompatible(
+        models(
+            base_url="https://chat.example.com/v1",
+            embedding_base_url="https://embed.example.com/v1",
+        )
+    )
+    made.transport = httpx.MockTransport(handler)
+    made.embed(["a"])
+    made.choose_faq("q", ["a"])
+    assert seen == [
+        ("embed.example.com", "Bearer embed-key"),
+        ("chat.example.com", "Bearer chat-key"),
+    ]
+    assert (
+        "embed.example.com" in made.identity
+        and "chat.example.com" in made.answer_identity
+    )
+
+
+def test_embedding_vendor_never_receives_the_chat_key(monkeypatch):
+    monkeypatch.setenv("CHATBOT_API_KEY", "chat-key")
+    monkeypatch.delenv("CHATBOT_EMBEDDING_API_KEY", raising=False)
+    made = OpenAICompatible(models(embedding_base_url="https://embed.example.com/v1"))
+    made.transport = httpx.MockTransport(lambda r: pytest.fail("no request expected"))
+    with pytest.raises(ModelUnavailable):
+        made.embed(["a"])
