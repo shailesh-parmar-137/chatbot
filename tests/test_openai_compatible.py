@@ -6,6 +6,7 @@ import pytest
 from app.projects import Models
 from app.provider import provider_for
 from app.providers import ModelUnavailable
+from app.providers import openai_compatible as module
 from app.providers.ollama import Ollama
 from app.providers.openai_compatible import OpenAICompatible
 
@@ -297,3 +298,57 @@ def test_embedding_vendor_never_receives_the_chat_key(monkeypatch):
     made.transport = httpx.MockTransport(lambda r: pytest.fail("no request expected"))
     with pytest.raises(ModelUnavailable):
         made.embed(["a"])
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    module._cache.clear()
+    yield
+    module._cache.clear()
+
+
+def counting(monkeypatch):
+    calls = []
+
+    def handler(request):
+        batch = json.loads(request.content)["input"]
+        calls.append(batch)
+        return httpx.Response(
+            200, json={"data": [{"embedding": [float(len(t)), 0.5]} for t in batch]}
+        )
+
+    return provider(handler, monkeypatch), calls
+
+
+def test_same_question_costs_one_api_call(monkeypatch, fresh_cache):
+    made, calls = counting(monkeypatch)
+    first = made.embed(["tea cake price"])
+    again = made.embed(["tea cake price"])
+    assert first == again and len(calls) == 1
+    made.embed(["tea cake pack"])
+    assert len(calls) == 2
+
+
+def test_batches_and_long_texts_are_not_cached(monkeypatch, fresh_cache):
+    made, calls = counting(monkeypatch)
+    made.embed(["a", "b"])
+    made.embed(["a", "b"])
+    made.embed(["x" * 400])
+    made.embed(["x" * 400])
+    assert len(calls) == 4 and not module._cache
+
+
+def test_cache_is_bounded_hashed_and_model_specific(monkeypatch, fresh_cache):
+    monkeypatch.setattr(module, "CACHE_SIZE", 3)
+    made, calls = counting(monkeypatch)
+    for text in ("a", "b", "c", "d"):
+        made.embed([text])
+    assert len(module._cache) == 3
+    made.embed(["a"])  # evicted, so a new call
+    assert len(calls) == 5
+    assert all(isinstance(key, bytes) and len(key) == 32 for key in module._cache)
+    assert b"tea" not in b"".join(module._cache)
+    other = OpenAICompatible(models(embedding="another-embed"))
+    other.transport = made.transport
+    other.embed(["d"])
+    assert len(calls) == 6  # another model never reuses this vector

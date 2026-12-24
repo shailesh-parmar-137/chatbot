@@ -9,8 +9,12 @@ The API key is read from CHATBOT_API_KEY when a request is made. It is never sto
 logged, put in an identity string or sent anywhere except the Authorization header.
 """
 
+import hashlib
 import os
 import time
+from array import array
+from collections import OrderedDict
+from threading import Lock
 from urllib.parse import urlsplit
 
 import httpx
@@ -21,6 +25,15 @@ from app.providers.ollama import Ollama
 
 EMBED_BATCH = 64
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+# Live questions repeat a lot. Remember the vector of a single short text so the same
+# question costs no API call. Kept in memory only, keyed by a hash (never the raw text),
+# stored as float32 to stay small, and dropped when the service restarts.
+CACHE_SIZE = 2000
+CACHE_CHARS = 300
+_cache = OrderedDict()
+_cache_lock = Lock()
 
 
 class OpenAICompatible(Ollama):
@@ -110,8 +123,29 @@ class OpenAICompatible(Ollama):
             return self._embed(payload)
         return self._chat(payload)
 
+    def _cache_key(self, text):
+        raw = "\0".join((self.embed_base, self.model, text))
+        return hashlib.sha256(raw.encode("utf-8")).digest()
+
     def _embed(self, payload):
         texts = payload["input"]
+        single = len(texts) == 1 and len(texts[0]) <= CACHE_CHARS
+        if single:
+            key = self._cache_key(texts[0])
+            with _cache_lock:
+                hit = _cache.get(key)
+                if hit is not None:
+                    _cache.move_to_end(key)
+                    return {"model": self.model, "embeddings": [list(hit)]}
+        data = self._embed_remote(texts)
+        if single and len(data["embeddings"]) == 1:
+            with _cache_lock:
+                _cache[key] = array("f", data["embeddings"][0])
+                while len(_cache) > CACHE_SIZE:
+                    _cache.popitem(last=False)
+        return data
+
+    def _embed_remote(self, texts):
         vectors = []
         for start in range(0, len(texts), EMBED_BATCH):
             batch = texts[start : start + EMBED_BATCH]
