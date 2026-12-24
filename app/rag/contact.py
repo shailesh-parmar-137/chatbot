@@ -41,6 +41,7 @@ WHERE_TO_BUY = re.compile(
     r"\bavailable\s+on\b|\b(?:blinkit|zepto|instamart|swiggy)\b"
     r"|\b(?:where|kahan|kaha|kidhar)\b.{0,30}\b(?:buy|purchase|order|kharid\w*|milega|milta|mil\s+sakta|le\s+sakta|available)\b"
     r"|\bhow\s+(?:can|do|to)\s+(?:i\s+)?(?:buy|order|get|purchase)\b"
+    r"|\b(?:kese|kaise|kaisey)\b.{0,30}\b(?:buy|purchase|order|kharid\w*|le|lu|milega|milta|mil\s+sakta)\b"
     r"|\b(?:buy|order)\s+(?:online|kahan)\b|कहाँ\s+से\s+(?:खरीद|मिल)|कहां\s+से\s+(?:खरीद|मिल)",
     re.I,
 )

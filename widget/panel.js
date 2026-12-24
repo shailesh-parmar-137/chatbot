@@ -120,7 +120,7 @@ find('#copy').onclick = async () => {
       !item.classList.contains('pending') && item.id !== 'greeting')
     .map(item => item.redacted ? 'User: [hidden: looked like private data]' :
       (item.classList.contains('mine') ? 'User: ' : 'Bot: ') +
-      (item.innerText ?? item.textContent).trim());
+      (item.fullText ?? item.innerText ?? item.textContent).trim());
   const transcript = lines.join('\n');
   if (!transcript) return;
   let copied = false;
@@ -339,6 +339,7 @@ async function ask(question, choice, display = question) {
     reply.textContent = hasEvidence && typeof result.reply === 'string' && result.reply.trim()
       ? result.reply : result.answer;
     if (result.sources.length > 1) {
+      reply.fullText = result.answer;
       reply.textContent = result.answer.split('\n')[0];
       offer(reply, text, result.sources.map(source => ({
         label:source.label || source.name,question,

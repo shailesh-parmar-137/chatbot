@@ -589,3 +589,14 @@ def test_longer_words_accept_one_missing_or_wrong_letter():
     assert correct("cupcak", vocab) == "cupcake"
     assert correct("chocolste", vocab) == "chocolate"
     assert correct("mangi", vocab) == "mangi"  # short: never guess
+
+
+@pytest.mark.parametrize(
+    "question",
+    ["winkies me product kese buy kare", "kaise order kare", "kese milega winkies"],
+)
+def test_how_to_buy_is_informational_not_an_action(question):
+    from app.privacy import unsafe_request
+
+    assert not unsafe_request(question)
+    assert unsafe_request("mujhe order karna hai")

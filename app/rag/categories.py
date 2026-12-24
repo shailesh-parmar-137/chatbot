@@ -106,8 +106,8 @@ def close(typed, real):
     if typed == real:
         return True
     return (
-        len(real) >= 5
-        and len(typed) >= 5
+        len(real) >= 4
+        and len(typed) >= 3
         and typed[0] == real[0]
         and SequenceMatcher(None, typed, real).ratio() >= 0.75
     )

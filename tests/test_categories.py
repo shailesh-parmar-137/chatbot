@@ -88,7 +88,8 @@ def test_no_category_data_means_no_answer(world):
     [
         ("cuckes", "cupcake", True),
         ("cupcake", "cupcake", True),
-        ("pund", "pound", False),  # too short to guess
+        ("rol", "roll", True),
+        ("pan", "pound", False),  # too different to guess
         ("rounds", "pound", False),  # different first letter
         ("swiss", "slice", False),
     ],

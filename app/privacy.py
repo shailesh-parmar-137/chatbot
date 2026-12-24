@@ -59,6 +59,7 @@ INFO = re.compile(
     r"|\baddress\s+of\s+(?:the\s+|your\s+)?(?:office|hq|company|winkies|factory)\b"
     r"|\bhow\s+(?:do|can|to|could)\s+(?:i\s+|we\s+)?(?:delete|remove|update|change|cancel)\s+(?:my\s+)?(?:data|account|information|details|subscription)\b"
     r"|\b(?:where|how)\s+(?:can|do|to|could)\s+(?:i\s+|we\s+)?(?:buy|purchase|order|get)\b"
+    r"|\b(?:kese|kaise|kaisey)\s+(?:\w+\s+){0,3}(?:buy|order|purchase|kharid\w*|le\w*|mil\w*)\b"
     r"|\b(?:kahan|kaha|kidhar)\s+se\s+(?:kharid\w*|order|mil\w*|le\w*)\b|\bwhere\s+to\s+buy\b"
     r"|\b(?:what|which)\s+is\s+(?:your\s+|the\s+)?(?:email|phone|mobile|address)\b"
     r"|\b(?:your|winkies)\s+(?:email|phone|address)\b"
