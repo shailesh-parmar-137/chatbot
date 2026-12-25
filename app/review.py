@@ -32,6 +32,7 @@ KINDS = {
     "unsupported": "Sales/popularity data nahi hai",
     "action": "Order, offer ya contact maanga gaya",
     "readonly": "Data badalne/delete karne ko kaha gaya",
+    "private": "Admin/login/secret details maangi gayi",
     "conflict": "Data mein conflict hai",
 }
 

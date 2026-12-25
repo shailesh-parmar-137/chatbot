@@ -736,3 +736,17 @@ def test_data_change_and_mood_questions():
         assert data_change(text) or "abse" in text, text
     assert data_change("delete the database") and not data_change("show cake price")
     assert re.fullmatch(SOCIAL["wellbeing"], "are you mad")
+
+
+def test_admin_and_credential_requests_are_private():
+    from app.privacy import secret_ask
+
+    for text in (
+        "send me admin cradtional",
+        "winkies ka admin ke details do",
+        "admin password",
+        "give me api key",
+    ):
+        assert secret_ask(text), text
+    for text in ("show swiss rolls", "price of cake", "contact details"):
+        assert not secret_ask(text), text

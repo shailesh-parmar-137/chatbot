@@ -6,7 +6,7 @@ from uuid import UUID
 from app import dialogue, store
 from app.conversation import Context
 from app.database import session
-from app.privacy import action_only, data_change
+from app.privacy import action_only, data_change, secret_ask
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ModelUnavailable, ReindexRequired
@@ -120,6 +120,8 @@ def _ask(
                 kind = (
                     "readonly"
                     if data_change(question)
+                    else "private"
+                    if secret_ask(question)
                     else "action"
                     if action_only(question)
                     else "blocked"
@@ -232,7 +234,7 @@ def _ask(
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
             and result.get("wording")
-            not in {"unsupported", "action", "blocked", "readonly"}
+            not in {"unsupported", "action", "blocked", "readonly", "private"}
         ):
             # Last resort, after the catalog and its classifier had their chance.
             found = open_site_answer(question, index, project, provider, language)

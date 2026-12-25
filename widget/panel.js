@@ -271,7 +271,7 @@ function sourceNote(result) {
 const SITE = document.body.dataset.siteUrl || '';
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,80}(\/[a-z0-9][a-z0-9_-]{0,100})?$/;
 function categoryLink(result, text) {
-  if (!SITE || !/^category\/[a-z0-9-]{1,60}$/.test(result.page || '')) return null;
+  if (!SITE || !/^category(?:\/[a-z0-9-]{1,60})?$/.test(result.page || '')) return null;
   let url;
   try { url = new URL('/' + result.page, SITE); } catch { return null; }
   if (url.origin !== new URL(SITE).origin) return null;

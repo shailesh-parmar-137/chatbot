@@ -131,6 +131,11 @@ COPY = {
         "hinglish": "Main sirf {name} ka catalog aur pages padh sakta hoon. Main koi data badal ya delete nahi kar sakta. Main products, prices, pack sizes aur nutrition labels dikha sakta hoon.",
         "hi": "मैं सिर्फ़ {name} का कैटलॉग और पेज पढ़ सकता हूँ। मैं कोई डेटा बदल या डिलीट नहीं कर सकता। मैं प्रोडक्ट, कीमत, पैक साइज़ और न्यूट्रिशन लेबल दिखा सकता हूँ।",
     },
+    "private": {
+        "en": "I can't share admin, login or other private details. For help, please use the Contact page on the {name} website. I can show products, prices, pack sizes and nutrition labels.",
+        "hinglish": "Main admin, login ya koi bhi private details share nahi kar sakta. Madad ke liye {name} website ka Contact page use karein. Main products, prices, pack sizes aur nutrition labels dikha sakta hoon.",
+        "hi": "मैं एडमिन, लॉगिन या कोई निजी जानकारी साझा नहीं कर सकता। मदद के लिए {name} वेबसाइट का Contact पेज देखें। मैं प्रोडक्ट, कीमत, पैक साइज़ और न्यूट्रिशन लेबल दिखा सकता हूँ।",
+    },
     "unknown": {
         "en": "I couldn't find that in the {name} catalog or pages. I can help with products, prices, pack sizes, nutrition labels and published policies.",
         "hinglish": "Ye jaankari mujhe {name} ke catalog ya pages mein nahi mili. Main products, prices, pack sizes, nutrition labels aur published policies mein madad kar sakta hoon.",

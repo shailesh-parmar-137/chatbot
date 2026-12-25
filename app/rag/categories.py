@@ -75,6 +75,7 @@ def category_answer(question, index, project, language):
     result = refused(language, index.snapshot)
     source = {"slug": "products", "name": "Product categories"}
     return result | {
+        "page": "category",
         "status": "answered",
         "answer": body,
         "wording": "category_list",

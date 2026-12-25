@@ -115,3 +115,16 @@ DATA_CHANGE = re.compile(
 def data_change(question: str) -> bool:
     """A request to change or delete the catalog or system. The bot only reads."""
     return bool(DATA_CHANGE.search(normalized(question)))
+
+
+SECRET_ASK = re.compile(
+    r"\b(?:admin|administrator|owner|developer|root|backend)\b.{0,24}\b(?:details?|info|information|access|panel|login|id|email|number|contact|password)\b"
+    r"|\b(?:cr[ae]d\w*|passw\w*|passwd|pwd|login|log in|api[ _-]?keys?|secrets?|tokens?|otp)\b"
+    r"|\b(?:details?|info|access)\b.{0,12}\b(?:of|for|ka|ke|ki)\b.{0,12}\badmin\b",
+    re.I,
+)
+
+
+def secret_ask(question: str) -> bool:
+    """Asks for admin, login or secret details. Never shared."""
+    return bool(SECRET_ASK.search(normalized(question)))
