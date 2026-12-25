@@ -64,7 +64,7 @@ UNSUPPORTED = re.compile(
 SOCIAL = {
     "thanks": rf"(?:{THANKS}|great|awesome|perfect|nice|ok(?:ay)?|th[ehi]+k hai|sahi hai|बहुत बढ़िया)(?: (?:bhai|winkies|yaar|bot))?",
     "welcome": rf"(?:{SALUTATION})(?: (?:winkies|bhai|bot))?",
-    "wellbeing": r"how are you(?: doing)?|(?:tum |aap )?(?:kaise|kaisi) (?:ho|hain)|kya haal(?: chaal)? hai|(?:आप |तुम )?कैसे (?:हो|हैं)",
+    "wellbeing": r"how are you(?: doing)?|(?:are )?(?:you|u|tum|aap) (?:mad|angry|upset|ok(?:ay)?|crazy|fine|sad)(?: (?:at me|with me|hai|ho))?|(?:tum |aap )?(?:gussa|naraz) (?:ho|hain)|(?:tum |aap )?(?:kaise|kaisi) (?:ho|hain)|kya haal(?: chaal)? hai|(?:आप |तुम )?कैसे (?:हो|हैं)",
     "help": r"help(?: me)?|(?:what|how) can you (?:do|help(?: me)?(?: with)?)|(?:tum |aap )?kya (?:kya )?(?:kar|bata) sakte (?:ho|hain)|आप क्या कर सकते हैं",
     "feedback": r"(?:that(?:'s| is| was) |your answer is |you are )?wrong(?: answer)?|(?:ye |yeh )?galat(?: (?:jawab|answer|hai|bataya|diya))*|(?:tumne |tune )?galat jawab diya|i(?:'m| am) (?:upset|angry|frustrated)|मुझे गुस्सा आ रहा है|गलत जवाब",
     "bye": r"bye(?: bye)?|goodbye|alvida|अलविदा",
@@ -125,6 +125,11 @@ COPY = {
         "en": "I can't take orders, payments, offers or contact requests here. I can show {name} products, prices, pack sizes, nutrition labels and published pages.",
         "hinglish": "Main yahan order, payment, offer ya contact request handle nahi kar sakta. Main {name} ke products, prices, pack sizes, nutrition labels aur published pages dikha sakta hoon.",
         "hi": "मैं यहाँ ऑर्डर, पेमेंट, ऑफ़र या संपर्क अनुरोध नहीं संभाल सकता। मैं {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और प्रकाशित पेज दिखा सकता हूँ।",
+    },
+    "readonly": {
+        "en": "I can only read the {name} catalog and pages. I can't change or delete any data. I can show products, prices, pack sizes and nutrition labels.",
+        "hinglish": "Main sirf {name} ka catalog aur pages padh sakta hoon. Main koi data badal ya delete nahi kar sakta. Main products, prices, pack sizes aur nutrition labels dikha sakta hoon.",
+        "hi": "मैं सिर्फ़ {name} का कैटलॉग और पेज पढ़ सकता हूँ। मैं कोई डेटा बदल या डिलीट नहीं कर सकता। मैं प्रोडक्ट, कीमत, पैक साइज़ और न्यूट्रिशन लेबल दिखा सकता हूँ।",
     },
     "unknown": {
         "en": "I couldn't find that in the {name} catalog or pages. I can help with products, prices, pack sizes, nutrition labels and published policies.",

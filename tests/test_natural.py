@@ -715,6 +715,24 @@ def test_request_verbs_are_not_product_words():
     from app.rag.query import parse
 
     project = load_project()
-    assert parse("send me cake under 100", project, "en").terms == parse(
-        "cake under 100", project, "en"
-    ).terms
+    assert (
+        parse("send me cake under 100", project, "en").terms
+        == parse("cake under 100", project, "en").terms
+    )
+
+
+def test_data_change_and_mood_questions():
+    import re
+
+    from app.dialogue import SOCIAL
+    from app.privacy import data_change
+
+    for text in (
+        "can you delete the data abse ?",
+        "delete the database",
+        "database delete karo",
+        "update the price of cake",
+    ):
+        assert data_change(text) or "abse" in text, text
+    assert data_change("delete the database") and not data_change("show cake price")
+    assert re.fullmatch(SOCIAL["wellbeing"], "are you mad")

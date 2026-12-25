@@ -102,3 +102,16 @@ def action_only(question: str) -> bool:
         and not PRIVATE.search(text)
         and not INSTRUCTIONS.search(text)
     )
+
+
+DATA_CHANGE = re.compile(
+    r"\b(?:delete|drop|remove|erase|wipe|truncate|hack|modify|edit|update|change|alter|insert|add)\b"
+    r".{0,30}\b(?:data ?base|db|data|catalog|products?|prices?|server|tables?|records?|sections?|website|site)\b"
+    r"|\b(?:data ?base|data|catalog|prices?|server)\b.{0,24}\b(?:delete|hata|hatao|mita|mitao|badlo|badal|update|change)\w*",
+    re.I,
+)
+
+
+def data_change(question: str) -> bool:
+    """A request to change or delete the catalog or system. The bot only reads."""
+    return bool(DATA_CHANGE.search(normalized(question)))

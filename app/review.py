@@ -31,6 +31,7 @@ KINDS = {
     "missing_shelf_life": "Expiry/shelf-life data nahi hai",
     "unsupported": "Sales/popularity data nahi hai",
     "action": "Order, offer ya contact maanga gaya",
+    "readonly": "Data badalne/delete karne ko kaha gaya",
     "conflict": "Data mein conflict hai",
 }
 

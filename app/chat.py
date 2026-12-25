@@ -6,7 +6,7 @@ from uuid import UUID
 from app import dialogue, store
 from app.conversation import Context
 from app.database import session
-from app.privacy import action_only
+from app.privacy import action_only, data_change
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ModelUnavailable, ReindexRequired
@@ -117,7 +117,13 @@ def _ask(
             lang = parse(question, project, language).language
             result = refused(lang, snapshot)
             if project.scope == WINKIES:
-                kind = "action" if action_only(question) else "blocked"
+                kind = (
+                    "readonly"
+                    if data_change(question)
+                    else "action"
+                    if action_only(question)
+                    else "blocked"
+                )
                 result.update(
                     wording=kind,
                     answer=dialogue.COPY[kind][lang].format(name=project.name),
@@ -225,7 +231,8 @@ def _ask(
             selected_slug is None
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
-            and result.get("wording") not in {"unsupported", "action", "blocked"}
+            and result.get("wording")
+            not in {"unsupported", "action", "blocked", "readonly"}
         ):
             # Last resort, after the catalog and its classifier had their chance.
             found = open_site_answer(question, index, project, provider, language)
