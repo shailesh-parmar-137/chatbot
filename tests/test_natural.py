@@ -708,3 +708,13 @@ def test_abuse_with_sale_spelling_is_polite_but_plain_sale_is_not():
     project = load_project()
     assert prepare("sale chuitye bhosdike", project, "auto")[2] == "feedback"
     assert prepare("any sale on cakes", project, "auto")[2] != "feedback"
+
+
+def test_request_verbs_are_not_product_words():
+    from app.projects import load_project
+    from app.rag.query import parse
+
+    project = load_project()
+    assert parse("send me cake under 100", project, "en").terms == parse(
+        "cake under 100", project, "en"
+    ).terms

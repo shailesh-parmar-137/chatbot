@@ -154,10 +154,15 @@ def category_listing(question, index, project, provider, language):
             if "pack" not in project.allowed_fields:
                 docs = [dict(d, pack="") for d in docs]
             fields = tuple(f for f in ("price", "pack") if f in project.allowed_fields)
-            return render(
+            result = render(
                 Matches(query.language, docs, fields, "browse"),
                 provider,
                 index,
                 project,
             )
+            # The website's own page for this category, shown as a link by the widget.
+            result["page"] = "category/" + re.sub(
+                r"[^a-z0-9]+", "-", name.lower()
+            ).strip("-")
+            return result
     return None

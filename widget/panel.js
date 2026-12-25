@@ -17,7 +17,7 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page',
+    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -26,7 +26,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें',
+    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -35,7 +35,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo',
+    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -270,7 +270,21 @@ function sourceNote(result) {
 // configured site address, so a reply can never point anywhere else.
 const SITE = document.body.dataset.siteUrl || '';
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,80}(\/[a-z0-9][a-z0-9_-]{0,100})?$/;
+function categoryLink(result, text) {
+  if (!SITE || !/^category\/[a-z0-9-]{1,60}$/.test(result.page || '')) return null;
+  let url;
+  try { url = new URL('/' + result.page, SITE); } catch { return null; }
+  if (url.origin !== new URL(SITE).origin) return null;
+  const link = document.createElement('a');
+  link.className = 'sitelink';
+  link.href = url.href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = text.viewCategory + ' ↗';
+  return link;
+}
 function pageLink(result, text) {
+  if (result.page) return categoryLink(result, text);
   if (!SITE || result.sources.length !== 1) return null;
   const citation = result.citations[0];
   const slug = citation.slug;

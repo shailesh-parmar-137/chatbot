@@ -103,4 +103,18 @@ def test_category_typos_need_a_long_close_match(typed, real, expected):
 def test_category_with_spare_cake_word_and_about_phrase():
     from app.rag.categories import LISTING
 
-    assert LISTING.sub(" ", "enrobed cake ke bare me batao").split() == ["enrobed", "cake"]
+    assert LISTING.sub(" ", "enrobed cake ke bare me batao").split() == [
+        "enrobed",
+        "cake",
+    ]
+
+
+def test_category_listing_page_slug():
+    import re
+
+    for name, slug in (
+        ("Swiss Rolls", "swiss-rolls"),
+        ("Enrobed", "enrobed"),
+        ("Finger Cakes", "finger-cakes"),
+    ):
+        assert re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") == slug

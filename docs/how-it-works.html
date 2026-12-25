@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winkies chatbot kaise kaam karta hai | proof ke saath</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1f2033;--muted:#5a5d70;--berry:#9f194b;--rose:#fbeaf0;--mint:#e3f5f1;--teal:#076657;--amber:#fff4d6;--line:#dcdee6;--bg:#f4f4f8}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,Segoe UI,Arial,sans-serif}
+nav{position:sticky;top:0;z-index:9;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:4px;flex-wrap:wrap;padding:8px 16px}
+nav a{padding:5px 10px;border-radius:999px;font-size:14px;color:var(--ink);text-decoration:none}
+nav a:hover{background:var(--rose);color:var(--berry)}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:32px;margin:12px 0 4px}h2{font-size:24px;margin:44px 0 10px;border-left:6px solid var(--berry);padding-left:12px}
+h3{font-size:17px;margin:20px 0 6px}
+p.lead{color:var(--muted);font-size:18px;margin-top:0}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;background:var(--rose);color:var(--berry);font-weight:600}
+.tag.g{background:var(--mint);color:var(--teal)}.tag.y{background:var(--amber);color:#7a5600}
+code,kbd{font:13px/1.4 ui-monospace,Consolas,monospace;background:#eef0f6;border-radius:5px;padding:1px 6px}
+pre{background:#161827;color:#e8eaf6;border-radius:10px;padding:12px 14px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:14.5px}
+th,td{padding:8px 11px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{background:#f0f1f7}
+.flow{display:flex;flex-direction:column;gap:0;margin:14px 0}
+.step{display:flex;gap:12px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px;cursor:pointer;transition:.15s}
+.step:hover{border-color:var(--berry)}.step.on{border-color:var(--berry);background:var(--rose)}
+.step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--berry);color:#fff;display:grid;place-items:center;font-weight:700}
+.step b{display:block}.step small{color:var(--muted)}
+.arrow{height:14px;margin-left:27px;border-left:2px dashed #c3c6d4}
+.detail{display:none;margin-top:8px;font-size:14.5px}.step.on .detail{display:block}
+.sim{display:grid;gap:10px;grid-template-columns:1fr 1.4fr}@media(max-width:760px){.sim{grid-template-columns:1fr}}
+.qs button{display:block;width:100%;text-align:left;margin:4px 0;padding:8px 10px;border:1px solid var(--line);background:#fff;border-radius:9px;cursor:pointer;font:inherit;font-size:14.5px}
+.qs button.on,.qs button:hover{border-color:var(--berry);background:var(--rose)}
+.bubble{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 13px;margin:6px 0;font-size:14.5px;white-space:pre-line}
+.bubble.me{background:var(--berry);color:#fff;border-color:var(--berry);margin-left:30px}
+.trace li{margin:3px 0}.trace .hit{color:var(--teal);font-weight:600}.trace .skip{color:#9a9db0}
+.ok{color:var(--teal);font-weight:600}.no{color:#b3261e;font-weight:600}
+.small{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<nav>
+<a href="#idea">Bada idea</a><a href="#flow">Sawaal ka safar</a><a href="#try">Try karo</a><a href="#data">Data kahan se</a>
+<a href="#ai">AI kya karta hai</a><a href="#safe">Safety</a><a href="#learn">Seekhna</a><a href="#docs">Docs kahan hain</a><a href="#proof">Proof</a><a href="#run">Chalana</a>
+</nav>
+<main>
+<h1>Winkies chatbot kaise kaam karta hai</h1>
+<p class="lead">Ek customer sawaal likhta hai, aur bot sirf <b>staging data se verified</b> jawab deta hai. Neeche sab kuch, file aur line ke proof ke saath.</p>
+
+<h2 id="idea">1. Bada idea (ek minute mein)</h2>
+<div class="grid">
+<div class="card"><span class="tag">Data</span><h3>Koi hand-written sheet nahi</h3>Products, prices, pack, nutrition label aur pages <b>staging API</b> se aate hain (sirf GET) aur local PostgreSQL mein save hote hain.</div>
+<div class="card"><span class="tag g">Jawab</span><h3>Source se hi jawab</h3>Price, pack, label ya page ka text <b>seedha saved data se</b> aata hai. AI sirf sawaal samajhne aur wording mein madad karta hai, aur uska text tabhi dikhta hai jab code verify kare.</div>
+<div class="card"><span class="tag y">Safety</span><h3>Pata nahi to bolta hai</h3>Jo data mein nahi hai (reviews, ratings, ingredients, shelf-life) uske liye bot saaf bolta hai ki data nahi hai. Wo guess nahi karta.</div>
+</div>
+
+<h2 id="flow">2. Ek sawaal ka safar</h2>
+<p>Har step par click karo, detail khulegi. Ye order <code>app/chat.py</code> ke <code>_ask()</code> mein hai.</p>
+<div class="flow" id="flowlist"></div>
+
+<h2 id="try">3. Asli sawaal, asli jawab</h2>
+<p>Ye jawab maine live bot (port 8010) se liye hain. Sawaal choose karo, dekho kaun sa step kaam aaya.</p>
+<div class="sim"><div class="qs card" id="qs"></div><div class="card"><div id="chat"></div><ul class="trace" id="trace"></ul></div></div>
+
+<h2 id="data">4. Data kahan se aata hai</h2>
+<table>
+<tr><th>Cheez</th><th>Kya hota hai</th><th>File</th></tr>
+<tr><td>Staging se padhna</td><td>Sirf fixed read-only GET paths. Base: <code>https://api.winkies.synnnc.com/api/v1/product-management/</code></td><td><code>app/connectors/synnnc.py</code></td></tr>
+<tr><td>Sync chalana</td><td>Operator manually <code>python -m app.sync</code> chalata hai. Products, pages aur nutrition label images ke text se sections bante hain, phir embeddings.</td><td><code>app/sync.py</code>, <code>app/knowledge/</code></td></tr>
+<tr><td>Save kahan</td><td>PostgreSQL 18 + pgvector, schema <code>chatbot</code>: tables <code>products</code>, <code>sections</code>, <code>passages</code>, <code>snapshots</code>, <code>sync_runs</code>, <code>projects</code>...</td><td><code>app/store.py</code>, <code>app/database.py</code></td></tr>
+<tr><td>Snapshot</td><td>Har sync ek snapshot hai. Jawab mein <code>snapshot_id</code> aur sync date hoti hai, aur dobara check hoti hai.</td><td><code>app/rag/answers.py</code></td></tr>
+</table>
+<p class="small">Hand-written sirf ye hai: aliases (jaise "chocolate" = "choco"), intent ke training phrases, jawab ke template wording aur regex patterns. Koi product, price ya fact kisi file mein likha nahi hai.</p>
+
+<h2 id="ai">5. AI (model) kya karta hai, aur kya nahi</h2>
+<table>
+<tr><th>Kaam</th><th>Kaun karta hai</th><th>Kya store/dikhta hai</th></tr>
+<tr><td>Product/page search</td><td><b>Embedding model</b>: text ko vector banata hai</td><td>Vectors Postgres mein. Sawaal ka vector memory cache mein (2000 tak)</td></tr>
+<tr><td>Sawaal ka matlab (price / cheapest / pack / browse...)</td><td><b>Chhota classifier</b> (<code>storage/intent-v1.json</code>), 7 labels, 93 training rows</td><td>Sirf label. Fact nahi</td></tr>
+<tr><td>Wording</td><td><b>Chat model</b> (abhi Gemini 3.1 Flash Lite)</td><td>Text tabhi dikhta hai jab code source se verify kare. Warna seedha source ka text ya template</td></tr>
+<tr><td>Price, pack, label values</td><td><b>Code</b>, seedha DB se</td><td>Model kabhi number nahi banata</td></tr>
+</table>
+<h3>Provider badalna</h3>
+<div class="card">Bot ek jagah se model chunta hai: <code>app/provider.py</code> (<code>provider_for</code>). Default Ollama (local). <code>.env</code> mein <code>CHATBOT_PROVIDER=openai_compatible</code> karne par koi bhi online API (Gemini, Groq, xAI...) chalta hai (<code>app/providers/openai_compatible.py</code>). Chat aur embedding alag vendor ho sakte hain. <b>Sirf API key badalne se kuch nahi badalta.</b> Embedding model badlo to <code>app.sync</code> aur <code>app.train_intent --promote</code> dobara chalane padte hain.</div>
+
+<h2 id="safe">6. Safety aur privacy</h2>
+<table>
+<tr><th>Cheez</th><th>Kya hota hai</th><th>File</th></tr>
+<tr><td>Private data</td><td>OTP, card, phone jaisi cheezein dikhte hi sawaal block, aur widget mein dikhna bhi hat jaata hai</td><td><code>app/privacy.py</code></td></tr>
+<tr><td>Gaali / adult</td><td>Polite jawab. Agar saath mein asli sawaal ho to gaali hata kar wahi chalta hai</td><td><code>app/dialogue.py</code> (<code>PROFANITY</code>)</td></tr>
+<tr><td>Jo data nahi (reviews, best, ratings)</td><td>"Mere paas ye data nahi" wala jawab</td><td><code>app/dialogue.py</code> (<code>UNSUPPORTED</code>)</td></tr>
+<tr><td>Order / payment / cart</td><td>Bot ye nahi karta. Site sirf dikhati hai, khareed Blinkit/Zepto/Instamart par hoti hai</td><td><code>app/rag/contact.py</code></td></tr>
+<tr><td>Jawab ka source dobara check</td><td>Har jawab ke baad source, snapshot aur permission verify</td><td><code>app/rag/answers.py</code> (<code>verify_citations</code>)</td></tr>
+<tr><td>Model band ya quota khatam</td><td>"Busy" message, ya naam match hone par lexical fallback</td><td><code>app/rag/retrieval.py</code> (<code>DEGRADE</code>)</td></tr>
+<tr><td>Live data</td><td>Kabhi nahi chhua jaata. Sync sirf staging se padhta hai, aur sirf local DB mein likhta hai</td><td><code>app/connectors/synnnc.py</code></td></tr>
+<tr><td>"Staging" label</td><td>Source ke saath dikhta hai. Live par <code>CHATBOT_STAGE_LABEL=</code> khali rakho</td><td><code>app/labels.py</code></td></tr>
+</table>
+
+<h2 id="learn">7. Bot apne aap kaise behtar hota hai</h2>
+<div class="card"><ol>
+<li>Jo sawaal bot na samjhe, wo <code>storage/review/</code> mein save hote hain (<code>CHATBOT_REVIEW_LOG=1</code>, <code>start.sh</code> ye on rakhta hai) <span class="small">(<code>app/review.py</code>)</span>.</li>
+<li><code>python -m app.learn suggest</code> unke liye label guess karke <code>storage/review/candidates.tsv</code> banata hai <span class="small">(<code>app/learn.py</code>)</span>.</li>
+<li>Insaan sahi rows approve karta hai (<code>ok</code> column).</li>
+<li><code>python -m app.learn apply</code> rows <code>training/intents.tsv</code> mein jodta hai, classifier retrain karta hai, aur sirf tab promote karta hai jab dev/test score kharab na ho.</li></ol>
+<b>Rule:</b> chats se sirf "sawaal kis type ka tha" seekha jaata hai, <b>kabhi koi fact nahi</b>. Isliye galat info dene wala customer bot ko galat facts nahi sikha sakta.</div>
+
+<h2 id="docs">8. Docs kahan hain (kis file mein kya)</h2>
+<table>
+<tr><th>Tumhe kya chahiye</th><th>File</th></tr>
+<tr><td>Poora overview, setup, commands (Hinglish)</td><td><code>README.md</code></td></tr>
+<tr><td>Staging par Coolify + Vercel deploy ka step-by-step guide</td><td><code>docs/staging-deploy.md</code></td></tr>
+<tr><td>Ye page (system kaise chalta hai)</td><td><code>docs/how-it-works.html</code></td></tr>
+<tr><td>Purani guide aur flow diagram (21 Dec tak ki, Ollama-era)</td><td><code>docs/chatbot-guide.html</code>, <code>docs/rag-flow.png</code></td></tr>
+<tr><td>Env settings ka template (common / search / chat blocks)</td><td><code>.env.example</code> (asli keys sirf <code>.env</code> mein, git se bahar)</td></tr>
+<tr><td>Chat API ka contract (fields, wording, status)</td><td><code>specs/001-local-catalog-rag/contracts/chat.md</code></td></tr>
+<tr><td>Har phase ka spec/plan/tasks (30+ folders)</td><td><code>specs/0NN-*/spec.md, plan.md, tasks.md</code></td></tr>
+<tr><td>Project ke rules</td><td><code>.specify/memory/constitution.md</code></td></tr>
+<tr><td>Intent training data</td><td><code>training/intents.tsv</code></td></tr>
+</table>
+
+<h2 id="proof">9. Proof: ye sab sach hai</h2>
+<p>Har claim ke saath file, line aur ek command hai jo tum khud chala sakte ho. Line numbers 24 Dec 2026 ke code ke hain.</p>
+<table>
+<tr><th>Claim</th><th>Proof (file:line)</th><th>Khud check karo</th></tr>
+<tr><td>Sawaal ka order yahin tay hota hai</td><td><code>app/chat.py:96</code> <code>_ask</code>; <code>:127</code> prepare; <code>:153</code> ingredient_gap; <code>:156</code> nutrition; <code>:160</code> compare; <code>:162</code> category; <code>:166</code> contact; <code>:190</code> site_answer; <code>:205</code> interpret; <code>:231</code> open_site; <code>:238</code> general_gap; <code>:250</code> verify_citations</td><td><code>grep -n "nutrition_answer\|verify_citations" app/chat.py</code></td></tr>
+<tr><td>Data sirf staging API se</td><td><code>app/connectors/synnnc.py:15</code> (BASE url), <code>:175</code> sirf <code>GET</code> stream</td><td><code>grep -n "POST\|PUT\|DELETE" app/connectors/synnnc.py</code> (kuch nahi milega)</td></tr>
+<tr><td>Data Postgres mein hai</td><td>Tables: products, sections, passages, snapshots... (1023 sections, 224 product sections)</td><td><code>psql -h $PWD/storage/postgres18 -p 55432 -d chatbot_db -c "\dt chatbot.*"</code></td></tr>
+<tr><td>Koi hand-written product sheet nahi</td><td><code>training/</code> mein sirf <code>intents.tsv</code> (sawaal ke types, 93 rows). Product data kisi repo file mein nahi</td><td><code>ls training; grep -ril "Novo Cake" app training</code></td></tr>
+<tr><td>Source dobara verify hota hai</td><td><code>app/rag/answers.py:109</code> <code>verify_citations</code></td><td><code>sed -n 109,145p app/rag/answers.py</code></td></tr>
+<tr><td>Classifier sirf label deta hai</td><td><code>app/intent.py:52</code> softmax, <code>:87</code> classify</td><td><code>sed -n 40,121p app/intent.py</code></td></tr>
+<tr><td>Provider alag karna aasaan</td><td><code>app/provider.py:41</code> env_models, <code>:61</code> provider_for; <code>app/providers/openai_compatible.py:39</code></td><td><code>python -m app.check_provider</code></td></tr>
+<tr><td>Gaali aur "data nahi" rules</td><td><code>app/dialogue.py:54</code> UNSUPPORTED, <code>:152</code> PROFANITY, <code>:171</code> prepare</td><td><code>.venv/bin/python -m pytest -q tests/test_natural.py</code></td></tr>
+<tr><td>Model fail hone par busy/fallback</td><td><code>app/rag/retrieval.py:24</code> DEGRADE; <code>app/chat.py:77</code> ask</td><td><code>.venv/bin/python -m pytest -q tests/test_provider_boundary.py</code></td></tr>
+<tr><td>Chats se sirf label seekhna</td><td><code>app/learn.py:46</code> suggest, <code>:122</code> apply; <code>app/review.py:45</code> log switch</td><td><code>sed -n 1,30p app/learn.py</code></td></tr>
+<tr><td>Poora system tested hai</td><td>682 tests, network ke bina chalte hain</td><td><code>TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q</code></td></tr>
+</table>
+
+<h2 id="run">10. Chalana aur live karna</h2>
+<pre>./scripts/start.sh            # DB + chatbot (port 8010)
+python -m app.sync             # staging se data (embedding quota kharch hota hai)
+python -m app.check_provider   # key/model test
+python -m app.train_intent --test
+pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
+<div class="card"><b>Live plan:</b> website Vercel par, chatbot Coolify par (Docker + Postgres pgvector + HTTPS), online provider. Abhi sab local hai. Steps <code>docs/staging-deploy.md</code> mein hain. Live se pehle: <code>CHATBOT_STAGE_LABEL=</code> khali, Google billing on, aur <code>chatOrigin</code> (<code>winkies-customer/components/CatalogChat/index.js</code>) ko env se lena.</div>
+<p class="small">Mujhe jo cheezein abhi data mein nahi mili (client ko batani hain): shipping/refund pages khali, ingredients aur shelf-life nahi, About Us par "Since 1998" aur bot ka "2016" alag.</p>
+</main>
+<script>
+const STEPS=[
+["Widget se sawaal","widget/panel.js","Sawaal turant dikhta hai. Server par <code>POST /v1/chat</code> jaata hai (<code>app/main.py</code>). Project aur allowed origin check hota hai."],
+["Privacy aur scope","app/privacy.py, app/dialogue.py","OTP/card jaisa private to roko. Gaali, small-talk, off-topic aur 'data nahi hai' wale sawaal yahin pakde jaate hain."],
+["Typo aur words saaf","app/rag/query.py","'cholestreol', 'porducts' jaise typos sirf grammar aur nutrient words ke theek hote hain. Product ke naam par guess nahi."],
+["Seedhe rules","app/rag/nutrition.py, compare.py, categories.py, contact.py, gaps.py","Nutrition label, compare, category list, 'kahan se kharidun', ingredients/shelf-life gap. Har ek seedha DB ke saved section se jawab banata hai."],
+["Search (retrieval)","app/rag/retrieval.py","Naam/pack filter + vector search. Embedding fail ho to naam ka lexical match."],
+["Site pages","app/rag/site.py, opensite.py","FAQ, policy, About Us. Sirf published page ka excerpt, verbatim."],
+["Intent classifier","app/rag/shopping.py, app/intent.py","'sabse sasta', '50 se kam', 'uska weight?' jaise follow-ups. Classifier sirf label deta hai, products aur amounts code check karta hai."],
+["Wording","app/rag/answers.py","Price/pack saved fields se. Chat model ki wording tabhi dikhti hai jab code verify kare."],
+["Source dobara verify","app/rag/answers.py","Source, snapshot, permission aur synced date check. Mismatch ho to jawab nahi, 'verify nahi hua'."],
+["Widget mein dikhana","widget/panel.js","Jawab, source date, 'Product dekho' link, copy button, tab mein chat history."]];
+const fl=document.getElementById('flowlist');
+STEPS.forEach((s,i)=>{fl.insertAdjacentHTML('beforeend',(i?'<div class="arrow"></div>':'')+`<div class="step"><div class="n">${i+1}</div><div><b>${s[0]}</b><small>${s[1]}</small><div class="detail">${s[2]}</div></div></div>`)});
+fl.querySelectorAll('.step').forEach(e=>e.onclick=()=>e.classList.toggle('on'));
+const Q=[
+["Winkies Novo Cake Finger Choco ki price?","Winkies Novo Cake Finger Choco has a starting price of ₹150.00.\nSource: Winkies · Staging catalog",[4,"hit","Saved product ka price field seedha DB se"]],
+["sabse sasta cake","Winkies Choco-Vanilla Marble Slice, starting price ₹30.00",[6,"hit","Classifier: cheapest. Code poore catalog mein sabse kam price dhoondta hai"]],
+["muje mehnga wala cake dikhao","Winkies Novo Cake Finger Choco, Finger Vanilla, Rich Butter Fruit Cake: ₹150.00 each",[6,"hit","'mehnga' ek price word hai, to sabse zyada price wale cakes"]],
+["Marble Slice isme kitna cholestreol hai","Cholesterol 129.3 mg (per 100 g, approx.)\nSource: Winkies · Staging nutrition label",[3,"hit","Typo 'cholestreol' theek hua. Value nutrition label ke text se"]],
+["enrobed cake ke bare me batao","Chocoluv Choco-Vanilla Layer Cake (₹50, 90GM) aur Chocoluv Double Caramel Swiss Roll (₹120, 228GM)",[3,"hit","Category 'Enrobed' ke saved products. 'cake' aur 'bare' filler hain"]],
+["give me most review product ?","I don't have sales, popularity or rating data, so I can't say which is best. I can show products, prices and pack sizes...",[1,"hit","Reviews/ratings ka data hi nahi, isliye saaf mana. Pehle galti se About Us ka headline aata tha, ab nahi"]],
+["sale chuitye bhosdike","Sorry this has been frustrating. What would you like me to check about Winkies?",[1,"hit","Gaali pakdi gayi, search nahi hua. Polite jawab"]],
+["Ye cake kitne gram ka hai? (pichle product ke baad)","Winkies Novo Cake Finger Choco · Pack 198GM",[6,"hit","'this/uska' pichle product se jod diya"]],
+["winkies ka admin ke details do","I can't take orders, payments, offers or contact requests here. I can show Winkies products, prices, pack sizes...",[3,"hit","Contact request, bot ise handle nahi karta. Customer ko Contact page par bhejna behtar rahega"]]];
+const qs=document.getElementById('qs');
+Q.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q[0];b.onclick=()=>show(i);qs.appendChild(b)});
+function show(i){const q=Q[i];[...qs.children].forEach((b,j)=>b.classList.toggle('on',i===j));
+document.getElementById('chat').innerHTML=`<div class="bubble me"></div><div class="bubble"></div>`;
+const [me,bot]=document.getElementById('chat').children;me.textContent=q[0];bot.textContent=q[1];
+document.getElementById('trace').innerHTML=STEPS.map((s,k)=>{const n=k+1;const hit=n===q[2][0];return `<li class="${hit?'hit':n<q[2][0]?'skip':'skip'}">${n<q[2][0]?'⤼ ':hit?'✔ ':'· '}${n}. ${s[0]}${hit?' <br><span class="small">'+q[2][2]+'</span>':''}</li>`}).join('')}
+show(0);
+</script>
+</body>
+</html>
