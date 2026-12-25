@@ -8,7 +8,7 @@ from app.privacy import normalized, unsafe_request, unsafe_text
 from app.projects import WINKIES
 from app.rag.answers import refused
 from app.rag.plans import LAUNCH
-from app.rag.query import DIGITS, FILLER, parse, tokens
+from app.rag.query import DIGITS, FILLER, correct, parse, tokens
 
 TOPICS = {
     "privacy-policy": "privacy cookie cookies data protection security प्राइवेसी गोपनीयता कुकीज़",
@@ -84,10 +84,13 @@ manufactured certified audits bpa packaging wrapper taste tastes looks nut pest 
 children jelly heat microwave bake bakery warm untouched employees checks smaller quality ingredients non""".split()
 )
 PAGE_NAMES = set(
-    """faq faqs blog campaign contact support reach csr home homepage ads privacy
+    """faq faqs blog blogs campaign campaigns contact support reach csr home homepage ads privacy
 terms conditions shipping refund delivery return history milestones इतिहास नियम शर्तें प्राइवेसी
 गोपनीयता रिफंड शिपिंग डिलीवरी अभियान ब्लॉग सीएसआर होम वापसी""".split()
 )
+TOPIC_WORDS = {
+    w for v in TOPICS.values() for w in v.split() if len(w) >= 5 and w.isascii()
+}
 REQUIRED = set(
     "launch brand cookie eggless fssai category highlights security factories stores outlets tonnes".split()
 )
@@ -113,7 +116,7 @@ BRAND_EVENT = re.compile(
 )
 
 SKIP = set(
-    """located location details detail detailed info information show dikhao dikhaiye batao bataiye winkies where when can does did why if or up us our to from their contain contains was were bana bataye made
+    """ye yeh hia hae hi located location details detail detailed info information show dikhao dikhaiye batao bataiye winkies where when can does did why if or up us our to from their contain contains was were bana bataye made
 saal year happened during kidhar aapke jaate mein with my any how me many about site website policy policies please may on like want us contact pe
 कब कहाँ कैसे बारे बताएं kya kab kahan kaha kaise kis hote hoti hota karte bata tha thi and pehchane kare karu
 company brand history story journey shuru hui hua start started founded जानकारी क्या पॉलिसी""".split()
@@ -144,6 +147,11 @@ def keywords(text):
 
 
 def route(question, index, project, query):
+    # "campaignes" is still campaigns: typos of page-name words only.
+    question = " ".join(
+        correct(w, TOPIC_WORDS)
+        for w in re.findall(r"[a-z]+|[^\sa-z]+", question.lower())
+    )
     words = tokens(question.translate(DIGITS), ALIASES)
     extra = query.terms & {
         "features",
@@ -446,6 +454,69 @@ def verified_sections(index, rows, page, listing, year, threshold):
     return sorted(selected, key=lambda pair: pair[1])
 
 
+AGE = re.compile(
+    r"\b(?:how old|since when|how long (?:has|have|is)|kitne\s+(?:saal|saale|sal|year|years|varsh|sal)\s+se"
+    r"|kitna\s+purana|kitn[ae]\s+purane|kab\s+se)\b|कितने\s+साल|कब\s+से",
+    re.I,
+)
+AGE_LEAD = {
+    "en": "The Winkies About Us page says:",
+    "hinglish": "Winkies ke About Us page par ye likha hai:",
+    "hi": "विंकीज़ के About Us पेज पर यह लिखा है:",
+}
+
+
+def age_answer(question, index, project, language):
+    """The page gives several dates (a mission line, the company, the brand). Show them as written."""
+    if "about-us" not in index.snapshot["page_slugs"] or not AGE.search(
+        normalized(question).casefold()
+    ):
+        return None
+    saved = index.sections()
+    picks = [
+        (item, n)
+        for n, item in enumerate(saved)
+        if item.slug == "about-us"
+        and (
+            re.search(r"\bsince\s+(?:19|20)\d{2}\b", item.body, re.I)
+            or item.title.startswith("2000 · ")
+            or item.title.startswith("2016 · ")
+        )
+    ]
+    # Several saved copies of the same section can exist across snapshots; keep one each.
+    seen, selected = set(), []
+    for item, n in picks:
+        if item.title not in seen:
+            seen.add(item.title)
+            selected.append((item, n))
+    if len(selected) < 2:
+        return None
+    lang = parse(question, project, language).language
+    name = PAGES.get("about-us", "About Us")
+    body = "\n\n".join(f"{item.title}\n{item.body}" for item, _ in selected)
+    source = {"slug": "about-us", "name": name}
+    result = refused(lang, index.snapshot)
+    return result | {
+        "status": "answered",
+        "answer": name + "\n" + body,
+        "reply": AGE_LEAD[lang] + "\n\n" + body,
+        "wording": "source_excerpt",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "website"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["title", "body"],
+                "section_ids": [n for _, n in selected],
+                "selection": "age_dates",
+            }
+        ],
+    }
+
+
 def site_answer(question, index, project, provider, language):
     if (
         project.scope != WINKIES
@@ -454,6 +525,9 @@ def site_answer(question, index, project, provider, language):
         or "description" not in project.allowed_fields
     ):
         return None
+    aged = age_answer(question, index, project, language)
+    if aged:
+        return aged
     query = parse(question, project, language)
     target = route(question, index, project, query)
     if not target:
@@ -473,7 +547,7 @@ def site_answer(question, index, project, provider, language):
         label = "Category" if "category" in keys else "Highlights"
         rows = [row for row in rows if row[0].title == record["name"] + " · " + label]
     page = select(rows, slug, keys, project.min_similarity)
-    listing = slug == "faqs" and not keys
+    listing = slug in {"faqs", "campaign"} and not keys
     chosen_by = "section_search"
     if page and slug == "faqs" and not listing:
         page, chosen_by = confirm_faq(

@@ -161,7 +161,7 @@ SPLIT_WORDS = re.compile(r"\bcup\s+cakes?\b", re.I)
 # about Winkies is left, the visitor gets a calm, polite reply instead of a search miss.
 PROFANITY = re.compile(
     r"\b(?:ch[uo]+i?t(?:iy[ae]|ye|ia|iya)|madarchod|m[a]?derchod|bhen ?chod|behen ?chod|bhosdi(?:ke|wale)?|"
-    r"gandu|gaand|lund|lauda|laude|randi|harami(?:khor)?|kamine?|kamina|kutt[aei]+|kuttiya|saal[ae]|sala|"
+    r"gandu|gaand|lund|lauda|laude|randi|harami(?:khor)?|kamine?|kamina|kutt[aei]+|kuttiya|(?<!kitne )(?<!kitna )(?<!kitni )saal[ae]|sala|"
     r"fuck(?:ing|er|ed)?|fck|f\*+k|shit|bitch|bastard|asshole|dick|cock|pussy|slut|whore|mf|"
     r"porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|"
     r"idiot|stupid|dumb|moron|bewakoo?f|bewakuf|gadha|nalayak|pagal|ullu)\b|चूतिया|मादरचोद|बेवकूफ|गधा|कमीना|हरामी",

@@ -15,6 +15,7 @@ uska uski uske inse inme inmein inka inki unme inn unmein iska iski ye yeh woh w
 konsa kaunsa konsi konse kaunsi kaunse kon si sa sabse sasta sasti cheapest least lowest expensive cheap chep cheep kam mahenga
 between beech range with their saath list most priciest costliest costly highest mehenga mehnga mahanga mehengi महंगा महंगी सबसे
 ab now instead alawa alava badle aur kuch other else another what about me
+anything everything something belows stuff
 under below within less than upto up to maximum max budget tak andar mere paas pas mujhe
 sirf rs inr rupees rupee rupay milega milenga milenge sakta hu get can have only options
 प्रोडक्ट प्रोडक्ट्स बीच साथ सहित कौन सा सबसे सस्ता सस्ती इनमें उसका उसकी एक होता मिलेगा तक अब दिखाओ रुपये में कम अंदर पास मेरे इसकी""".split()
@@ -105,6 +106,17 @@ def candidates(index, project, terms):
     return requested, [key for key, name in names.items() if requested <= name]
 
 
+# A plain upper limit never needs a classifier guess, even next to words like "price".
+UNDER = re.compile(
+    r"\b(?:under|below|less than|within|up to|upto|maximum|max|budget|tak|andar)\b|\bbelows?\b"
+)
+NONE_IN_BUDGET = {
+    "en": "I couldn't find a product under {limit}. The lowest starting price here is {cheapest}.",
+    "hinglish": "{limit} se kam ka koi product nahi mila. Sabse kam starting price {cheapest} hai.",
+    "hi": "{limit} से कम का कोई प्रोडक्ट नहीं मिला। सबसे कम शुरुआती कीमत {cheapest} है।",
+}
+
+
 def compare(
     index,
     project,
@@ -139,8 +151,18 @@ def compare(
             )
         grouped.setdefault(key, p)
     rows = list(grouped.values())
+    in_range = rows
     if budget:
         rows = [p for p in rows if budget.allows(Decimal(p["price"]))]
+        if not rows and in_range and exact is None and bounds is None and not minimum:
+            cheapest = min(Decimal(p["price"]) for p in in_range)
+            text = NONE_IN_BUDGET[
+                language if language in NONE_IN_BUDGET else "en"
+            ].format(limit=f"₹{budget.maximum:g}", cheapest=f"₹{cheapest:.2f}")
+            return refused(language, index.snapshot) | {
+                "answer": text,
+                "wording": "none_in_budget",
+            }
     if exact is not None:
         rows = [p for p in rows if Decimal(p["price"]) == exact]
     if bounds is not None:
@@ -175,6 +197,8 @@ def interpret(question, index, project, provider, language, model, previous, sel
     ):
         return None
     raw = question.lower().translate(DIGITS)
+    # "20rs" and "50inr" are a number and its unit.
+    raw = re.sub(r"(\d)(rs|inr|rupees?|rupay[e]?)\b", r"\1 \2", raw)
     bounds = None
     span = RANGE.search(raw)
     if span and RANGE_CONTEXT.search(raw):
@@ -208,7 +232,16 @@ def interpret(question, index, project, provider, language, model, previous, sel
         intent = "range"
     elif PRICE_LIST.search(raw) and not amounts:
         intent = "pricelist"
-    elif amounts and SE_KAM.search(raw):
+    elif amounts and (
+        SE_KAM.search(raw)
+        or (UNDER.search(raw) and query.fields == ("price",))
+        or (
+            UNDER.search(raw)
+            and not requested
+            and not query.fields
+            and re.search(r"\b(?:rs|rupees?|rupay[e]?|inr)\b", raw)
+        )
+    ):
         # "100 se kam" / "50 se sasta" is a plain cap; no classifier guess needed.
         intent = "budget"
     else:

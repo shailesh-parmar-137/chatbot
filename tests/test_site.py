@@ -323,3 +323,36 @@ def test_negative_launch_and_unrelated_sentence_are_not_a_milestone():
     idx.rank_sections.return_value = [(item, 0.95, n) for n, item in enumerate(rows)]
     result = site_answer("When was Swiss Roll launched?", idx, PROJECT, model, "en")
     assert result["status"] == "unavailable" and not result["sources"]
+
+
+def test_page_name_typos_and_plurals_route_to_the_page():
+    from app.rag.query import correct
+    from app.rag.site import PAGE_NAMES, TOPIC_WORDS
+
+    assert correct("campaignes", TOPIC_WORDS) == "campaigns"
+    assert {"campaigns", "blogs"} <= PAGE_NAMES
+
+
+def test_campaign_page_without_a_title_is_a_listing():
+    import inspect
+
+    from app.rag import site
+
+    assert '{"faqs", "campaign"}' in inspect.getsource(site.site_answer)
+
+
+def test_age_questions_match_and_kitne_saale_is_not_abuse():
+    from app.dialogue import PROFANITY
+    from app.rag.site import AGE
+
+    for text in (
+        "winkies kitne saal se hai",
+        "kitne year se hai",
+        "how old is winkies",
+        "since when is winkies",
+        "kab se hai",
+    ):
+        assert AGE.search(text), text
+    assert not AGE.search("when was winkies launched")
+    assert not PROFANITY.search("winkies kitne saale se hai")
+    assert PROFANITY.search("saale chor")

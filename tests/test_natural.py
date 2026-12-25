@@ -750,3 +750,20 @@ def test_admin_and_credential_requests_are_private():
         assert secret_ask(text), text
     for text in ("show swiss rolls", "price of cake", "contact details"):
         assert not secret_ask(text), text
+
+
+def test_glued_rupee_unit_is_a_price():
+    import re
+
+    from app.rag.shopping import MONEY
+
+    raw = re.sub(r"(\d)(rs|inr|rupees?|rupay[e]?)\b", r"\1 \2", "cake under 20rs")
+    assert MONEY.findall(raw) == ["20"]
+
+
+def test_plain_upper_limit_is_a_budget_even_with_price_word():
+    from app.rag.shopping import UNDER
+
+    for text in ("give me cake price under 20 rs", "anything below 50", "50 tak ka cake", "under 20 belows"):
+        assert UNDER.search(text), text
+    assert not UNDER.search("price of cake")
