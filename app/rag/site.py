@@ -517,6 +517,53 @@ def age_answer(question, index, project, language):
     }
 
 
+OWNER = re.compile(
+    r"\b(?:owners?|owns|owned|ownership|founders?|malik|maalik|kiski company|kis company)\b|मालिक",
+    re.I,
+)
+OWNER_FACT = re.compile(r"[^.]*?\(\s*DBPL\s*\),\s*owners of the brand [A-Za-z]+", re.I)
+OWNER_LEAD = {
+    "en": "The Winkies website says:",
+    "hinglish": "Winkies ki website par ye likha hai:",
+    "hi": "विंकीज़ की वेबसाइट पर यह लिखा है:",
+}
+
+
+def owner_answer(question, index, project, language):
+    """One short line from the page, word for word. No person's name is saved anywhere."""
+    if not OWNER.search(normalized(question)):
+        return None
+    saved = index.sections()
+    for n, item in enumerate(saved):
+        match = OWNER_FACT.search(item.body)
+        if match and item.slug in index.snapshot["page_slugs"]:
+            fact = " ".join(match.group(0).split()).removeprefix("At ").strip()
+            lang = parse(question, project, language).language
+            name = PAGES.get(item.slug, item.title)
+            source = {"slug": item.slug, "name": name}
+            result = refused(lang, index.snapshot)
+            return result | {
+                "status": "answered",
+                "answer": name + "\n" + fact,
+                "reply": OWNER_LEAD[lang] + "\n" + fact,
+                "wording": "source_excerpt",
+                "sources": [source],
+                "citations": [
+                    source
+                    | {
+                        "source": source_label(project.name, "website"),
+                        "project_id": project.scope.project_id,
+                        "snapshot_id": str(index.snapshot_id),
+                        "synced_at": index.synced_at,
+                        "fields": ["title", "body"],
+                        "section_ids": [n],
+                        "selection": "owner_line",
+                    }
+                ],
+            }
+    return None
+
+
 def site_answer(question, index, project, provider, language):
     if (
         project.scope != WINKIES
@@ -525,7 +572,9 @@ def site_answer(question, index, project, provider, language):
         or "description" not in project.allowed_fields
     ):
         return None
-    aged = age_answer(question, index, project, language)
+    aged = owner_answer(question, index, project, language) or age_answer(
+        question, index, project, language
+    )
     if aged:
         return aged
     query = parse(question, project, language)

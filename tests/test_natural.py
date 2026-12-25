@@ -764,6 +764,38 @@ def test_glued_rupee_unit_is_a_price():
 def test_plain_upper_limit_is_a_budget_even_with_price_word():
     from app.rag.shopping import UNDER
 
-    for text in ("give me cake price under 20 rs", "anything below 50", "50 tak ka cake", "under 20 belows"):
+    for text in (
+        "give me cake price under 20 rs",
+        "anything below 50",
+        "50 tak ka cake",
+        "under 20 belows",
+    ):
         assert UNDER.search(text), text
     assert not UNDER.search("price of cake")
+
+
+def test_abuse_about_a_named_product_gets_a_polite_reply():
+    from app.dialogue import prepare
+    from app.projects import load_project
+
+    project = load_project()
+    for text in (
+        "Winkies Novo Cake Finger Choco ye product chutiya hai",
+        "winkies to chutiya hai uski product bakwas hai",
+    ):
+        assert prepare(text, project, "auto")[2] == "feedback", text
+    assert prepare("saale cake ka price batao", project, "auto")[2] is None
+
+
+def test_complaint_copy_names_the_product_and_makes_no_promise():
+    from app.dialogue import COPY
+
+    for lang, text in COPY["complaint_named"].items():
+        assert "{product}" in text and "team" not in text.lower(), lang
+
+
+def test_complaint_word_next_to_a_real_question_is_dropped():
+    from app.dialogue import MOOD_WORDS
+
+    assert MOOD_WORDS.search("choco swiss roll is bad, price kitna hai")
+    assert not MOOD_WORDS.search("bakwas mat kar")

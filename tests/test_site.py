@@ -356,3 +356,17 @@ def test_age_questions_match_and_kitne_saale_is_not_abuse():
     assert not AGE.search("when was winkies launched")
     assert not PROFANITY.search("winkies kitne saale se hai")
     assert PROFANITY.search("saale chor")
+
+
+def test_owner_question_matches_and_fact_is_verbatim():
+    from app.rag.site import OWNER, OWNER_FACT
+
+    for text in (
+        "give me owner name of winkies",
+        "who owns winkies",
+        "winkies ka malik kaun hai",
+    ):
+        assert OWNER.search(text), text
+    body = "At Dream Bake Private Limited (DBPL), owners of the brand Winkies, trust is the most important ingredient."
+    assert OWNER_FACT.search(body).group(0).endswith("owners of the brand Winkies")
+    assert not OWNER.search("show swiss rolls")

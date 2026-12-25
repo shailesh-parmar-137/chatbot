@@ -102,9 +102,14 @@ COPY = {
         "hi": "माफ़ कीजिए, आपको परेशानी हुई। बताइए, {name} के बारे में क्या जाँचूँ?",
     },
     "complaint": {
-        "en": "I'm sorry you had a bad experience. Which {name} product was it, and what went wrong?",
-        "hinglish": "Afsos hai ki aapka experience achha nahi raha. {name} ke kis product mein kya dikkat hui?",
-        "hi": "अफ़सोस है कि आपका अनुभव अच्छा नहीं रहा। {name} के किस प्रोडक्ट में क्या दिक्कत हुई?",
+        "en": "Thanks for telling me. I can share details about any {name} product: price, pack size and nutrition label. Which product would you like to see?",
+        "hinglish": "Aapne bataya, shukriya. Main {name} ke kisi bhi product ki details bata sakta hoon: price, pack size aur nutrition label. Kaunsa product dekhna chahenge?",
+        "hi": "बताने के लिए धन्यवाद। मैं {name} के किसी भी प्रोडक्ट की जानकारी दे सकता हूँ: कीमत, पैक साइज़ और न्यूट्रिशन लेबल। कौन सा प्रोडक्ट देखना चाहेंगे?",
+    },
+    "complaint_named": {
+        "en": "Thanks for letting me know. I can share details about {product}: price, pack size and nutrition label. What would you like to see?",
+        "hinglish": "Aapne bataya, shukriya. Main {product} ki details bata sakta hoon: price, pack size aur nutrition label. Kya dekhna chahenge?",
+        "hi": "बताने के लिए धन्यवाद। मैं {product} की जानकारी दे सकता हूँ: कीमत, पैक साइज़ और न्यूट्रिशन लेबल। क्या देखना चाहेंगे?",
     },
     "scope": {
         "en": "I can only help with {name}. Would you like to explore our products or ask about our policies?",
@@ -172,6 +177,13 @@ ADULT = re.compile(
     r"\b(?:porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|pussy|dick|cock|lund|lauda|randi)\b",
     re.I,
 )
+MOOD_WORDS = re.compile(
+    r"\b(?:bad|worst|terrible|awful|hate|disappointed|kharab|not good)\b|खराब"
+)
+QUESTION_WORDS = re.compile(
+    r"\b(?:price|cost|rate|kitna|kitne|kitni|how|what|which|where|when|why|who|show|list|dikhao|batao|bata|details?|info|nutrition|pack|weight|"
+    r"cheap|sasta|mehnga|under|below|categor\w*|campaign\w*|contact|policy|faq\w*|blogs?|about)\b|\?",
+)
 FILLER_ONLY = set(
     "winkies bot chatbot ai tum tu tumhara tera ye yeh is you your are r a an the to toh hai hia hae he ho hain h "
     "sale sali हो तुम तू आप है हैं बहुत एक क्या भाई यार so very bahut bilkul ek kya na bhai yaar re abe oye aap tum sab sabhi ka ki ke me mein se".split()
@@ -200,6 +212,13 @@ def prepare(question, project, language):
         if not leftover:
             return text, lang, "feedback"
         text = scrubbed
+        # Abuse about a product is frustration, not a catalog question.
+        rest = parse(scrubbed, project, lang)
+        if not (rest.fields or rest.size or QUESTION_WORDS.search(scrubbed.lower())):
+            return text, lang, "feedback"
+    # A complaint next to a real question: answer the question, drop the complaint word.
+    if MOOD_WORDS.search(text.lower()) and parse(text, project, lang).fields:
+        text = " ".join(MOOD_WORDS.sub(" ", text.lower()).split())
     if OTHER_TOPIC.search(text):
         return text, lang, "scope"
     if UNSUPPORTED.search(text):
@@ -256,3 +275,20 @@ def clarify(result, question, project, index, previous):
             return
         kind = "unknown"
     result.update(wording=kind, answer=COPY[kind][lang].format(name=project.name))
+
+
+def named_product(question, index, project):
+    """The one saved product the visitor named in full, or None. Used only to personalise a reply."""
+    from app.rag.query import tokens
+
+    brand = tokens(project.name, project.aliases)
+    asked = tokens(question, project.aliases)
+    found = [
+        row["name"]
+        for row in index.products.values()
+        if (name := tokens(row["name"], project.aliases) - brand) and name <= asked
+    ]
+    if not found:
+        return None
+    longest = max(found, key=len)
+    return longest if all(n in longest or longest in n for n in found) else None

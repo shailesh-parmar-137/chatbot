@@ -138,6 +138,18 @@ def _ask(
             if selected_slug is None:
                 if kind == "help" or IDENTITY.fullmatch(phrase(question)):
                     return profile_reply(project, language)
+                if kind in {"feedback", "complaint"} and (
+                    product := dialogue.named_product(
+                        question, store.Index(conn, snapshot), project
+                    )
+                ):
+                    return refused(language, snapshot) | {
+                        "status": "conversation",
+                        "wording": "complaint",
+                        "answer": dialogue.COPY["complaint_named"][language].format(
+                            product=product
+                        ),
+                    }
                 if kind:
                     return refused(language, snapshot) | {
                         "status": "unavailable"
