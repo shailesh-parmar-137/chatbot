@@ -52,7 +52,7 @@ Chatbot importer manual sync ke waqt approved staging GETs karta hai. Chat ka da
 
 ## Pehli baar ka setup
 
-Clone ke baad `cd chatbot` karo. Winkies workspace mein folder ka naam `rag-chatbot` hai. Python 3.12, uv aur Ollama chahiye. Agar preview already chal raha hai toh dobara server start karne ki zarurat nahi hai.
+Clone ke baad `cd chatbot` karo. Winkies workspace mein folder ka naam `rag-chatbot` hai. Python 3.12 aur uv chahiye. Gemini jaise online provider ke liye sirf `uv sync --locked` chalao aur neeche ke Ollama steps skip karo. Agar preview already chal raha hai toh dobara server start karne ki zarurat nahi hai.
 
 Terminal 1 mein local server chalao. Agar Ollama pehle se service ki tarah chal raha hai, us service ko local-only configure karo. Ek hi port par do servers start nahi ho sakte.
 
@@ -77,7 +77,7 @@ Ubuntu mein PostgreSQL 18 ke server aur client binaries installed hone chahiye. 
 ./scripts/local-postgres.sh setup    # Pehli baar database aur extension taiyar karo
 ./scripts/local-postgres.sh migrate  # Existing pgvector setup ko upgrade karne ke liye
 ./scripts/local-postgres.sh start    # Reboot ke baad start karo
-./scripts/start.sh                  # Ya ek command: Ollama + DB + chatbot (8010) sab start
+./scripts/start.sh                  # DB + chatbot (8010) start karo. Ollama sirf local provider ke liye start hoga.
 ./scripts/local-postgres.sh status
 ./scripts/local-postgres.sh verify   # Expected closest match is vanilla
 ./scripts/local-postgres.sh psql     # Local admin console. Exit with \q

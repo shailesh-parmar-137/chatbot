@@ -98,7 +98,7 @@ def category_answer(question, index, project, language):
 LISTING = re.compile(
     r"\b(?:show|list|display|give|see|dikhao|dikhaiye|batao|bataiye|bare|baare|about|tell|details?|info|information|all|saare|sare|sabhi|which|what|konse|kaunse|"
     r"options?|available|have|hain|hai|me|mein|ke|ki|ka|the|your|our|do|you|products?|items?|"
-    r"under|in|of|from|winkies)\b|दिखाओ|सभी|सारे|के|में",
+    r"under|in|of|from|winkies|pack|packs|size|sizes|weight|weights|price|prices|rate|rates|gram|grams|gm|and|aur|sab|sabka|sabki)\b|दिखाओ|सभी|सारे|के|में",
     re.I,
 )
 
@@ -167,3 +167,135 @@ def category_listing(question, index, project, provider, language):
             ).strip("-")
             return result
     return None
+
+
+COUNT_Q = re.compile(
+    r"\bhow\s+many\b|\bnumber\s+of\b|\btotal\b|\bcount\b|\bkitn[ie]\b|कितने|कितनी", re.I
+)
+COUNT_NOUN = re.compile(
+    r"\b(?:products?|items?|cakes?|variants?|flavou?rs?|rolls?|varieties|variety)\b|प्रोडक्ट|केक",
+    re.I,
+)
+COUNT_COPY = {
+    "en": {
+        "all": "Winkies has {n} products in the catalog.",
+        "one": "Winkies has {n} products in {category}: {names}.",
+    },
+    "hinglish": {
+        "all": "Winkies ke catalog mein {n} products hain.",
+        "one": "Winkies ki {category} category mein {n} products hain: {names}.",
+    },
+    "hi": {
+        "all": "विंकीज़ के कैटलॉग में {n} प्रोडक्ट हैं।",
+        "one": "विंकीज़ की {category} कैटेगरी में {n} प्रोडक्ट हैं: {names}।",
+    },
+}
+
+
+def product_count(question, index, project, language):
+    """ "How many products" or "how many swiss rolls": counted from the saved product sections."""
+    sections = getattr(index, "sections", None)
+    if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question)
+    if not COUNT_Q.search(text):
+        return None
+    noun = bool(COUNT_NOUN.search(text))
+    query = parse(question, project, language)
+    if query.fields or query.size or re.search(r"\d", text):
+        return None
+    saved = sections()
+    by_slug, ids = {}, {}
+    for n, section in enumerate(saved):
+        slug = section.slug.removeprefix("products/")
+        if (
+            section.slug.startswith("products/")
+            and section.title.endswith(SUFFIX)
+            and slug in index.products
+        ):
+            by_slug[slug] = " ".join(section.body.split())
+            ids[slug] = n
+    if not by_slug or set(by_slug) != set(index.products):
+        return None
+    stop = {
+        "how",
+        "many",
+        "number",
+        "total",
+        "count",
+        "kitn",
+        "kitni",
+        "kitne",
+        "hain",
+        "hai",
+        "do",
+        "you",
+        "have",
+        "are",
+        "there",
+        "variant",
+        "flavour",
+        "flavor",
+        "varieties",
+        "variety",
+    }
+    base = [
+        w
+        for w in (
+            stem(w) for w in re.findall(r"[a-z]+", LISTING.sub(" ", text.casefold()))
+        )
+        if w not in stop
+    ]
+    category = None
+    # "slice cakes" and "swiss rolls" keep their noun; a bare "cakes" or "rolls" is just the noun.
+    for words in (base, [w for w in base if w not in {"cake", "roll"}]):
+        for name in sorted(set(by_slug.values())):
+            wanted = [stem(w) for w in re.findall(r"[a-z]+", name.casefold())]
+            if (
+                words
+                and len(wanted) == len(words)
+                and all(close(a, b) for a, b in zip(words, wanted))
+            ):
+                category = name
+                break
+        if category:
+            break
+    if category is None and [w for w in base if w not in {"cake", "roll"}]:
+        return None
+    if category is None and not noun:
+        return None
+    lang = query.language
+    if category:
+        slugs = sorted(s for s, c in by_slug.items() if c == category)
+        names = ", ".join(index.products[s]["name"] for s in slugs)
+        body = COUNT_COPY[lang]["one"].format(
+            n=len(slugs), category=category, names=names
+        )
+        selection = "category_count"
+    else:
+        slugs = sorted(by_slug)
+        body = COUNT_COPY[lang]["all"].format(n=len(slugs))
+        selection = "product_count"
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Product categories"}
+    return result | {
+        "status": "answered",
+        "answer": body,
+        "wording": "product_count",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [ids[s] for s in slugs],
+                "selection": selection,
+            }
+        ],
+        "page": "category"
+        if not category
+        else "category/" + re.sub(r"[^a-z0-9]+", "-", category.lower()).strip("-"),
+    }

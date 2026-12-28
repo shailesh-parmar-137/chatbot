@@ -118,3 +118,11 @@ def test_category_listing_page_slug():
         ("Finger Cakes", "finger-cakes"),
     ):
         assert re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") == slug
+
+
+def test_count_question_patterns():
+    from app.rag.categories import COUNT_NOUN, COUNT_Q
+
+    for text in ("kitne products hain", "how many cakes do you have", "total products"):
+        assert COUNT_Q.search(text) and COUNT_NOUN.search(text), text
+    assert not COUNT_Q.search("price of swiss roll")

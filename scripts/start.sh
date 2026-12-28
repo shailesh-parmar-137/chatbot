@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts the local stack in order: Ollama, private PostgreSQL, chatbot on 127.0.0.1:8010.
+# Starts Ollama only for the local provider, then private PostgreSQL and the chatbot.
 # Safe to run again. It only starts what is not already running and never touches live data.
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
@@ -10,15 +10,22 @@ port=8010
 # Turn off with: CHATBOT_REVIEW_LOG=0 ./scripts/start.sh
 export CHATBOT_REVIEW_LOG="${CHATBOT_REVIEW_LOG:-1}"
 
-if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
-    echo "Starting Ollama..."
-    nohup ollama serve >> "$root/storage/ollama-local.log" 2>&1 &
-    for _ in $(seq 1 30); do
-        curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
-        sleep 1
-    done
+# Use the chatbot's .env parser and respect shell overrides.
+provider="$(.venv/bin/python -c 'import os
+from app import envfile
+envfile.load()
+print(os.environ.get("CHATBOT_PROVIDER", "ollama"))')"
+if [[ "$provider" == "ollama" ]]; then
+    if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+        echo "Starting Ollama..."
+        nohup ollama serve >> "$root/storage/ollama-local.log" 2>&1 &
+        for _ in $(seq 1 30); do
+            curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
+            sleep 1
+        done
+    fi
+    curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null || { echo "Ollama did not start." >&2; exit 1; }
 fi
-curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null || { echo "Ollama did not start." >&2; exit 1; }
 
 echo "Starting PostgreSQL..."
 ./scripts/local-postgres.sh start

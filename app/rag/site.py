@@ -564,6 +564,75 @@ def owner_answer(question, index, project, language):
     return None
 
 
+POLICY_ASK = re.compile(r"\bpolic(?:y|ies)\b|पॉलिसी|नीति(?:यां|याँ)?", re.I)
+POLICY_SPECIFIC = re.compile(
+    r"\b(?:privacy|terms?|conditions?|csr|refund|return|shipping|delivery|cookies?|cookie|data|security|"
+    r"corporate|responsibility|eligibility|faqs?|egg|allerg\w*|quality)\b|प्राइवेसी|रिफंड|शिपिंग",
+    re.I,
+)
+POLICY_SLUGS = (
+    "privacy-policy",
+    "term-and-conditions",
+    "csr",
+    "shipping-policy",
+    "refund-policy",
+)
+POLICY_LEAD = {
+    "en": "Policies on the Winkies website:",
+    "hinglish": "Winkies website par ye policies hain:",
+    "hi": "विंकीज़ वेबसाइट पर ये नीतियाँ हैं:",
+}
+POLICY_TAIL = {
+    "en": 'Ask about any of them, for example "privacy policy".',
+    "hinglish": 'Kisi ke baare mein poochhiye, jaise "privacy policy".',
+    "hi": 'किसी के बारे में पूछें, जैसे "privacy policy".',
+}
+
+
+def policy_list(question, index, project, language):
+    """A bare "tell me about policy" lists the saved policy pages instead of guessing one."""
+    text = normalized(question)
+    if not POLICY_ASK.search(text) or POLICY_SPECIFIC.search(text):
+        return None
+    slugs = [s for s in POLICY_SLUGS if s in index.snapshot["page_slugs"]]
+    if not slugs:
+        return None
+    saved = index.sections()
+    ids = []
+    for slug in slugs:
+        first = next((n for n, item in enumerate(saved) if item.slug == slug), None)
+        if first is None:
+            return None
+        ids.append(first)
+    lang = parse(question, project, language).language
+    names = [PAGES[s] for s in slugs]
+    source = {"slug": "policies", "name": "Policies"}
+    result = refused(lang, index.snapshot)
+    return result | {
+        "status": "answered",
+        "answer": "Policies\n" + "\n".join("• " + n for n in names),
+        "reply": POLICY_LEAD[lang]
+        + "\n"
+        + "\n".join("• " + n for n in names)
+        + "\n"
+        + POLICY_TAIL[lang],
+        "wording": "policy_list",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "website"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["title"],
+                "section_ids": ids,
+                "selection": "policy_pages",
+            }
+        ],
+    }
+
+
 def site_answer(question, index, project, provider, language):
     if (
         project.scope != WINKIES
@@ -572,8 +641,10 @@ def site_answer(question, index, project, provider, language):
         or "description" not in project.allowed_fields
     ):
         return None
-    aged = owner_answer(question, index, project, language) or age_answer(
-        question, index, project, language
+    aged = (
+        owner_answer(question, index, project, language)
+        or policy_list(question, index, project, language)
+        or age_answer(question, index, project, language)
     )
     if aged:
         return aged

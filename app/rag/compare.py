@@ -48,7 +48,8 @@ def compare_answer(question, index, project, provider, language):
         return None
     docs = []
     for part in parts:
-        found = retrieve(part, index, provider, project, language)
+        # A price field makes "veg" in a product name a name, not a diet claim.
+        found = retrieve(part + " price", index, provider, project, language)
         if not found.docs:
             return None
         if len(found.docs) > 1:

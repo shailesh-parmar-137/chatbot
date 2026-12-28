@@ -370,3 +370,12 @@ def test_owner_question_matches_and_fact_is_verbatim():
     body = "At Dream Bake Private Limited (DBPL), owners of the brand Winkies, trust is the most important ingredient."
     assert OWNER_FACT.search(body).group(0).endswith("owners of the brand Winkies")
     assert not OWNER.search("show swiss rolls")
+
+
+def test_bare_policy_question_lists_policies_but_specific_ones_do_not():
+    from app.rag.site import POLICY_ASK, POLICY_SPECIFIC
+
+    for text in ("tell me about policy", "policies kya hai", "your policy"):
+        assert POLICY_ASK.search(text) and not POLICY_SPECIFIC.search(text), text
+    for text in ("privacy policy", "refund policy", "csr policy", "cookie policy"):
+        assert POLICY_SPECIFIC.search(text), text

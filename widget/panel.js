@@ -284,6 +284,7 @@ function categoryLink(result, text) {
   return link;
 }
 function pageLink(result, text) {
+  if (result.wording === 'policy_list') return null;
   if (result.page) return categoryLink(result, text);
   if (!SITE || result.sources.length !== 1) return null;
   const citation = result.citations[0];

@@ -77,7 +77,7 @@ class OpenAICompatible(Ollama):
         try:
             with httpx.Client(
                 transport=self.transport,
-                timeout=60,
+                timeout=60 if self.patient else 20,
                 trust_env=False,
                 follow_redirects=False,
             ) as client:

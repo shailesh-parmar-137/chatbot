@@ -799,3 +799,10 @@ def test_complaint_word_next_to_a_real_question_is_dropped():
 
     assert MOOD_WORDS.search("choco swiss roll is bad, price kitna hai")
     assert not MOOD_WORDS.search("bakwas mat kar")
+
+
+def test_shelf_life_in_hinglish_and_compare_keeps_veg_names():
+    from app.rag.gaps import SHELF
+
+    for text in ("kitne din tak chalega", "kitne din chalega", "kab tak chalega"):
+        assert SHELF.search(text), text

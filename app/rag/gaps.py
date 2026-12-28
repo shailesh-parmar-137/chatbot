@@ -99,7 +99,7 @@ GENERAL = {
 
 SHELF = re.compile(
     r"\b(?:expir[a-z]*|best[ -]?before|use[ -]?by|shelf[ -]?life|mfg|manufactur(?:e|ing) date"
-    r"|(?:kitne|kab) (?:din|tak) (?:chalta|chalega|tikta|tikega|fresh)|storage|store it)\b"
+    r"|(?:kitne|kab) (?:din|tak)(?: tak)? (?:chalta|chalega|chalti|tikta|tikega|fresh|rahega|rehta)|kitne din (?:tak )?(?:tak )?chal(?:ta|ega|ti)|storage|store it)\b"
     r"|एक्सपायरी|शेल्फ|समाप्ति तिथि",
     re.I,
 )

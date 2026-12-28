@@ -11,7 +11,7 @@ from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ModelUnavailable, ReindexRequired
 from app.rag.answers import refused, render, verify_citations
-from app.rag.categories import category_answer, category_listing
+from app.rag.categories import category_answer, category_listing, product_count
 from app.rag.compare import compare_answer
 from app.rag.contact import contact_answer
 from app.rag.gaps import general_gap, ingredient_gap
@@ -180,6 +180,8 @@ def _ask(
             page = compare_answer(question, index, project, provider, language)
         if page is None and selected_slug is None:
             page = category_answer(question, index, project, language)
+            if page is None:
+                page = product_count(question, index, project, language)
             if page is None:
                 page = category_listing(question, index, project, provider, language)
         if page is None and selected_slug is None:
