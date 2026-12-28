@@ -66,7 +66,7 @@ function panel(respond, examples = []) {
   const messages=[];
   script('panel.js',{
     document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam'}},documentElement:{},
-      querySelector:key=>nodes[key],createElement:element,addEventListener(){}},
+      querySelector:key=>nodes[key],createElement:element,createElementNS:element,addEventListener(){}},
     location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
     fetch:async (url,opt)=>{
       assert.equal(url,'/v1/chat');
