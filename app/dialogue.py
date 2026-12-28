@@ -64,7 +64,7 @@ UNSUPPORTED = re.compile(
 SOCIAL = {
     "thanks": rf"(?:{THANKS}|great|awesome|perfect|nice|ok(?:ay)?|th[ehi]+k hai|sahi hai|बहुत बढ़िया)(?: (?:bhai|winkies|yaar|bot))?",
     "welcome": rf"(?:{SALUTATION})(?: (?:winkies|bhai|bot))?",
-    "wellbeing": r"how are you(?: doing)?|(?:are )?(?:you|u|tum|aap) (?:mad|angry|upset|ok(?:ay)?|crazy|fine|sad)(?: (?:at me|with me|hai|ho))?|(?:tum |aap )?(?:gussa|naraz) (?:ho|hain)|(?:tum |aap )?(?:kaise|kaisi) (?:ho|hain)|kya haal(?: chaal)? hai|(?:आप |तुम )?कैसे (?:हो|हैं)",
+    "wellbeing": r"(?:how|hw) (?:are|r|re) (?:you|u|ya)(?: doing| today)?|hru|(?:what'?s|whats|wassup|sup) up|(?:are )?(?:you|u|tum|aap) (?:mad|angry|upset|ok(?:ay)?|crazy|fine|sad)(?: (?:at me|with me|hai|ho))?|(?:tum |aap )?(?:gussa|naraz) (?:ho|hain)|(?:tum |aap )?(?:kaise|kaisi) (?:ho|hain)|kya haal(?: chaal)? hai|(?:आप |तुम )?कैसे (?:हो|हैं)",
     "help": r"help(?: me)?|(?:what|how) can you (?:do|help(?: me)?(?: with)?)|(?:tum |aap )?kya (?:kya )?(?:kar|bata) sakte (?:ho|hain)|आप क्या कर सकते हैं",
     "feedback": r"(?:that(?:'s| is| was) |your answer is |you are )?wrong(?: answer)?|(?:ye |yeh )?galat(?: (?:jawab|answer|hai|bataya|diya))*|(?:tumne |tune )?galat jawab diya|i(?:'m| am) (?:upset|angry|frustrated)|मुझे गुस्सा आ रहा है|गलत जवाब",
     "bye": r"bye(?: bye)?|goodbye|alvida|अलविदा",
@@ -88,9 +88,9 @@ COPY = {
         "hi": "नमस्ते! बताइए, आप {name} के बारे में क्या जानना चाहेंगे?",
     },
     "wellbeing": {
-        "en": "I'm ready to help, thanks for asking! What would you like to know about {name}?",
-        "hinglish": "Main badhiya hoon, shukriya! Bataiye, {name} ke baare mein kya jaanna hai?",
-        "hi": "मैं ठीक हूँ, शुक्रिया! बताइए, {name} के बारे में क्या जानना है?",
+        "en": "I'm doing well, thank you for asking! How can I help you with {name} today? You can ask about products, prices, pack sizes or nutrition.",
+        "hinglish": "Main badhiya hoon, shukriya! Aap kaise hain? Bataiye, {name} ke baare mein kya jaanna hai? Aap products, price, pack size ya nutrition poochh sakte hain.",
+        "hi": "मैं ठीक हूँ, शुक्रिया! आप कैसे हैं? बताइए, {name} के बारे में क्या जानना है? आप प्रोडक्ट, कीमत, पैक साइज़ या पोषण पूछ सकते हैं।",
     },
     "blocked": {
         "en": "I can help with public information about {name}. Please ask without sharing personal or payment details.",
