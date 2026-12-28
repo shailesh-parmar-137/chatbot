@@ -17,7 +17,7 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category',
+    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -26,7 +26,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें',
+    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -35,7 +35,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho',
+    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -196,7 +196,7 @@ function bubble(message, who = '') {
   return item;
 }
 
-function offer(reply, text, options) {
+function offer(reply, text, options, keepAnswer = false) {
   const group = document.createElement('div');
   group.className = 'actions';
   actions = group;
@@ -215,7 +215,14 @@ function offer(reply, text, options) {
   button(text.cancel, () => {
     discardActions();
     context = undefined;
-    reply.textContent = text.cancelled;
+    if (keepAnswer && reply.fullText) {
+      // A list is an answer, not a question. Closing the product buttons keeps the list.
+      const extras = Array.from(reply.childNodes || []).filter(node => node.nodeType !== 3);
+      reply.textContent = reply.fullText;
+      extras.forEach(node => reply.appendChild(node));
+    } else {
+      reply.textContent = text.cancelled;
+    }
     field.focus({preventScroll:true});
   }).className = 'cancel';
   reply.appendChild(group);
@@ -224,15 +231,23 @@ function offer(reply, text, options) {
 // The project's own example questions double as help under a "couldn't find that" reply.
 const tipQuestions = Array.from(suggestions.querySelectorAll('button'), item => item.textContent.trim())
   .filter(Boolean).slice(0, 4);
+// The service suggests follow-ups that fit the question. Anything unexpected falls back to the examples.
+function tipsFor(result) {
+  const list = result.tips;
+  if (!Array.isArray(list)) return tipQuestions;
+  const clean = list.filter(item => typeof item === 'string' && item.trim() && item.length <= 80)
+    .map(item => item.trim()).slice(0, 4);
+  return clean.length ? clean : tipQuestions;
+}
 let tips = null;
-function offerTips(reply, text) {
-  if (!tipQuestions.length) return;
+function offerTips(reply, text, questions) {
+  if (!questions.length) return;
   const group = document.createElement('div');
   group.className = 'tips';
   const title = document.createElement('small');
   title.textContent = text.tryTitle;
   group.appendChild(title);
-  for (const question of tipQuestions) {
+  for (const question of questions) {
     const item = document.createElement('button');
     item.textContent = question;
     item.onclick = () => ask(question);
@@ -292,16 +307,17 @@ function sourceNote(result) {
 const SITE = document.body.dataset.siteUrl || '';
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,80}(\/[a-z0-9][a-z0-9_-]{0,100})?$/;
 function categoryLink(result, text) {
-  if (!SITE || !/^category(?:\/[a-z0-9-]{1,60})?$/.test(result.page || '')) return null;
+  if (!SITE || !/^(?:home|products|category(?:\/[a-z0-9-]{1,60})?)$/.test(result.page || '')) return null;
   let url;
-  try { url = new URL('/' + result.page, SITE); } catch { return null; }
+  try { url = new URL(result.page === 'home' ? '/' : '/' + result.page, SITE); } catch { return null; }
   if (url.origin !== new URL(SITE).origin) return null;
   const link = document.createElement('a');
   link.className = 'sitelink';
   link.href = url.href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.textContent = text.viewCategory + ' ↗';
+  link.textContent = (result.page === 'products' ? text.viewProducts
+    : result.page === 'home' ? text.viewPage : text.viewCategory) + ' ↗';
   return link;
 }
 function pageLink(result, text) {
@@ -439,11 +455,11 @@ async function ask(question, choice, display = question) {
       offer(reply, text, result.sources.map(source => ({
         label:source.label || source.name,question,
         choice:{slug:source.slug,snapshot_id:result.snapshot_id,token:source.token}
-      })));
+      })), result.status === 'answered');
     }
     if (result.status === 'unavailable' && !result.sources.length) {
       reply.fullText = reply.textContent;
-      offerTips(reply, text);
+      offerTips(reply, text, tipsFor(result));
     }
     if (note && result.wording === 'nutrition_label') showNutrition(reply);
     if (note) reply.appendChild(note);

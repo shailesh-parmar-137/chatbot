@@ -126,3 +126,71 @@ def test_count_question_patterns():
     for text in ("kitne products hain", "how many cakes do you have", "total products"):
         assert COUNT_Q.search(text) and COUNT_NOUN.search(text), text
     assert not COUNT_Q.search("price of swiss roll")
+
+
+def test_link_words_are_dropped_before_a_product_lookup():
+    from app.rag.categories import without_link_words
+
+    assert (
+        without_link_words("give me link of Choco Swiss Roll")
+        == "give me of Choco Swiss Roll"
+    )
+
+
+def _fake_index(products=16):
+    from types import SimpleNamespace
+
+    from app.projects import WINKIES
+
+    section = SimpleNamespace(
+        slug="home",
+        title="Also available on",
+        body="Winkies is also available on Blinkit, Zepto, Instamart.",
+    )
+    return SimpleNamespace(
+        scope=WINKIES,
+        sections=lambda: [section],
+        products={str(n): {} for n in range(products)},
+        snapshot={
+            "synced_at": __import__("datetime").datetime(2026, 12, 24),
+            "snapshot_id": "s",
+        },
+        snapshot_id="s",
+        synced_at="2026-12-24T00:00:00",
+    )
+
+
+def _project():
+    return load_project()
+
+
+def test_where_to_buy_and_website_link_use_the_site_pages():
+    from app.rag.categories import website_link, where_to_buy
+
+    index, project = _fake_index(), _project()
+    buy = where_to_buy("how can find product in winkies", index, project, "auto")
+    assert buy["page"] == "products"
+    assert buy["answer"].endswith(
+        "Winkies is also available on Blinkit, Zepto, Instamart."
+    )
+    assert "16" in buy["answer"]
+    assert (
+        where_to_buy("Choco Swiss Roll price kahan milega", index, project, "auto")
+        is None
+    )
+    site = website_link("winkies website link", index, project, "auto")
+    assert site["page"] == "home" and site["sources"][0]["slug"] == "home"
+    assert website_link("website privacy policy link", index, project, "auto") is None
+
+
+def test_product_listing_only_takes_plain_list_requests():
+    from app.rag.categories import all_products
+
+    index, project = _fake_index(), _project()
+    for question in (
+        "show cupcakes",
+        "show all cakes under 100",
+        "list vanilla cakes",
+        "listing price of Novo",
+    ):
+        assert all_products(question, index, project, None, "auto") is None

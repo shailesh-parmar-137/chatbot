@@ -130,6 +130,34 @@ def verify_citations(result, index: CatalogIndex, project: Project):
             raise ValueError("Invalid catalog citation")
 
 
+# A long catalog must not become a wall of text in a small chat window.
+LIST_LIMIT = 4
+MORE = {
+    "en": "…and {k} more.",
+    "hinglish": "…aur {k} products.",
+    "hi": "…और {k} प्रोडक्ट।",
+}
+
+
+def limit_list(result, language, limit=LIST_LIMIT):
+    """Keep the first few bullets. Sources and citations shrink with them, so they still match."""
+    lines = result["answer"].split("\n")
+    head, bullets = lines[0], lines[1:]
+    if len(bullets) <= limit or len(result["sources"]) != len(bullets):
+        return 0
+    k = len(bullets) - limit
+    result["answer"] = "\n".join(
+        [
+            head,
+            *bullets[:limit],
+            MORE[language if language in MORE else "en"].format(k=k),
+        ]
+    )
+    result["sources"] = result["sources"][:limit]
+    result["citations"] = result["citations"][:limit]
+    return k
+
+
 def refused(language, snapshot):
     return {
         "status": "unavailable",

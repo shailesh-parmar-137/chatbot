@@ -6,7 +6,7 @@ from difflib import SequenceMatcher
 from app.labels import source as source_label
 from app.privacy import normalized
 from app.projects import WINKIES
-from app.rag.answers import refused, render
+from app.rag.answers import limit_list, refused, render
 from app.rag.query import parse
 from app.rag.retrieval import Matches
 
@@ -119,6 +119,13 @@ def stem(word):
     return word[:-1] if word.endswith("s") and len(word) > 3 else word
 
 
+CATEGORY_HEAD = {
+    "en": "{category} · {n} {unit}:",
+    "hinglish": "{category} category mein {n} {unit}:",
+    "hi": "{category} कैटेगरी में {n} प्रोडक्ट:",
+}
+
+
 def category_listing(question, index, project, provider, language):
     """ "Show cupcakes" or "pound cakes dikhao": products saved under that category."""
     sections = getattr(index, "sections", None)
@@ -161,6 +168,16 @@ def category_listing(question, index, project, provider, language):
                 index,
                 project,
             )
+            if result["status"] == "answered":
+                _, _, lines = result["answer"].partition("\n")
+                head = CATEGORY_HEAD[query.language].format(
+                    category=name,
+                    n=len(slugs),
+                    unit="product" if len(slugs) == 1 else "products",
+                )
+                result["answer"] = head + "\n" + lines
+                limit_list(result, query.language)
+                result["wording"] = "category_listing"
             # The website's own page for this category, shown as a link by the widget.
             result["page"] = "category/" + re.sub(
                 r"[^a-z0-9]+", "-", name.lower()
@@ -299,3 +316,247 @@ def product_count(question, index, project, language):
         if not category
         else "category/" + re.sub(r"[^a-z0-9]+", "-", category.lower()).strip("-"),
     }
+
+
+LINK = re.compile(r"\b(?:links?|urls?|webpage|web\s*page|website|site)\b", re.I)
+POLITE = {
+    "can", "could", "would", "will", "u", "you", "i", "me", "my", "we", "please", "plz",
+    "pls", "want", "need", "like", "to", "for", "the", "a", "an", "get", "send", "share",
+    "mujhe", "chahiye", "bhejo", "do", "dena", "de", "dijiye", "kya", "kaise",
+}  # fmt: skip
+LINK_COPY = {
+    "en": "You can browse all {n} Winkies products on the Products page.",
+    "hinglish": "Winkies ke saare {n} products aap Products page par dekh sakte hain.",
+    "hi": "विंकीज़ के सभी {n} प्रोडक्ट आप प्रोडक्ट पेज पर देख सकते हैं।",
+}
+
+
+def products_link(question, index, project, language):
+    """ "Link of products": the website's own Products page, for a request with no product named."""
+    if not callable(getattr(index, "sections", None)):
+        return None
+    if project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    if not LINK.search(text) or not COUNT_NOUN.search(text):
+        return None
+    query = parse(question, project, language)
+    if query.fields or query.size or re.search(r"\d", text):
+        return None
+    rest = LINK.sub(" ", LISTING.sub(" ", text))
+    words = set(re.findall(r"[a-z]+", rest))
+    if words - POLITE:
+        return None
+    lang = query.language
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": LINK_COPY[lang].format(n=len(index.products)),
+        "wording": "products_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [],
+                "selection": "products_link",
+            }
+        ],
+        "page": "products",
+    }
+
+
+def without_link_words(question):
+    """ "Give me link of Choco Swiss Roll" asks about the product: the link is added by the widget."""
+    return " ".join(LINK.sub(" ", question).split())
+
+
+BUY_Q = re.compile(
+    r"\b(?:how|where|kahan|kaha|kidhar|kaise)\b[^?]*\b(?:find|buy|get|order|purchase|available|"
+    r"milega|milta|mil|kharid\w*|khareed\w*|lu|lun|loon|le)\b",
+    re.I,
+)
+BUY_WORDS = {
+    "how", "where", "can", "to", "find", "buy", "get", "order", "purchase", "available",
+    "kahan", "kaha", "kidhar", "kaise", "milega", "milta", "mil", "kharid", "kharidu",
+    "kharidun", "khareed", "lu", "lun", "loon", "le", "sakta", "sakte", "skta", "hu", "hoon",
+    "in", "at", "from", "i", "we", "one", "some", "it", "them", "this", "that", "product",
+    "products", "item", "items", "cake", "cakes",
+}  # fmt: skip
+SOLD_COPY = {
+    "en": "You can see all {n} Winkies products on the Products page.",
+    "hinglish": "Winkies ke saare {n} products aap Products page par dekh sakte hain.",
+    "hi": "विंकीज़ के सभी {n} प्रोडक्ट आप प्रोडक्ट पेज पर देख सकते हैं।",
+}
+
+
+def where_to_buy(question, index, project, language):
+    """ "How can I find / where to buy": the Products page plus the shops the website names."""
+    sections = getattr(index, "sections", None)
+    if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    if not BUY_Q.search(text):
+        return None
+    query = parse(question, project, language)
+    if query.fields or query.size or re.search(r"\d", text):
+        return None
+    words = set(re.findall(r"[a-z]+", LISTING.sub(" ", text)))
+    if words - BUY_WORDS - POLITE:
+        return None
+    shops = next(
+        (
+            " ".join(x.body.split())
+            for x in sections()
+            if x.slug == "home" and x.title == "Also available on" and x.body.strip()
+        ),
+        None,
+    )
+    if not shops:
+        return None
+    lang = query.language
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": SOLD_COPY[lang].format(n=len(index.products)) + " " + shops,
+        "wording": "products_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [],
+                "selection": "where_to_buy",
+            }
+        ],
+        "page": "products",
+    }
+
+
+HOME_COPY = {
+    "en": "Here is the Winkies website.",
+    "hinglish": "Ye raha Winkies ka website.",
+    "hi": "ये रही विंकीज़ की वेबसाइट।",
+}
+
+
+def website_link(question, index, project, language):
+    """ "Winkies website link": the home page, when nothing else is asked."""
+    if not callable(getattr(index, "sections", None)):
+        return None
+    if project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    if not LINK.search(text):
+        return None
+    query = parse(question, project, language)
+    if query.fields or query.size or re.search(r"\d", text):
+        return None
+    rest = LINK.sub(" ", LISTING.sub(" ", text))
+    if (
+        set(re.findall(r"[a-z]+", rest))
+        - POLITE
+        - {"home", "homepage", "main", "official"}
+    ):
+        return None
+    lang = query.language
+    result = refused(lang, index.snapshot)
+    source = {"slug": "home", "name": "Winkies website"}
+    return result | {
+        "status": "answered",
+        "answer": HOME_COPY[lang],
+        "wording": "website_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "website"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["page"],
+                "section_ids": [],
+                "selection": "website_link",
+            }
+        ],
+        "page": "home",
+    }
+
+
+ALL_Q = re.compile(
+    r"\b(?:listing|listings|list|all|every|saare|sare|sabhi|sab|show|display|dikhao|dikhaiye|"
+    r"catalogu?e?|menu|range|lineup|collection)\b|दिखाओ|सभी|सारे",
+    re.I,
+)
+ALL_NOUN = re.compile(
+    r"\b(?:products?|items?|cakes?|listing|listings|catalogu?e?|menu|range)\b|प्रोडक्ट",
+    re.I,
+)
+WHOLE_NOUN = re.compile(
+    r"\b(?:products?|items?|listings?|catalogu?e?|menu)\b|प्रोडक्ट", re.I
+)
+ALL_SOME = {
+    "en": "Winkies has {n} products. Here are {k}:",
+    "hinglish": "Winkies ke {n} products hain. Ye rahe {k}:",
+    "hi": "विंकीज़ के {n} प्रोडक्ट हैं। ये रहे {k}:",
+}
+ALL_COPY = {
+    "en": "All {n} Winkies products:",
+    "hinglish": "Winkies ke saare {n} products:",
+    "hi": "विंकीज़ के सभी {n} प्रोडक्ट:",
+}
+
+
+def all_products(question, index, project, provider, language):
+    """ "Product listing" or "show all products": every product with price and pack, and the page."""
+    if not callable(getattr(index, "sections", None)):
+        return None
+    if project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    # "give me product" names the whole catalog too; a bare "cake" does not.
+    if not ALL_NOUN.search(text) or not (ALL_Q.search(text) or WHOLE_NOUN.search(text)):
+        return None
+    query = parse(question, project, language)
+    if query.fields or query.size or re.search(r"\d", text):
+        return None
+    rest = LINK.sub(" ", LISTING.sub(" ", ALL_Q.sub(" ", text)))
+    if (
+        set(re.findall(r"[a-z]+", rest))
+        - POLITE
+        - {"cake", "cakes", "item", "items", "me"}
+    ):
+        return None
+    docs = sorted(index.products.values(), key=lambda p: p["name"])
+    if not docs:
+        return None
+    if "pack" not in project.allowed_fields:
+        docs = [dict(d, pack="") for d in docs]
+    fields = tuple(f for f in ("price", "pack") if f in project.allowed_fields)
+    result = render(
+        Matches(query.language, docs, fields, "browse"), provider, index, project
+    )
+    if result["status"] != "answered":
+        return None
+    head, _, lines = result["answer"].partition("\n")
+    result["answer"] = ALL_COPY[query.language].format(n=len(docs)) + "\n" + lines
+    if limit_list(result, query.language):
+        shown = len(result["sources"])
+        result["answer"] = result["answer"].replace(
+            ALL_COPY[query.language].format(n=len(docs)),
+            ALL_SOME[query.language].format(n=len(docs), k=shown),
+            1,
+        )
+    result["wording"] = "all_products"
+    result["page"] = "products"
+    return result

@@ -466,3 +466,36 @@ test('an answered reply never shows the example questions',async()=>{
   await ui.submit('Vanilla weight');
   assert.ok(!ui.last().children.some(item=>item.className==='tips'));
 });
+
+test('the service can suggest follow-ups that fit the question, with the examples as fallback',async()=>{
+  const miss={language:'en',status:'unavailable',answer:'Sorry, I could not find that.',
+    snapshot_id:'s',synced_at:'2026-12-20T00:00:00Z',sources:[],citations:[],
+    tips:['cheapest cake','cake under 100',42,'<b>x</b>']};
+  const ui=panel(()=>ok(miss),['Show Swiss rolls']);
+  await ui.submit('sasta kya hai');
+  const group=ui.last().children.find(item=>item.className==='tips');
+  const labels=group.children.filter(item=>item.onclick).map(item=>item.textContent);
+  assert.deepEqual(labels,['cheapest cake','cake under 100','<b>x</b>']);
+  const ui2=panel(()=>ok({...miss,tips:'nope'}),['Show Swiss rolls']);
+  await ui2.submit('blah');
+  const labels2=ui2.last().children.find(item=>item.className==='tips').children
+    .filter(item=>item.onclick).map(item=>item.textContent);
+  assert.deepEqual(labels2,['Show Swiss rolls']);
+});
+
+test('cancelling the product buttons under a list keeps the list, a clarify question is still cancelled',async()=>{
+  const list=choices();
+  list.status='answered';
+  list.answer='All 2 products:\n• Vanilla · ₹50\n• Vanilla · ₹100';
+  const ui=panel(()=>ok(list));
+  await ui.submit('product listing');
+  const reply=ui.last();
+  assert.equal(reply.textContent,'All 2 products:');
+  const cancel=reply.children[0].children.at(-1);
+  cancel.onclick();
+  assert.equal(ui.last().textContent,list.answer);
+  const ask=panel(()=>ok(choices()));
+  await ask.submit('Vanilla price');
+  ask.last().children[0].children.at(-1).onclick();
+  assert.equal(ask.last().textContent,'Selection cancelled.');
+});

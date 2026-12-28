@@ -3,15 +3,25 @@
 import re
 from uuid import UUID
 
-from app import dialogue, store
+from app import dialogue, store, tips
 from app.conversation import Context
 from app.database import session
 from app.privacy import action_only, data_change, secret_ask
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ModelUnavailable, ReindexRequired
-from app.rag.answers import refused, render, verify_citations
-from app.rag.categories import category_answer, category_listing, product_count
+from app.rag.answers import limit_list, refused, render, verify_citations
+from app.rag.categories import (
+    LINK,
+    all_products,
+    category_answer,
+    category_listing,
+    product_count,
+    products_link,
+    website_link,
+    where_to_buy,
+    without_link_words,
+)
 from app.rag.compare import compare_answer
 from app.rag.contact import contact_answer
 from app.rag.gaps import general_gap, ingredient_gap
@@ -183,6 +193,16 @@ def _ask(
             if page is None:
                 page = product_count(question, index, project, language)
             if page is None:
+                page = products_link(question, index, project, language)
+            if page is None:
+                page = website_link(question, index, project, language)
+            if page is None:
+                page = where_to_buy(question, index, project, language)
+            if page is None:
+                page = all_products(question, index, project, provider, language)
+            if page is None and LINK.search(question):
+                question = without_link_words(question)
+            if page is None:
                 page = category_listing(question, index, project, provider, language)
         if page is None and selected_slug is None:
             page = contact_answer(question, index, project, language)
@@ -284,4 +304,9 @@ def _ask(
                 and not result["missing_fields"]
             ):
                 dialogue.clarify(result, question, project, index, previous)
+        if result.get("status") == "answered":
+            # Any long list, whichever path built it, stays short in a chat window.
+            limit_list(result, result["language"])
+        if result.get("status") == "unavailable" and not result.get("sources"):
+            result["tips"] = tips.make(question, index, project)
         return result

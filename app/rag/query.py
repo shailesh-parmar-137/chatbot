@@ -9,7 +9,8 @@ from app.projects import Project
 HINGLISH = set(
     """apna apne isme ismein usme usmein uska uski sabse sasta inme alawa kab kaha kahan shuru kaise kis iska iski iske ka ke ki ko hai hain kya kitne kitna kitni batao bataiye btao dikhao kaun konse kaunse
     wale wala wali mujhe muje mje mein aur milta milti milega chahiye baare daam dam kimat keemat
-    rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera ok okay acha accha achha""".split()
+    rupaye wajan vajan jankari tum aap kon kaun naam tumhara tumara aapka apka tera ok okay acha accha achha
+    se kam tak beech sasti saste mehnga mehenga mehengi mahanga zyada jyada saare sare sabhi nahi karo kijiye dijiye bhejo rupay rupaiye rupiye""".split()
 )
 
 REFERENCE = set(
@@ -20,7 +21,7 @@ this that it its इसमें उसमें यह इस उस उसक�
 CATALOG = set(
     "products catalogue catalog flavours flavors variants प्रोडक्ट्स फ्लेवर".split()
 )
-LIST = set("show list options dikhao दिखाओ विकल्प लिस्ट".split())
+LIST = set("show list listing listings options dikhao दिखाओ विकल्प लिस्ट".split())
 AVAILABILITY = set("available milta milti milega उपलब्ध".split())
 DIET_LABELS = set("veg vegetarian vegan eggless वेज शाकाहारी एगलेस".split())
 FILLER = (

@@ -506,8 +506,14 @@ def test_empty_range_does_not_invent_products(pilot):  # noqa: F811
     ],
 )
 def test_list_with_price_shows_every_matching_product(pilot, question, count):  # noqa: F811
+    from app.rag.answers import LIST_LIMIT
+
     result, _ = pilot.turn(question, "other", confidence=0.2)
-    assert result["status"] == "answered" and len(result["sources"]) == count
+    # A long list is cut to a few items plus "…and N more".
+    assert result["status"] == "answered"
+    assert len(result["sources"]) == min(count, LIST_LIMIT)
+    last = result["answer"].split("\n")[-1]
+    assert (count > LIST_LIMIT) == last.startswith("…")
     assert all("₹" in s["label"] for s in result["sources"])
 
 
@@ -823,3 +829,38 @@ def test_vague_open_questions_get_a_helpful_reply():
         assert re.fullmatch(SOCIAL["vague"], text), text
     assert not re.fullmatch(SOCIAL["vague"], "tell me something about swiss rolls")
     assert set(COPY["vague"]) == {"en", "hinglish", "hi"}
+
+
+@pytest.mark.parametrize(
+    ("question", "language"),
+    [
+        ("100 se kam cake", "hinglish"),
+        ("100 tak ke cake", "hinglish"),
+        ("50 se 100 ke beech cake", "hinglish"),
+        ("sasti cake", "hinglish"),
+        ("cake under 100", "en"),
+        ("cheapest cake", "en"),
+    ],
+)
+def test_price_phrases_are_detected_in_the_right_language(question, language):
+    from app.projects import load_project
+    from app.rag.query import parse
+
+    assert parse(question, load_project(), "auto").language == language
+
+
+def test_long_lists_are_cut_and_sources_still_match():
+    from app.rag.answers import LIST_LIMIT, limit_list
+
+    n = LIST_LIMIT + 3
+    result = {
+        "answer": "Header\n" + "\n".join(f"• Product {i}" for i in range(n)),
+        "sources": [{"slug": str(i)} for i in range(n)],
+        "citations": [{"slug": str(i)} for i in range(n)],
+    }
+    assert limit_list(result, "en") == 3
+    lines = result["answer"].split("\n")
+    assert len(lines) == LIST_LIMIT + 2 and lines[-1] == "…and 3 more."
+    assert len(result["sources"]) == len(result["citations"]) == LIST_LIMIT
+    short = {"answer": "H\n• a", "sources": [{}], "citations": [{}]}
+    assert limit_list(short, "en") == 0 and short["answer"] == "H\n• a"

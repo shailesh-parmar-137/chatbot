@@ -4,8 +4,8 @@ import re
 from decimal import Decimal
 
 from app.conversation import Budget
-from app.rag.answers import refused, render
-from app.rag.query import DIGITS, FILLER, REFERENCE, pack_key, parse, tokens
+from app.rag.answers import limit_list, refused, render
+from app.rag.query import DIGITS, FILLER, REFERENCE, correct, pack_key, parse, tokens
 from app.rag.retrieval import Matches, retrieve
 
 # These are grammatical words, never candidate names, prices or responses.
@@ -32,6 +32,13 @@ CAP = re.compile(
 
 
 # An unambiguous superlative needs no classifier. compare() still checks every price.
+# Words that decide a price question. A plain typo in one of them ("sabase", "prodyct") must
+# not turn a clear question into "not found". Only adjacent swaps and single-letter slips.
+SHOP_VOCAB = {
+    "sabse", "sasta", "sasti", "cheapest", "product", "products", "priciest", "mehnga",
+    "mehenga", "mahanga", "costly", "expensive", "lowest", "least", "price", "prices",
+}  # fmt: skip
+
 CHEAPEST = re.compile(
     r"\b(?:sabse\s+(?:sasta|sasti|cheap|kam\s+(?:price|daam|dam|rate|kimat|keemat))"
     r"|sast[ai]|cheap(?:est)?|ch[e]{1,2}p|inexpensive|least\s+expensive|lowest\s+(?:price|priced|cost))\b"
@@ -117,6 +124,63 @@ NONE_IN_BUDGET = {
 }
 
 
+HEADS = {
+    "en": {
+        "under": "Under {a} · {n} products:",
+        "upto": "Up to {a} · {n} products:",
+        "between": "Between {a} and {b} · {n} products:",
+        "exact": "At {a} · {n} products:",
+        "lowest": "Lowest price {a} · {n} products:",
+        "highest": "Highest price {a} · {n} products:",
+        "all": "Prices · {n} products:",
+    },
+    "hinglish": {
+        "under": "{a} se kam · {n} products:",
+        "upto": "{a} tak · {n} products:",
+        "between": "{a} se {b} ke beech · {n} products:",
+        "exact": "{a} wale · {n} products:",
+        "lowest": "Sabse kam price {a} · {n} products:",
+        "highest": "Sabse zyada price {a} · {n} products:",
+        "all": "Prices · {n} products:",
+    },
+    "hi": {
+        "under": "{a} से कम · {n} प्रोडक्ट:",
+        "upto": "{a} तक · {n} प्रोडक्ट:",
+        "between": "{a} से {b} के बीच · {n} प्रोडक्ट:",
+        "exact": "{a} वाले · {n} प्रोडक्ट:",
+        "lowest": "सबसे कम कीमत {a} · {n} प्रोडक्ट:",
+        "highest": "सबसे ज़्यादा कीमत {a} · {n} प्रोडक्ट:",
+        "all": "कीमतें · {n} प्रोडक्ट:",
+    },
+}
+
+
+def money(value, currency):
+    return f"{currency}{Decimal(value):g}"
+
+
+def retitle(result, language, n, currency, budget, bounds, exact, edge=None):
+    """Say what the list is (under ₹100, between two prices) instead of "Catalog matches"."""
+    heads = HEADS[language if language in HEADS else "en"]
+    if budget:
+        key, a, b = ("under" if budget.strict else "upto"), budget.maximum, None
+    elif bounds is not None:
+        key, a, b = "between", bounds[0], bounds[1]
+    elif exact is not None:
+        key, a, b = "exact", exact, None
+    elif edge is not None:
+        key, a, b = edge[0], edge[1], None
+    else:
+        key, a, b = "all", 0, None
+    head = heads[key].format(
+        a=money(a, currency), b=money(b, currency) if b is not None else "", n=n
+    )
+    _, _, lines = result["answer"].partition("\n")
+    if lines:
+        result["answer"] = head + "\n" + lines
+        limit_list(result, language)
+
+
 def compare(
     index,
     project,
@@ -183,6 +247,22 @@ def compare(
     result = render(matches, provider, index, project)
     if result["status"] == "answered":
         result["_budget"] = budget
+        if len(rows) > 1:
+            edge = (
+                ("highest" if maximum else "lowest", rows[0]["price"])
+                if minimum
+                else None
+            )
+            retitle(
+                result,
+                language,
+                len(rows),
+                project.currency,
+                budget,
+                bounds,
+                exact,
+                edge,
+            )
     return result
 
 
@@ -199,6 +279,7 @@ def interpret(question, index, project, provider, language, model, previous, sel
     raw = question.lower().translate(DIGITS)
     # "20rs" and "50inr" are a number and its unit.
     raw = re.sub(r"(\d)(rs|inr|rupees?|rupay[e]?)\b", r"\1 \2", raw)
+    raw = re.sub(r"[a-z]{5,}", lambda m: correct(m.group(), SHOP_VOCAB), raw)
     bounds = None
     span = RANGE.search(raw)
     if span and RANGE_CONTEXT.search(raw):
