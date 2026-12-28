@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import envfile
+from app import envfile, share
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
@@ -72,21 +72,58 @@ async def lifespan(app):
     stop.set()
 
 
+envfile.load()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 threads = Conversations()
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[
+        "127.0.0.1",
+        "localhost",
+        *(urlsplit(item).netloc for item in share.origins()),
+    ],
+)
 lock = Lock()
 
 
 def allowed(request: Request, profile: Profile):
-    origins = profile.project.origins
+    shared = share.origins()
+    origins = [*profile.project.origins, *shared]
     host = request.headers.get("host", "")
-    if not host.endswith(":8010") or f"{request.url.scheme}://{host}" not in origins:
-        return False
+    # A tunnel forwards to localhost and names the public host in x-forwarded-host.
+    forwarded = request.headers.get("x-forwarded-host", "").lower()
+    service = f"https://{forwarded or host}"
+    # The site (Next.js) may proxy the panel through its own tunnel. It talks to the local
+    # service, but the scheme it reports is the tunnel's, so judge it by the local address.
+    proxied = (
+        bool(shared)
+        and host.endswith(":8010")
+        and forwarded in {"localhost:3001", "127.0.0.1:3001"}
+    )
+    tunnel = service in shared or proxied
+    if proxied:
+        service = f"http://{host}"
+    if service not in shared:
+        if not proxied:
+            service = f"{request.url.scheme}://{host}"
+        if not host.endswith(":8010") or service not in profile.project.origins:
+            return False
     if any(value not in origins for value in request.headers.getlist("origin")):
         return False
     if request.url.path == "/v1/chat" and "sec-fetch-site" in request.headers:
-        if request.headers.get("origin") != f"{request.url.scheme}://{host}":
+        if tunnel:
+            # The tunnel rewrites Origin to its local target, so the browser's own
+            # same-origin marker is what proves the call came from the panel.
+            # The site can also proxy the panel, so its own local origins count too.
+            local = ("localhost", "127.0.0.1")
+            tunneled = {service}
+            tunneled |= {f"http://{h}:{port}" for h in local for port in (8010, 3001)}
+            if (
+                request.headers["sec-fetch-site"] != "same-origin"
+                or request.headers.get("origin") not in tunneled
+            ):
+                return False
+        elif request.headers.get("origin") != service:
             return False
     embedded = request.headers.get("sec-fetch-dest") in {
         "frame",
@@ -139,7 +176,9 @@ async def local(request: Request, call_next):
         # Keep unexpected request data out of server tracebacks and responses.
         return reject(503)
     ancestors = (
-        " ".join(profile.project.origins) if request.url.path == "/panel" else "'none'"
+        " ".join([*profile.project.origins, *share.origins()])
+        if request.url.path == "/panel"
+        else "'none'"
     )
     response.headers["Content-Security-Policy"] = (
         f"default-src 'self'; frame-ancestors {ancestors}; object-src 'none'; base-uri 'none'"
