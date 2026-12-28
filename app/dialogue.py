@@ -68,6 +68,7 @@ SOCIAL = {
     "help": r"help(?: me)?|(?:what|how) can you (?:do|help(?: me)?(?: with)?)|(?:tum |aap )?kya (?:kya )?(?:kar|bata) sakte (?:ho|hain)|आप क्या कर सकते हैं",
     "feedback": r"(?:that(?:'s| is| was) |your answer is |you are )?wrong(?: answer)?|(?:ye |yeh )?galat(?: (?:jawab|answer|hai|bataya|diya))*|(?:tumne |tune )?galat jawab diya|i(?:'m| am) (?:upset|angry|frustrated)|मुझे गुस्सा आ रहा है|गलत जवाब",
     "bye": r"bye(?: bye)?|goodbye|alvida|अलविदा",
+    "vague": r"(?:please )?(?:tell|show|say|give) me (?:something|anything|more|some(?:thing)? info(?:rmation)?)(?: please)?|something|anything|(?:i have|can i ask|let me ask)(?: a| one)?(?: question| something)|kuch (?:bhi )?(?:batao|bolo|bataiye|puchna hai|poochna hai)|koi (?:bhi )?(?:baat|sawaal) (?:batao|karo)|ek sawaal hai|कुछ (?:बताओ|बताइए|बोलो)",
 }
 COMPLAINT = re.compile(
     r"\b(?:bad|worst|terrible|awful|hate|disappointed|bakwa+s|bekaa?r|ghatiya|"
@@ -141,10 +142,15 @@ COPY = {
         "hinglish": "Main admin, login ya koi bhi private details share nahi kar sakta. Madad ke liye {name} website ka Contact page use karein. Main products, prices, pack sizes aur nutrition labels dikha sakta hoon.",
         "hi": "मैं एडमिन, लॉगिन या कोई निजी जानकारी साझा नहीं कर सकता। मदद के लिए {name} वेबसाइट का Contact पेज देखें। मैं प्रोडक्ट, कीमत, पैक साइज़ और न्यूट्रिशन लेबल दिखा सकता हूँ।",
     },
+    "vague": {
+        "en": 'Happy to help! You can ask me about {name} products, prices, pack sizes, nutrition labels or policies. For example: "cheapest cake", "show Swiss rolls", "nutrition of Choco Swiss Roll" or "about Winkies".',
+        "hinglish": 'Zaroor! Aap {name} ke products, prices, pack sizes, nutrition labels ya policies ke baare mein pooch sakte hain. Jaise: "sabse sasta cake", "show Swiss rolls", "Choco Swiss Roll ka nutrition" ya "about Winkies".',
+        "hi": 'ज़रूर! आप {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल या नीतियों के बारे में पूछ सकते हैं। जैसे: "सबसे सस्ता केक", "Swiss rolls दिखाओ" या "Winkies के बारे में"।',
+    },
     "unknown": {
-        "en": "I couldn't find that in the {name} catalog or pages. I can help with products, prices, pack sizes, nutrition labels and published policies.",
-        "hinglish": "Ye jaankari mujhe {name} ke catalog ya pages mein nahi mili. Main products, prices, pack sizes, nutrition labels aur published policies mein madad kar sakta hoon.",
-        "hi": "यह जानकारी मुझे {name} के कैटलॉग या पेज में नहीं मिली। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और प्रकाशित नीतियों में मदद कर सकता हूँ।",
+        "en": 'Sorry, I don\'t have that information about {name} yet. I can help with products, prices, pack sizes, nutrition labels and policies. Try "cheapest cake", "show Swiss rolls" or "about Winkies".',
+        "hinglish": 'Maaf kijiye, ye jaankari abhi mere paas {name} ke baare mein nahi hai. Main products, prices, pack sizes, nutrition labels aur policies mein madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
+        "hi": 'माफ़ कीजिए, यह जानकारी अभी मेरे पास {name} के बारे में नहीं है। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और नीतियों में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
     },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",

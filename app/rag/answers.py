@@ -17,21 +17,21 @@ CONFLICT = {
 
 MESSAGES = {
     "en": (
-        "I couldn't verify that in this catalog. Try a product name, starting price or pack size.",
+        'Sorry, I couldn\'t find that. Try a product name, a price such as "cake under 100", or a pack size, for example "Choco Swiss Roll price".',
         "Which product do you mean?",
         "Starting price",
         "Pack",
         "Catalog matches",
     ),
     "hi": (
-        "कैटलॉग में यह जानकारी नहीं मिली। प्रोडक्ट का नाम, शुरुआती कीमत या पैक का साइज़ पूछें।",
+        'माफ़ कीजिए, यह जानकारी नहीं मिली। प्रोडक्ट का नाम, कीमत (जैसे "100 से कम केक") या पैक साइज़ पूछें।',
         "कौन सा प्रोडक्ट चाहिए?",
         "शुरुआती कीमत",
         "पैक",
         "कैटलॉग में मिले प्रोडक्ट",
     ),
     "hinglish": (
-        "Catalog mein ye information nahi mili. Product ka naam, starting price ya pack size pooch sakte ho.",
+        'Maaf kijiye, ye mujhe nahi mila. Product ka naam, price (jaise "100 se kam cake") ya pack size poochh sakte hain, jaise "Choco Swiss Roll ka price".',
         "Kaunsa product chahiye?",
         "Shuruaati price",
         "Pack",

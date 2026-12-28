@@ -23,7 +23,7 @@ const messages = {
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
     expired:'These choices have expired. Check the current options.', again:'Ask again',
     failure:'Could not verify an answer right now. Please retry in a moment.', retry:'Retry',
-    cancel:'Cancel', cancelled:'Selection cancelled.'
+    cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
     lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें',
@@ -32,7 +32,7 @@ const messages = {
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
     expired:'ये विकल्प अब मान्य नहीं हैं। नए विकल्प देखें।', again:'फिर से पूछें',
     failure:'अभी जवाब की पुष्टि नहीं हो सकी। थोड़ी देर बाद कोशिश करें।', retry:'फिर कोशिश करें',
-    cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।'
+    cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
     lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho',
@@ -41,7 +41,7 @@ const messages = {
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
     expired:'Ye options expire ho gaye hain. Naye options dekho.', again:'Dobara poochho',
     failure:'Abhi jawab verify nahi ho paya. Thodi der baad try karo.', retry:'Phir try karo',
-    cancel:'Cancel karo', cancelled:'Selection cancel ho gaya.'
+    cancel:'Cancel karo', cancelled:'Selection cancel ho gaya.', tryTitle:'Ye try kar sakte ho'
   }
 };
 
@@ -221,6 +221,27 @@ function offer(reply, text, options) {
   reply.appendChild(group);
 }
 
+// The project's own example questions double as help under a "couldn't find that" reply.
+const tipQuestions = Array.from(suggestions.querySelectorAll('button'), item => item.textContent.trim())
+  .filter(Boolean).slice(0, 4);
+let tips = null;
+function offerTips(reply, text) {
+  if (!tipQuestions.length) return;
+  const group = document.createElement('div');
+  group.className = 'tips';
+  const title = document.createElement('small');
+  title.textContent = text.tryTitle;
+  group.appendChild(title);
+  for (const question of tipQuestions) {
+    const item = document.createElement('button');
+    item.textContent = question;
+    item.onclick = () => ask(question);
+    group.appendChild(item);
+  }
+  tips = group;
+  reply.appendChild(group);
+}
+
 suggestions.querySelectorAll('button').forEach(button => {
   const question = button.textContent;
   const artwork = [
@@ -334,6 +355,8 @@ function showNutrition(reply) {
 async function ask(question, choice, display = question) {
   if (!question || pending || field.disabled || panel.hidden) return;
   discardActions();
+  tips?.remove();
+  tips = null;
   const controller = new AbortController();
   pending = controller;
   let text = localize(preferred(question));
@@ -417,6 +440,10 @@ async function ask(question, choice, display = question) {
         label:source.label || source.name,question,
         choice:{slug:source.slug,snapshot_id:result.snapshot_id,token:source.token}
       })));
+    }
+    if (result.status === 'unavailable' && !result.sources.length) {
+      reply.fullText = reply.textContent;
+      offerTips(reply, text);
     }
     if (note && result.wording === 'nutrition_label') showNutrition(reply);
     if (note) reply.appendChild(note);

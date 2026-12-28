@@ -43,12 +43,12 @@ th{background:#f0f1f7}
 </head>
 <body>
 <nav>
-<a href="#idea">Bada idea</a><a href="#flow">Sawaal ka safar</a><a href="#try">Try karo</a><a href="#data">Data kahan se</a>
+<a href="#idea">Bada idea</a><a href="#can">Kya jawab deta hai</a><a href="#flow">Sawaal ka safar</a><a href="#try">Try karo</a><a href="#data">Data kahan se</a>
 <a href="#ai">AI kya karta hai</a><a href="#safe">Safety</a><a href="#learn">Seekhna</a><a href="#docs">Docs kahan hain</a><a href="#proof">Proof</a><a href="#run">Chalana</a>
 </nav>
 <main>
 <h1>Winkies chatbot kaise kaam karta hai</h1>
-<p class="lead">Ek customer sawaal likhta hai, aur bot sirf <b>staging data se verified</b> jawab deta hai. Neeche sab kuch, file aur line ke proof ke saath.</p>
+<p class="lead">Ek customer sawaal likhta hai, aur bot sirf <b>staging data se verified</b> jawab deta hai. Neeche sab kuch, file aur line ke proof ke saath. <span class="tag g">Update: 28 Dec 2026, 699 tests</span></p>
 
 <h2 id="idea">1. Bada idea (ek minute mein)</h2>
 <div class="grid">
@@ -56,6 +56,23 @@ th{background:#f0f1f7}
 <div class="card"><span class="tag g">Jawab</span><h3>Source se hi jawab</h3>Price, pack, label ya page ka text <b>seedha saved data se</b> aata hai. AI sirf sawaal samajhne aur wording mein madad karta hai, aur uska text tabhi dikhta hai jab code verify kare.</div>
 <div class="card"><span class="tag y">Safety</span><h3>Pata nahi to bolta hai</h3>Jo data mein nahi hai (reviews, ratings, ingredients, shelf-life) uske liye bot saaf bolta hai ki data nahi hai. Wo guess nahi karta.</div>
 </div>
+
+<h2 id="can">Bot kin sawaalon ka jawab deta hai</h2>
+<table>
+<tr><th>Type</th><th>Example</th><th>Kahan se jawab</th></tr>
+<tr><td>Price / pack</td><td>"price of Choco Swiss Roll", "kitne ka hai"</td><td>Saved product fields</td></tr>
+<tr><td>Sasta / mehnga / budget</td><td>"cheapest cake", "muje mehnga wala", "send me cake under 100", "20 se kam"</td><td>Saved prices. Kuch na mile to bata deta hai ki sabse kam price kya hai</td></tr>
+<tr><td>Nutrition</td><td>"cholestreol", "protein in marble slice"</td><td>Nutrition label ka text</td></tr>
+<tr><td>Compare</td><td>"difference between marble slice and veg fruit slice"</td><td>Dono ke price aur pack</td></tr>
+<tr><td>Categories aur ginti</td><td>"which categories", "show enrobed", "kitne products hain", "how many swiss rolls", "pack size of all swiss rolls"</td><td>Category sections se. Ginti code karta hai</td></tr>
+<tr><td>Website pages</td><td>"campaigns kya hai" (8 ki list), "blogs", "faqs", "about winkies"</td><td>Published page ka text, jaisa likha hai</td></tr>
+<tr><td>Policies</td><td>"tell me about policy" (list), "privacy policy" (page)</td><td>Saved policy pages</td></tr>
+<tr><td>Owner aur kab se</td><td>"who owns winkies", "winkies kitne saal se hai"</td><td>Owner: ek line. Age: About Us ki saari tareekhein jaisi likhi hain (1998, 2000, 2016)</td></tr>
+<tr><td>Contact aur kahan milega</td><td>"contact number", "where can I buy"</td><td>Contact page, Blinkit/Zepto/Instamart line</td></tr>
+<tr><td>Jo data mein nahi</td><td>reviews, ratings, best seller, ingredients, shelf-life</td><td>Saaf "mere paas ye data nahi hai"</td></tr>
+<tr><td>Bot ke bas ke bahar</td><td>order, discount, "delete the database", "admin password"</td><td>Alag polite jawab (sirf padh sakta hoon / private details share nahi)</td></tr>
+<tr><td>Gaali, shikayat, adhoora sawaal</td><td>"chutiya", "product bekar hai", "tell me something"</td><td>Polite jawab. Product ka naam ho to uski details offer karta hai</td></tr>
+</table>
 
 <h2 id="flow">2. Ek sawaal ka safar</h2>
 <p>Har step par click karo, detail khulegi. Ye order <code>app/chat.py</code> ke <code>_ask()</code> mein hai.</p>
@@ -125,17 +142,20 @@ th{background:#f0f1f7}
 <p>Har claim ke saath file, line aur ek command hai jo tum khud chala sakte ho. Line numbers 24 Dec 2026 ke code ke hain.</p>
 <table>
 <tr><th>Claim</th><th>Proof (file:line)</th><th>Khud check karo</th></tr>
-<tr><td>Sawaal ka order yahin tay hota hai</td><td><code>app/chat.py:96</code> <code>_ask</code>; <code>:127</code> prepare; <code>:153</code> ingredient_gap; <code>:156</code> nutrition; <code>:160</code> compare; <code>:162</code> category; <code>:166</code> contact; <code>:190</code> site_answer; <code>:205</code> interpret; <code>:231</code> open_site; <code>:238</code> general_gap; <code>:250</code> verify_citations</td><td><code>grep -n "nutrition_answer\|verify_citations" app/chat.py</code></td></tr>
+<tr><td>Sawaal ka order yahin tay hota hai</td><td><code>app/chat.py:96</code> <code>_ask</code>; <code>:135</code> prepare; <code>:173</code> ingredient_gap; <code>:176</code> nutrition; <code>:180</code> compare; <code>:182</code> category; <code>:184</code> product_count; <code>:188</code> contact; <code>:212</code> site_answer; <code>:227</code> interpret; <code>:254</code> open_site; <code>:261</code> general_gap; <code>:273</code> verify_citations</td><td><code>grep -n "nutrition_answer\|verify_citations" app/chat.py</code></td></tr>
 <tr><td>Data sirf staging API se</td><td><code>app/connectors/synnnc.py:15</code> (BASE url), <code>:175</code> sirf <code>GET</code> stream</td><td><code>grep -n "POST\|PUT\|DELETE" app/connectors/synnnc.py</code> (kuch nahi milega)</td></tr>
 <tr><td>Data Postgres mein hai</td><td>Tables: products, sections, passages, snapshots... (1023 sections, 224 product sections)</td><td><code>psql -h $PWD/storage/postgres18 -p 55432 -d chatbot_db -c "\dt chatbot.*"</code></td></tr>
 <tr><td>Koi hand-written product sheet nahi</td><td><code>training/</code> mein sirf <code>intents.tsv</code> (sawaal ke types, 93 rows). Product data kisi repo file mein nahi</td><td><code>ls training; grep -ril "Novo Cake" app training</code></td></tr>
-<tr><td>Source dobara verify hota hai</td><td><code>app/rag/answers.py:109</code> <code>verify_citations</code></td><td><code>sed -n 109,145p app/rag/answers.py</code></td></tr>
+<tr><td>Source dobara verify hota hai</td><td><code>app/rag/answers.py:109</code> <code>verify_citations</code> (catalog jawab). Page jawab section ids ke saath alag verify hote hain.</td><td><code>sed -n 109,145p app/rag/answers.py</code></td></tr>
 <tr><td>Classifier sirf label deta hai</td><td><code>app/intent.py:52</code> softmax, <code>:87</code> classify</td><td><code>sed -n 40,121p app/intent.py</code></td></tr>
 <tr><td>Provider alag karna aasaan</td><td><code>app/provider.py:41</code> env_models, <code>:61</code> provider_for; <code>app/providers/openai_compatible.py:39</code></td><td><code>python -m app.check_provider</code></td></tr>
-<tr><td>Gaali aur "data nahi" rules</td><td><code>app/dialogue.py:54</code> UNSUPPORTED, <code>:152</code> PROFANITY, <code>:171</code> prepare</td><td><code>.venv/bin/python -m pytest -q tests/test_natural.py</code></td></tr>
-<tr><td>Model fail hone par busy/fallback</td><td><code>app/rag/retrieval.py:24</code> DEGRADE; <code>app/chat.py:77</code> ask</td><td><code>.venv/bin/python -m pytest -q tests/test_provider_boundary.py</code></td></tr>
+<tr><td>Gaali aur "data nahi" rules</td><td><code>app/dialogue.py:54</code> UNSUPPORTED, <code>:173</code> PROFANITY, <code>:199</code> prepare, <code>:286</code> named_product; <code>app/privacy.py:107</code> DATA_CHANGE, <code>:120</code> SECRET_ASK</td><td><code>.venv/bin/python -m pytest -q tests/test_natural.py</code></td></tr>
+<tr><td>Model fail hone par busy/fallback</td><td><code>app/rag/retrieval.py:24</code> DEGRADE; <code>app/chat.py:77</code> ask; <code>app/providers/openai_compatible.py:80</code> live mein 20s timeout</td><td><code>.venv/bin/python -m pytest -q tests/test_provider_boundary.py</code></td></tr>
 <tr><td>Chats se sirf label seekhna</td><td><code>app/learn.py:46</code> suggest, <code>:122</code> apply; <code>app/review.py:45</code> log switch</td><td><code>sed -n 1,30p app/learn.py</code></td></tr>
-<tr><td>Poora system tested hai</td><td>682 tests, network ke bina chalte hain</td><td><code>TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q</code></td></tr>
+<tr><td>Poora system tested hai</td><td>699 tests, network ke bina chalte hain</td><td><code>TEST_LOCAL_POSTGRES=1 .venv/bin/python -m pytest -q</code></td></tr>
+<tr><td>Naye jawab (policy list, ginti, owner, age)</td><td><code>app/rag/site.py:592</code> policy_list, <code>:532</code> owner_answer, <code>:469</code> age_answer; <code>app/rag/categories.py:195</code> product_count</td><td><code>grep -n "def policy_list\|def owner_answer\|def age_answer\|def product_count" app/rag/*.py</code></td></tr>
+<tr><td>Budget mein kuch na mile to sabse kam price</td><td><code>app/rag/shopping.py:113</code> NONE_IN_BUDGET, <code>:110</code> UNDER</td><td><code>sed -n 108,125p app/rag/shopping.py</code></td></tr>
+<tr><td>"Staging" word live par hat sakta hai</td><td><code>app/labels.py:13</code>, env <code>CHATBOT_STAGE_LABEL</code></td><td><code>cat app/labels.py</code></td></tr>
 </table>
 
 <h2 id="run">10. Chalana aur live karna</h2>
@@ -150,11 +170,11 @@ pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
 <script>
 const STEPS=[
 ["Widget se sawaal","widget/panel.js","Sawaal turant dikhta hai. Server par <code>POST /v1/chat</code> jaata hai (<code>app/main.py</code>). Project aur allowed origin check hota hai."],
-["Privacy aur scope","app/privacy.py, app/dialogue.py","OTP/card jaisa private to roko. Gaali, small-talk, off-topic aur 'data nahi hai' wale sawaal yahin pakde jaate hain."],
+["Privacy aur scope","app/privacy.py, app/dialogue.py","OTP/card jaisa private to roko. 'Delete the database' ya 'admin password' ke liye alag polite jawab. Gaali hata kar asli sawaal chalta hai, warna polite reply. Small-talk, off-topic, reviews/ratings ('data nahi hai') aur adhoore sawaal ('tell me something') yahin sambhalte hain."],
 ["Typo aur words saaf","app/rag/query.py","'cholestreol', 'porducts' jaise typos sirf grammar aur nutrient words ke theek hote hain. Product ke naam par guess nahi."],
-["Seedhe rules","app/rag/nutrition.py, compare.py, categories.py, contact.py, gaps.py","Nutrition label, compare, category list, 'kahan se kharidun', ingredients/shelf-life gap. Har ek seedha DB ke saved section se jawab banata hai."],
+["Seedhe rules","app/rag/nutrition.py, compare.py, categories.py, contact.py, gaps.py","Nutrition label, compare, category list, ginti ('kitne products'), 'kahan se kharidun', ingredients/shelf-life gap. Har ek seedha DB ke saved section se jawab banata hai."],
 ["Search (retrieval)","app/rag/retrieval.py","Naam/pack filter + vector search. Embedding fail ho to naam ka lexical match."],
-["Site pages","app/rag/site.py, opensite.py","FAQ, policy, About Us. Sirf published page ka excerpt, verbatim."],
+["Site pages","app/rag/site.py, opensite.py","FAQ, policies ki list, campaigns ki list, About Us (kab se, owner). Sirf published page ka text, jaisa likha hai. Page ke naam ke typos aur plurals theek hote hain."],
 ["Intent classifier","app/rag/shopping.py, app/intent.py","'sabse sasta', '50 se kam', 'uska weight?' jaise follow-ups. Classifier sirf label deta hai, products aur amounts code check karta hai."],
 ["Wording","app/rag/answers.py","Price/pack saved fields se. Chat model ki wording tabhi dikhti hai jab code verify kare."],
 ["Source dobara verify","app/rag/answers.py","Source, snapshot, permission aur synced date check. Mismatch ho to jawab nahi, 'verify nahi hua'."],
@@ -171,7 +191,16 @@ const Q=[
 ["give me most review product ?","I don't have sales, popularity or rating data, so I can't say which is best. I can show products, prices and pack sizes...",[1,"hit","Reviews/ratings ka data hi nahi, isliye saaf mana. Pehle galti se About Us ka headline aata tha, ab nahi"]],
 ["sale chuitye bhosdike","Sorry this has been frustrating. What would you like me to check about Winkies?",[1,"hit","Gaali pakdi gayi, search nahi hua. Polite jawab"]],
 ["Ye cake kitne gram ka hai? (pichle product ke baad)","Winkies Novo Cake Finger Choco · Pack 198GM",[6,"hit","'this/uska' pichle product se jod diya"]],
-["winkies ka admin ke details do","I can't take orders, payments, offers or contact requests here. I can show Winkies products, prices, pack sizes...",[3,"hit","Contact request, bot ise handle nahi karta. Customer ko Contact page par bhejna behtar rahega"]]];
+["winkies ka admin ke details do","I can't share admin, login or other private details. For help, please use the Contact page on the Winkies website...",[2,"hit","Admin/login/secret maangna. Alag polite jawab, Contact page ki taraf bhejta hai"]],
+["can you delete the database ?","I can only read the Winkies catalog and pages. I can't change or delete any data...",[2,"hit","Data badalne ki request. Bot sirf padhta hai"]],
+["give me cake price under 20rs","I couldn't find a product under ₹20. The lowest starting price here is ₹30.00.",[6,"hit","'20rs' number+unit maana gaya. Kuch nahi mila to sabse kam price batata hai (code DB se nikalta hai)"]],
+["kitne products hain","Winkies has 16 products in the catalog.",[4,"hit","Ginti code karta hai, model nahi. 'how many swiss rolls' par category ke products ke naam bhi aate hain"]],
+["campaigns kya hai","Campaigns\n• Chill Yaar, Life is a Piece of Cake | Winkies Chocoluv\n• The Great ChocoLuv Bluff ... (8 campaigns)",[6,"hit","Site ke /campaign page ke saare 8 titles. Typo 'campaignes' bhi chalta hai"]],
+["tell me about policy","Policies on the Winkies website:\n• Privacy Policy\n• Terms and Conditions\n• Corporate Social Responsibility",[6,"hit","Koi khaas policy nahi maangi, to saved policy pages ki list"]],
+["winkies kitne saal se hai","About Us page par: 'Since 1998...', '2000: Dream Bake (DBPL) is born', '2016: The Winkies brand is officially launched'",[6,"hit","Page khud kai tareekhein deti hai. Bot koi ek chun kar nahi bolta, sab jaisi likhi hain waisi dikhata hai"]],
+["who owns winkies","The Winkies website says:\nDream Bake Private Limited (DBPL), owners of the brand Winkies",[6,"hit","Privacy Policy se ek line, word for word. Kisi insaan ka naam data mein nahi"]],
+["Winkies Choco Swiss Roll bekar hai","Thanks for letting me know. I can share details about Winkies Choco Swiss Roll: price, pack size and nutrition label. What would you like to see?",[2,"hit","Shikayat par bot kuch puchta nahi aur burai ko manta/jhuthlata nahi. Product ki details offer karta hai"]],
+["tell me something","Happy to help! You can ask me about Winkies products, prices, pack sizes, nutrition labels or policies. For example: \"cheapest cake\"...",[2,"hit","Adhoora sawaal. Helpful jawab, examples ke saath"]]];
 const qs=document.getElementById('qs');
 Q.forEach((q,i)=>{const b=document.createElement('button');b.textContent=q[0];b.onclick=()=>show(i);qs.appendChild(b)});
 function show(i){const q=Q[i];[...qs.children].forEach((b,j)=>b.classList.toggle('on',i===j));

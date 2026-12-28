@@ -98,7 +98,7 @@ def category_answer(question, index, project, language):
 LISTING = re.compile(
     r"\b(?:show|list|display|give|see|dikhao|dikhaiye|batao|bataiye|bare|baare|about|tell|details?|info|information|all|saare|sare|sabhi|which|what|konse|kaunse|"
     r"options?|available|have|hain|hai|me|mein|ke|ki|ka|the|your|our|do|you|products?|items?|"
-    r"under|in|of|from|winkies|pack|packs|size|sizes|weight|weights|price|prices|rate|rates|gram|grams|gm|and|aur|sab|sabka|sabki)\b|दिखाओ|सभी|सारे|के|में",
+    r"under|in|of|from|winkies|pack|packs|size|sizes|weight|weights|price|prices|rate|rates|gram|grams|gm|and|aur|sab|sabka|sabki|something|anything|kuch|more)\b|दिखाओ|सभी|सारे|के|में",
     re.I,
 )
 

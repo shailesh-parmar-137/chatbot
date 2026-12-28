@@ -806,3 +806,20 @@ def test_shelf_life_in_hinglish_and_compare_keeps_veg_names():
 
     for text in ("kitne din tak chalega", "kitne din chalega", "kab tak chalega"):
         assert SHELF.search(text), text
+
+
+def test_vague_open_questions_get_a_helpful_reply():
+    import re
+
+    from app.dialogue import COPY, SOCIAL
+
+    for text in (
+        "tell me something",
+        "something",
+        "kuch batao",
+        "can i ask something",
+        "give me anything",
+    ):
+        assert re.fullmatch(SOCIAL["vague"], text), text
+    assert not re.fullmatch(SOCIAL["vague"], "tell me something about swiss rolls")
+    assert set(COPY["vague"]) == {"en", "hinglish", "hi"}

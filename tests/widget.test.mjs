@@ -42,7 +42,7 @@ test('embed without project ID creates no frame', () => {
   }});
 });
 
-function panel(respond) {
+function panel(respond, examples = []) {
   function element() {
     return {
       children:[], hidden:false, classList:{remove(){}},focus(){this.focused=true;},
@@ -58,6 +58,7 @@ function panel(respond) {
   const keys=['input','form','footer','#panel','#launch','#close','#copy','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
+  nodes['#suggestions'].querySelectorAll=()=>examples.map(textContent=>({textContent,prepend(){}}));
   const language=nodes['#language'];
   language.options=['auto','en','hi','hinglish'].map(value=>({value}));
   language.value='auto';
@@ -438,4 +439,30 @@ test('032 · a stale choice (409) offers a fresh question and discards the old c
   const retry=ui.requests.at(-1);
   assert.equal(retry.choice,undefined);
   assert.equal(retry.context,undefined);
+});
+
+test('a "could not find that" reply offers the example questions and keeps them out of the saved text',async()=>{
+  const miss={language:'en',status:'unavailable',answer:'Sorry, I could not find that.',
+    snapshot_id:'s',synced_at:'2026-12-20T00:00:00Z',sources:[],citations:[]};
+  const ui=panel(()=>ok(miss),['Show Swiss rolls','How much is Novo Vanilla?']);
+  await ui.submit('blah blah');
+  const reply=ui.last();
+  const buttons=reply.children.find(item=>item.className==='tips').children.filter(item=>item.onclick);
+  assert.deepEqual(buttons.map(item=>item.textContent),['Show Swiss rolls','How much is Novo Vanilla?']);
+  assert.equal(reply.fullText,'Sorry, I could not find that.');
+  buttons[0].onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.requests.at(-1).question,'Show Swiss rolls');
+  const answered=ui.last();
+  assert.ok(answered.children.some(item=>item.className==='tips'));
+});
+
+test('an answered reply never shows the example questions',async()=>{
+  const data=choices();
+  data.status='answered';
+  data.sources.pop();
+  data.citations.pop();
+  const ui=panel(()=>ok(data),['Show Swiss rolls']);
+  await ui.submit('Vanilla weight');
+  assert.ok(!ui.last().children.some(item=>item.className==='tips'));
 });
