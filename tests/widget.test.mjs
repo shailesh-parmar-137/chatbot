@@ -42,22 +42,36 @@ test('embed without project ID creates no frame', () => {
   }});
 });
 
-function panel(respond, examples = [], siteUrl = '') {
+function panel(respond, examples = [], siteUrl = '', storage = undefined, real = false) {
   function element() {
-    return {
-      children:[], hidden:false, classList:{remove(){}},focus(){this.focused=true;},
+    const el = {
+      children:[], hidden:false,
+      focus(){this.focused=true;},
       setAttribute(name,value){this[name]=value;},
-      querySelector(){return this.children[0];},
+      // Like a browser: ".actions" finds only the choice buttons. Anything else keeps the old shortcut.
+      querySelector(selector){
+        return selector==='.actions' ? (this.children.find(c=>c.className==='actions')||null) : this.children[0];
+      },
       replaceChildren(...nodes){this.children=[];this.append(...nodes);},
       appendChild(node){this.children.push(node);node.parent=this;},
       append(...nodes){for(const node of nodes)this.appendChild(node);},
       remove(){this.parent.children=this.parent.children.filter(n=>n!==this);},
       querySelectorAll(){return [];}
     };
+    if (real) {
+      // Like a browser: reading textContent includes the children, and setting it clears them.
+      let own = '';
+      Object.defineProperty(el,'textContent',{enumerable:true,
+        get:()=>own+el.children.map(child=>child.textContent??'').join(''),
+        set:value=>{own=String(value);el.children=[];}});
+    }
+    el.classList={remove(name){el.className=String(el.className||'').split(/\s+/).filter(x=>x&&x!==name).join(' ');},contains:name=>String(el.className||'').split(/\s+/).includes(name)};
+    return el;
   }
   const keys=['input','form','footer','#panel','#launch','#close','#copy','#fresh','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
+  nodes['#log'].querySelectorAll=()=>nodes['#log'].children.filter(c=>String(c.className||'').split(/\s+/).includes('bubble'));
   nodes['#suggestions'].querySelectorAll=()=>examples.map(textContent=>({textContent,prepend(){}}));
   const language=nodes['#language'];
   language.options=['auto','en','hi','hinglish'].map(value=>({value}));
@@ -67,6 +81,7 @@ function panel(respond, examples = [], siteUrl = '') {
   script('panel.js',{
     document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam',siteUrl}},documentElement:{},
       querySelector:key=>nodes[key],createElement:element,createElementNS:element,addEventListener(){}},
+    ...(storage?{sessionStorage:storage}:{}),
     location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
     fetch:async (url,opt)=>{
       assert.equal(url,'/v1/chat');
@@ -603,4 +618,130 @@ test('a product without links shows its card with no shop buttons',async()=>{
   await ui.submit('x');
   assert.equal(find(ui.last(),n=>n.className==='card').length,1);
   assert.equal(find(ui.last(),n=>n.className==='shop').length,0);
+});
+
+function memory() {
+  const data=new Map();
+  return {getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,String(v)),removeItem:k=>data.delete(k)};
+}
+
+test('a reloaded tab shows the same cards again, checked once more, and the plain text otherwise',async()=>{
+  const storage=memory();
+  const first=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in',storage);
+  await first.submit('Show Swiss rolls');
+  const second=panel(()=>ok({}),[],'https://www.winkies.co.in',storage);
+  const bubbles=second.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className));
+  const reply=bubbles.at(-1);
+  assert.equal(reply.textContent,'Swiss Rolls · 2 products:');
+  assert.equal(find(reply,n=>n.className==='card').length,2);
+  assert.deepEqual(find(reply,n=>n.className==='shop').map(b=>b.textContent.split(' ')[2]),['Blinkit','Zepto','Blinkit','Zepto']);
+  // Saved data that was tampered with is not trusted: the text is shown, never the card.
+  const saved=JSON.parse(storage.getItem('catalog.chat.winkies'));
+  saved.at(-1)[2].cards[0].links[0].href='https://evil.example/x';
+  saved.at(-1)[2].cards[1].image='http://insecure.example/a.jpg';
+  storage.setItem('catalog.chat.winkies',JSON.stringify(saved));
+  const third=panel(()=>ok({}),[],'https://www.winkies.co.in',storage);
+  const plain=third.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className)).at(-1);
+  assert.equal(find(plain,n=>n.className==='shop').length,3,'the tampered button is dropped, the genuine ones stay');
+  assert.equal(find(plain,n=>n.src).length,1,'the insecure picture is dropped');
+  saved.at(-1)[2].cards[0].slug='../x';
+  storage.setItem('catalog.chat.winkies',JSON.stringify(saved));
+  const fourth=panel(()=>ok({}),[],'https://www.winkies.co.in',storage);
+  const text=fourth.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className)).at(-1);
+  assert.equal(find(text,n=>n.className==='card').length,0);
+  assert.match(text.textContent,/Swiss Rolls/);
+});
+
+test('New chat offers one tap to bring the previous chat back, and it keeps the cards',async()=>{
+  const storage=memory();
+  const ui=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in',storage);
+  await ui.submit('Show Swiss rolls');
+  const shown=()=>ui.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*(mine)?$/.test(item.className)&&item!==ui.nodes['#greeting']);
+  assert.equal(shown().length,2);
+  assert.equal(ui.nodes['#greeting'].hidden,true,'the welcome text does not stay on top of a chat');
+  ui.nodes['#fresh'].onclick();
+  assert.equal(ui.nodes['#greeting'].hidden,false,'a new chat shows the welcome again');
+  assert.equal(shown().length,0);
+  assert.equal(storage.getItem('catalog.chat.winkies'),null,'the old chat is no longer saved');
+  const back=ui.nodes['#suggestions'].children.find(item=>item.className==='restore');
+  assert.equal(back.textContent,'↺ Restore previous chat');
+  // A second tap on an empty window keeps the way back.
+  ui.nodes['#fresh'].onclick();
+  assert.ok(ui.nodes['#suggestions'].children.find(item=>item.className==='restore'));
+  ui.nodes['#suggestions'].children.find(item=>item.className==='restore').onclick();
+  const again=shown();
+  assert.equal(again.length,2);
+  assert.equal(find(again[1],n=>n.className==='card').length,2);
+  assert.ok(storage.getItem('catalog.chat.winkies'),'restored chat is saved again for reloads');
+});
+
+test('a reloaded tab shows a nutrition label as the same table, and copy keeps the plain lines',async()=>{
+  const storage=memory();
+  const data=choices();
+  data.status='answered';
+  data.wording='nutrition_label';
+  data.answer='Label per 100 g\nEnergy 303 kcal\nProtein 7.1 g';
+  data.reply='Values per 100 g\n• Energy 303 kcal\n• Protein 7.1 g\nCheck your pack.';
+  data.sources.pop();
+  data.citations.pop();
+  const first=panel(()=>ok(data),[],'',storage);
+  await first.submit('Vanilla nutrition');
+  const saved=JSON.parse(storage.getItem('catalog.chat.winkies')).at(-1)[1];
+  assert.match(saved,/• Energy 303 kcal/,'the plain lines are what gets saved');
+  const second=panel(()=>ok({}),[],'',storage);
+  const bubbles=second.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className)&&item!==second.nodes['#greeting']);
+  const reply=bubbles.at(-1);
+  assert.equal(reply.textContent,'Values per 100 g');
+  const [table,warning]=reply.children;
+  assert.equal(table.children[1].children[0].textContent,'Protein');
+  assert.equal(table.children[1].children[1].textContent,'7.1 g');
+  assert.equal(warning.textContent,'Check your pack.');
+});
+
+test('there is never more than one restore button, however often New chat is used',async()=>{
+  const ui=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in',memory());
+  const restores=()=>ui.nodes['#suggestions'].children.filter(item=>item.className==='restore');
+  for(let round=0;round<3;round++){
+    await ui.submit('Show Swiss rolls');
+    ui.nodes['#fresh'].onclick();
+    assert.equal(restores().length,1,'round '+round);
+    restores()[0].onclick();
+    assert.equal(restores().length,0,'the button is gone once it is used');
+  }
+  await ui.submit('Show Swiss rolls');
+  ui.nodes['#fresh'].onclick();
+  ui.nodes['#fresh'].onclick();
+  assert.equal(restores().length,1);
+});
+
+test('a chat restored twice keeps its short heading (a browser reads child text too)',async()=>{
+  const storage=memory();
+  const first=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in',storage,true);
+  await first.submit('Show Swiss rolls');
+  const second=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in',storage,true);
+  await second.submit('Show Swiss rolls again');
+  const third=panel(()=>ok({}),[],'https://www.winkies.co.in',storage,true);
+  const saved=JSON.parse(storage.getItem('catalog.chat.winkies')).filter(item=>item[2]);
+  assert.equal(saved.length,2);
+  for(const item of saved) assert.equal(item[2].head,'Swiss Rolls · 2 products:');
+  const replies=third.nodes['#log'].children.filter(item=>item.cardsData);
+  assert.equal(replies.length,2);
+  for(const reply of replies) assert.equal(reply.cardsData.head,'Swiss Rolls · 2 products:');
+});
+
+test('a Show next button asks for the exact range, shows its own label, and replaces the more line',async()=>{
+  const reply=cardsReply([good('a'),good('b')],{more:{label:'Show next 4',question:'show products 5 to 8'}});
+  const ui=panel(()=>ok(reply),[],'https://www.winkies.co.in');
+  await ui.submit('give me more product');
+  const button=find(ui.last(),n=>n.className==='morebtn')[0];
+  assert.equal(button.textContent,'Show next 4 ›');
+  assert.equal(find(ui.last(),n=>n.className==='more').length,0,'no plain more line next to the button');
+  await button.onclick();
+  assert.equal(ui.requests.at(-1).question,'show products 5 to 8');
+  assert.equal(ui.nodes['#log'].children.some(item=>item.textContent==='Show next 4'),true,'the visitor bubble shows the label');
+  for(const more of [{label:'x',question:'<script>'},{label:'',question:'products 5 to 8'},{label:'x'.repeat(41),question:'products 5 to 8'},'nope']){
+    const bad=panel(()=>ok(cardsReply([good('a')],{more})),[],'https://www.winkies.co.in');
+    await bad.submit('x');
+    assert.equal(find(bad.last(),n=>n.className==='morebtn').length,0);
+  }
 });

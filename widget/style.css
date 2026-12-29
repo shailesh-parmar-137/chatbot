@@ -38,21 +38,21 @@ button:disabled,select:disabled{opacity:.65;cursor:wait}
 #panel,#launch{box-shadow:0 5px 14px #40121121,0 1px 4px #40121112}
 #launch{display:flex;align-items:center;justify-content:center;gap:8px;align-self:end;background:var(--jam);color:white;border-radius:40px;font-weight:650;padding:16px 9px;overflow:hidden;white-space:nowrap}
 #panel{display:flex;flex-direction:column;min-height:0;background:white;border-radius:24px;overflow:hidden;outline:1px solid #4012110a}
-header{display:flex;align-items:center;gap:11px;padding:17px 12px 17px 19px;background:var(--jam);color:white}
-.symbol{color:var(--jam);width:44px;height:44px;flex:none}
-.identity{min-width:0;line-height:1.25}
+header{display:flex;align-items:center;gap:6px;padding:17px 10px 17px 18px;background:var(--jam);color:white}
+.symbol{color:var(--jam);width:44px;height:44px;flex:none;margin-right:5px}
+.identity{flex:1 1 auto;min-width:0;line-height:1.25}
 .identity strong,.identity span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .identity strong{font-size:20px;font-weight:750;letter-spacing:-.5px}
 .identity span{font-size:12px;margin-top:2px;opacity:.92}
-.language{display:flex;align-items:center;margin-left:auto;position:relative;border:1px solid #ffffff61;background:#ffffff10;border-radius:30px}
-.language .line{position:absolute;left:11px;width:16px;height:16px;pointer-events:none}
+.language{display:flex;flex:0 1 auto;min-width:0;align-items:center;margin-left:auto;position:relative;border:1px solid #ffffff61;background:#ffffff10;border-radius:30px}
+.language .line{position:absolute;left:9px;width:16px;height:16px;pointer-events:none}
 .language::after,#log button:not(.cancel)::after,.bubble summary::after{
   content:"";display:block;width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg)
 }
-.language::after{position:absolute;right:13px;top:14px;transform:rotate(45deg);pointer-events:none}
-select{appearance:none;min-height:39px;font-size:13px;font-weight:550;cursor:pointer;border:none;border-radius:30px;padding:0 27px 0 34px;background:transparent}
+.language::after{position:absolute;right:11px;top:14px;transform:rotate(45deg);pointer-events:none}
+select{appearance:none;min-width:0;width:100%;max-width:112px;text-overflow:ellipsis;min-height:39px;font-size:13px;font-weight:550;cursor:pointer;border:none;border-radius:30px;padding:0 23px 0 30px;background:transparent}
 option{color:var(--ink);background:#fff}
-#close,#copy,#fresh{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
+#close,#copy,#fresh{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:50%}
 #close:hover,#copy:hover,#fresh:hover,.language:hover{background:#ffffff24}
 #copy.done{background:#ffffff38}
 
@@ -170,3 +170,16 @@ a.cardname:hover{text-decoration:underline}
 .shop{font-size:12px;font-weight:600;padding:4px 9px;border-radius:999px;border:1px solid var(--jam);color:var(--jam);text-decoration:none;white-space:nowrap}
 .shop:hover{background:var(--jam);color:#fff}
 .more{margin-top:8px;font-size:12.5px;color:var(--muted)}
+.restore{margin-top:10px;align-self:flex-start;font:600 13px/1.2 inherit;padding:8px 12px;border-radius:999px;border:1px solid var(--jam);background:#fff;color:var(--jam);cursor:pointer}
+.restore:hover{background:var(--jam);color:#fff}
+
+/* The panel is an iframe, so these rules follow the panel's own width, not the screen's. */
+@media(max-width:470px){
+  header{padding-inline:12px 6px}
+  .symbol{width:36px;height:36px;margin-right:0}
+  .identity span{display:none}
+  #close,#copy,#fresh{width:36px;height:36px}
+}
+@media(max-width:400px){.symbol{display:none}select{padding-left:26px}.language .line{left:7px}}
+.morebtn{margin-top:10px;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;border:1px solid var(--jam);background:#fff;color:var(--jam);cursor:pointer}
+.morebtn:hover{background:var(--jam);color:#fff}

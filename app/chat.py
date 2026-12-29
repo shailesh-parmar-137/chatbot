@@ -19,6 +19,8 @@ from app.rag.categories import (
     category_listing,
     currency_answer,
     product_count,
+    product_picture,
+    product_range,
     products_link,
     website_link,
     where_to_buy,
@@ -165,7 +167,7 @@ def _ask(
                 if kind:
                     return refused(language, snapshot) | {
                         "status": "unavailable"
-                        if kind in {"scope", "unsupported", "health"}
+                        if kind in {"scope", "unsupported", "health", "imagegen"}
                         else "conversation",
                         "wording": kind,
                         "answer": dialogue.COPY[kind][language].format(
@@ -191,13 +193,19 @@ def _ask(
         if page is None and selected_slug is None:
             page = compare_answer(question, index, project, provider, language)
         if page is None and selected_slug is None:
-            page = category_answer(question, index, project, language)
+            page = product_range(question, index, project, provider, language)
+            if page is None:
+                page = category_answer(question, index, project, language)
             if page is None:
                 page = product_count(question, index, project, language)
             if page is None:
                 page = products_link(question, index, project, language)
             if page is None:
                 page = website_link(question, index, project, language)
+            if page is None:
+                page = product_picture(
+                    question, index, project, language, conn, previous
+                )
             if page is None:
                 page = buy_product(question, index, project, language, conn, previous)
             if page is None:
@@ -275,7 +283,15 @@ def _ask(
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
             and result.get("wording")
-            not in {"unsupported", "health", "action", "blocked", "readonly", "private"}
+            not in {
+                "unsupported",
+                "health",
+                "imagegen",
+                "action",
+                "blocked",
+                "readonly",
+                "private",
+            }
         ):
             # A question the rules missed, clearly like a learned kind of question.
             try:
@@ -294,7 +310,15 @@ def _ask(
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
             and result.get("wording")
-            not in {"unsupported", "health", "action", "blocked", "readonly", "private"}
+            not in {
+                "unsupported",
+                "health",
+                "imagegen",
+                "action",
+                "blocked",
+                "readonly",
+                "private",
+            }
         ):
             # Last resort, after the catalog and its classifier had their chance.
             found = open_site_answer(question, index, project, provider, language)

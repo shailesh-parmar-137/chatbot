@@ -255,3 +255,70 @@ def test_forced_handlers_answer_without_their_trigger_words():
     assert "Blinkit, Zepto, Instamart" in forced["answer"]
     # A question that names a price field is still not a "where to buy" question.
     assert where_to_buy("vanilla price", index, project, "auto", force=True) is None
+
+
+def _listing_index(count=10):
+    from types import SimpleNamespace
+
+    from app.projects import WINKIES
+
+    products = {
+        f"p{n:02d}": {
+            "slug": f"p{n:02d}",
+            "name": f"Cake {n:02d}",
+            "price": "50.00",
+            "pack": "90GM",
+            "description": "",
+        }
+        for n in range(count)
+    }
+    return SimpleNamespace(
+        scope=WINKIES,
+        sections=lambda: [],
+        products=products,
+        snapshot={
+            "synced_at": __import__("datetime").datetime(2026, 12, 24),
+            "snapshot_id": "s",
+        },
+        snapshot_id="s",
+        synced_at="2026-12-24T00:00:00",
+    )
+
+
+def test_a_long_listing_offers_the_next_slice_and_the_slice_matches_it():
+    from app.rag.categories import all_products, product_range
+
+    index, project = _listing_index(10), _project()
+    first = all_products("show all products", index, project, None, "auto")
+    assert first["answer"].splitlines()[0] == "Showing 1–4 of 10 Winkies products:"
+    assert first["more"] == {
+        "label": "Show next 4",
+        "question": "show products 5 to 8",
+    }
+    second = product_range(first["more"]["question"], index, project, None, "auto")
+    assert second["answer"].splitlines()[0] == "Showing 5–8 of 10 Winkies products:"
+    assert [s["name"] for s in second["sources"]] == [
+        f"Cake {n:02d}" for n in range(4, 8)
+    ]
+    last = product_range(second["more"]["question"], index, project, None, "auto")
+    assert [s["name"] for s in last["sources"]] == ["Cake 08", "Cake 09"]
+    assert "more" not in last
+
+
+def test_the_range_request_is_strict_and_speaks_the_visitors_language():
+    from app.rag.categories import product_range
+
+    index, project = _listing_index(10), _project()
+    for bad in (
+        "show products 5 to 20",
+        "show products 8 to 5",
+        "show products 1 to 9",
+        "show products 0 to 3",
+        "show products 5 to 8 under 100",
+        "products",
+        "cake 5 to 8",
+    ):
+        assert product_range(bad, index, project, None, "auto") is None, bad
+    hinglish = product_range("products 5 se 8 dikhao", index, project, None, "auto")
+    assert hinglish["answer"].splitlines()[0] == "Winkies ke 10 products me se 5–8:"
+    assert hinglish["more"]["label"] == "Agle 2 dikhao"

@@ -6,7 +6,7 @@ from difflib import SequenceMatcher
 from app.labels import source as source_label
 from app.privacy import normalized
 from app.projects import WINKIES
-from app.rag.answers import limit_list, refused, render
+from app.rag.answers import LIST_LIMIT, limit_list, refused, render
 from app.rag.query import parse
 from app.rag.retrieval import Matches
 
@@ -479,6 +479,61 @@ def _join(names, language):
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + sep + names[-1]
 
 
+PICTURE_Q = re.compile(
+    r"\b(?:images?|pictures?|photos?|pics?|tasveer|tasvir|foto)\b|तस्वीर|फोटो", re.I
+)
+PICTURE_COPY = {
+    "en": "Here is {name}.",
+    "hinglish": "Ye raha {name}.",
+    "hi": "ये रहा {name}।",
+}
+NO_PICTURE = {
+    "en": "I don't have a picture of {name}.",
+    "hinglish": "Mere paas {name} ki picture nahi hai.",
+    "hi": "मेरे पास {name} की तस्वीर नहीं है।",
+}
+
+
+def product_picture(question, index, project, language, conn, previous=None):
+    """ "Photo of Choco Swiss Roll": that product's card with its saved picture."""
+    from app import media
+
+    if project.scope != WINKIES or getattr(index, "scope", None) != WINKIES:
+        return None
+    if not PICTURE_Q.search(normalized(question)):
+        return None
+    slug = _named_slug(question, index, project)
+    if slug is None:
+        kept = getattr(previous, "slugs", ()) if previous else ()
+        slug = kept[0] if len(kept) == 1 and kept[0] in index.products else None
+    if slug is None:
+        return None
+    lang = parse(question, project, language).language
+    product = index.products[slug]
+    has_picture = bool(media.load(conn, [slug]).get(slug, {}).get("image"))
+    source = {"name": product["name"], "slug": slug}
+    return refused(lang, index.snapshot) | {
+        "status": "answered",
+        "answer": (PICTURE_COPY if has_picture else NO_PICTURE)[lang].format(
+            name=product["name"]
+        ),
+        "wording": "product_picture",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["name"],
+                "section_ids": [],
+                "selection": "product_picture",
+            }
+        ],
+    }
+
+
 SHOP_NAME = re.compile(r"\b(?:blinkit|zepto|instamart|swiggy)\b", re.I)
 
 
@@ -608,10 +663,17 @@ WHOLE_NOUN = re.compile(
     re.I,
 )
 ALL_SOME = {
-    "en": "Winkies has {n} products. Here are the first {k}:",
-    "hinglish": "Winkies ke {n} products hain. Pehle {k} ye hain:",
-    "hi": "विंकीज़ के {n} प्रोडक्ट हैं। पहले {k} ये हैं:",
+    "en": "Showing {a}–{b} of {n} Winkies products:",
+    "hinglish": "Winkies ke {n} products me se {a}–{b}:",
+    "hi": "विंकीज़ के {n} प्रोडक्ट में से {a}–{b}:",
 }
+MORE_BUTTON = {
+    "en": ("Show next {k}", "show products {a} to {b}"),
+    "hinglish": ("Agle {k} dikhao", "products {a} se {b} dikhao"),
+    "hi": ("अगले {k} दिखाएँ", "प्रोडक्ट {a} से {b} दिखाओ"),
+}
+RANGE_FILLER = re.compile(r"\b(?:show|give|me|dikhao|dikhaiye)\b|दिखाओ|दिखाएँ", re.I)
+RANGE_Q = re.compile(r"(?:products?|प्रोडक्ट)\s*(\d{1,3})\s*(?:to|se|-|–|से)\s*(\d{1,3})")
 ALL_COPY = {
     "en": "All {n} Winkies products:",
     "hinglish": "Winkies ke saare {n} products:",
@@ -663,9 +725,56 @@ def all_products(question, index, project, provider, language, force=False):
         shown = len(result["sources"])
         result["answer"] = result["answer"].replace(
             ALL_COPY[query.language].format(n=len(docs)),
-            ALL_SOME[query.language].format(n=len(docs), k=shown),
+            ALL_SOME[query.language].format(a=1, b=shown, n=len(docs)),
             1,
         )
+        _more_button(result, query.language, shown, len(docs))
+    result["wording"] = "all_products"
+    result["page"] = "products"
+    return result
+
+
+def _more_button(result, language, last, total):
+    """A button for the next few products. It asks for an exact range, so it needs no memory."""
+    k = min(LIST_LIMIT, total - last)
+    if k <= 0:
+        return
+    label, ask = MORE_BUTTON[language]
+    result["more"] = {
+        "label": label.format(k=k),
+        "question": ask.format(a=last + 1, b=last + k),
+    }
+
+
+def product_range(question, index, project, provider, language):
+    """ "show products 5 to 8": the exact slice of the A-Z catalog behind the Show next button."""
+    if not callable(getattr(index, "sections", None)):
+        return None
+    if project.scope != WINKIES or getattr(index, "scope", None) != WINKIES:
+        return None
+    text = " ".join(RANGE_FILLER.sub(" ", normalized(question).casefold()).split())
+    found = RANGE_Q.fullmatch(text)
+    if not found:
+        return None
+    first, last = int(found[1]), int(found[2])
+    docs = sorted(index.products.values(), key=lambda p: p["name"])
+    if not 1 <= first <= last <= len(docs) or last - first + 1 > LIST_LIMIT:
+        return None
+    query = parse(question, project, language)
+    chosen = docs[first - 1 : last]
+    if "pack" not in project.allowed_fields:
+        chosen = [dict(d, pack="") for d in chosen]
+    fields = tuple(f for f in ("price", "pack") if f in project.allowed_fields)
+    result = render(
+        Matches(query.language, chosen, fields, "browse"), provider, index, project
+    )
+    if result["status"] != "answered":
+        return None
+    _, _, lines = result["answer"].partition("\n")
+    result["answer"] = (
+        ALL_SOME[query.language].format(a=first, b=last, n=len(docs)) + "\n" + lines
+    )
+    _more_button(result, query.language, last, len(docs))
     result["wording"] = "all_products"
     result["page"] = "products"
     return result

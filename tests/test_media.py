@@ -241,3 +241,23 @@ def test_buy_product_answers_with_that_products_links_only():
     kept = SimpleNamespace(slugs=("a",))
     assert buy_product("isko kahan se kharidu", index, project, "auto", conn, kept)
     assert buy_product("isko kahan se kharidu", index, project, "auto", conn) is None
+
+
+def test_product_picture_returns_that_product_with_its_saved_picture():
+    from app.rag.categories import product_picture
+
+    project, index = world()
+    index.snapshot = {"synced_at": datetime.now(), "snapshot_id": "x"}
+    index.snapshot_id, index.synced_at = "x", "2026-12-22T00:00:00+00:00"
+    conn = Conn(rows())
+    got = product_picture("photo of Choco Slice", index, project, "auto", conn)
+    assert got["wording"] == "product_picture" and got["sources"][0]["slug"] == "a"
+    assert got["answer"] == "Here is Choco Slice."
+    # A product with no usable saved picture says so instead of pretending.
+    none = product_picture("photo of Berry Roll", index, project, "auto", conn)
+    assert "don't have a picture" in none["answer"]
+    # Not a picture request, or no product named and none kept.
+    assert product_picture("Choco Slice price", index, project, "auto", conn) is None
+    assert product_picture("show me a picture", index, project, "auto", conn) is None
+    kept = SimpleNamespace(slugs=("a",))
+    assert product_picture("iski photo", index, project, "auto", conn, kept)

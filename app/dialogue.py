@@ -61,6 +61,13 @@ UNSUPPORTED = re.compile(
     r"|सबसे ज़्यादा बिकने|सबसे ज्यादा बिकने|सबसे लोकप्रिय",
     re.I,
 )
+# The assistant shows saved product pictures. It cannot create or edit images.
+IMAGEGEN = re.compile(
+    r"\b(?:(?!genuine|general|genre|gentle)gen[a-z]{3,8}|cre[ae]+t\w*|draw\w*|design\w*|edit\w*|paint\w*|render\w*|bana\w*)\b"
+    r"[^?]*\b(?:images?|pictures?|photos?|pics?|logos?|posters?|banners?|ads?|art)\b"
+    r"|\bai (?:images?|pictures?|photos?|art)\b",
+    re.I,
+)
 # Health, diet and medical suitability are claims the saved data cannot support.
 HEALTH = re.compile(
     r"\b(?:healthy|unhealthy|healthier|health(?:y)? benefits?|good for (?:health|me|you|kids|children|diabet\w*)"
@@ -129,6 +136,11 @@ COPY = {
         "en": 'I don\'t have sales, popularity or rating data, so I can\'t say which is best. I can show products, prices and pack sizes, for example "Show Swiss rolls" or "cheapest cake".',
         "hinglish": 'Mere paas sales, popularity ya rating ka data nahi hai, isliye best nahi bata sakta. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
         "hi": 'मेरे पास बिक्री, लोकप्रियता या रेटिंग का डेटा नहीं है, इसलिए बेस्ट नहीं बता सकता। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
+    },
+    "imagegen": {
+        "en": 'I can\'t create or edit images. I can show the saved pictures of Winkies products. Try "Show Swiss rolls" or "photo of Choco Swiss Roll".',
+        "hinglish": 'Main images bana ya edit nahi kar sakta. Main Winkies products ki saved pictures dikha sakta hoon. Try karo: "Show Swiss rolls" ya "Choco Swiss Roll ki photo".',
+        "hi": 'मैं इमेज बना या एडिट नहीं कर सकता। मैं Winkies प्रोडक्ट की सेव की हुई तस्वीरें दिखा सकता हूँ। "Show Swiss rolls" आज़माएँ।',
     },
     "health": {
         "en": "I can't say whether a product is healthy or suitable for a diet. I can show the nutrition label (per 100 g) for any Winkies product. Which one would you like?",
@@ -242,6 +254,8 @@ def prepare(question, project, language):
         return text, lang, "scope"
     if UNSUPPORTED.search(text):
         return text, lang, "unsupported"
+    if IMAGEGEN.search(text):
+        return text, lang, "imagegen"
     if HEALTH.search(text):
         return text, lang, "health"
     original = phrase(text)

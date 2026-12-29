@@ -32,6 +32,7 @@ KINDS = {
     "missing_shelf_life": "Expiry/shelf-life data nahi hai",
     "unsupported": "Sales/popularity data nahi hai",
     "health": "Healthy/diet sawaal, bot claim nahi karta",
+    "imagegen": "Image banane ko kaha gaya, bot sirf saved pictures dikhata hai",
     "action": "Order, offer ya contact maanga gaya",
     "readonly": "Data badalne/delete karne ko kaha gaya",
     "private": "Admin/login/secret details maangi gayi",

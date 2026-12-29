@@ -17,7 +17,7 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'Starting price',
+    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'Starting price', restore:'Restore previous chat',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -26,7 +26,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत',
+    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -35,7 +35,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price',
+    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -86,31 +86,81 @@ let inflight = null;
 // The visible chat survives page changes in this tab only (sessionStorage), never longer.
 // Only the displayed texts are kept. Choice buttons, handles and private-looking text are not.
 const STORE = 'catalog.chat.' + (params.get('project') || '');
+// What the chat window shows now, as plain items. Choice buttons, handles and private-looking text are not kept.
+function collectChat() {
+  return Array.from(log.querySelectorAll('.bubble'))
+    .filter(item => !item.hidden && !item.redacted && item.id !== 'greeting' &&
+      !item.classList.contains('pending') && !item.querySelector('.actions'))
+    .map(item => [item.classList.contains('mine') ? 'mine' : '',
+      (item.fullText ?? item.innerText ?? item.textContent).trim(), item.cardsData])
+    .filter(([, text]) => text)
+    .slice(-40);
+}
 function saveChat() {
   try {
-    const items = Array.from(log.querySelectorAll('.bubble'))
-      .filter(item => !item.hidden && !item.redacted && item.id !== 'greeting' &&
-        !item.classList.contains('pending') && !item.querySelector('.actions'))
-      .map(item => [item.classList.contains('mine') ? 'mine' : '',
-        (item.fullText ?? item.innerText ?? item.textContent).trim()])
-      .filter(([, text]) => text);
-    const text = JSON.stringify(items.slice(-40));
+    const text = JSON.stringify(collectChat());
     if (text.length < 40000) sessionStorage.setItem(STORE, text);
   } catch {}
 }
 function clearChat() {
   try { sessionStorage.removeItem(STORE); } catch {}
 }
+function renderItems(items) {
+  greeting.hidden = true;
+  suggestions.hidden = true;
+  for (const [who, text, extra] of items) {
+    if (typeof text !== 'string' || !text) continue;
+    const item = bubble(text, who === 'mine' ? 'mine' : '');
+    // Cards are checked again, exactly like a fresh reply. If anything is off, the text stays.
+    const cards = who !== 'mine' && extra && typeof extra.head === 'string'
+      ? cleanCards(extra.cards) : [];
+    if (who !== 'mine' && !cards.length && /^• /m.test(text)) {
+      // A saved label goes back into its table. Text that is not a label stays as it is.
+      item.fullText = text;
+      showNutrition(item);
+    }
+    if (cards.length && messages[extra.lang]) {
+      const head = extra.head.slice(0, 400);
+      const more = typeof extra.more === 'string' ? extra.more.slice(0, 120) : '';
+      item.fullText = text;
+      item.textContent = head;
+      showCards(item, cards, messages[extra.lang], more);
+      // Remember the short heading only. In a browser, textContent now also holds the card text.
+      item.cardsData = {head, cards, more, lang:extra.lang};
+    }
+  }
+}
 function restoreChat() {
   try {
     const items = JSON.parse(sessionStorage.getItem(STORE) || '[]');
-    if (!Array.isArray(items) || !items.length) return;
-    greeting.className = 'bubble';
-    suggestions.hidden = true;
-    for (const [who, text] of items) {
-      if (typeof text === 'string' && text) bubble(text, who === 'mine' ? 'mine' : '');
-    }
+    if (Array.isArray(items) && items.length) renderItems(items);
   } catch {}
+}
+// "New chat" keeps the chat it replaced in memory only (never storage), so one tap brings it back.
+let undo = null;
+function offerRestore(items) {
+  // A second "New chat" on an empty window must not lose the chat that can still come back.
+  if (!items.length) return;
+  // Only ever one way back. Older buttons are removed, even ones left from a previous round.
+  for (const old of Array.from(suggestions.children)) {
+    if (old.className === 'restore') old.remove();
+  }
+  undo = null;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'restore';
+  button.textContent = '↺ ' + messages[preferred()].restore;
+  button.onclick = () => {
+    button.remove();
+    undo = null;
+    log.replaceChildren(greeting, suggestions);
+    renderItems(items);
+    saveChat();
+    log.scrollTop = log.scrollHeight;
+    field.focus({preventScroll:true});
+  };
+  suggestions.appendChild(button);
+  undo = button;
 }
 function discardActions() {
   actions?.remove();
@@ -122,6 +172,7 @@ function busy(value) {
 }
 // A fresh start: the only way the visible chat is erased besides closing the tab.
 function resetChat() {
+  const previous = collectChat();
   clearChat();
   context = undefined;
   pending?.abort();
@@ -131,11 +182,12 @@ function resetChat() {
   tips = null;
   field.value = '';
   language.value = 'auto';
-  greeting.className = '';
+  greeting.hidden = false;
   suggestions.hidden = false;
   log.replaceChildren(greeting, suggestions);
   log.scrollTop = 0;
   localize(preferred());
+  offerRestore(previous);
   busy(false);
 }
 function toggle(open, initial = false) {
@@ -149,7 +201,7 @@ function toggle(open, initial = false) {
       inflight?.reply.remove();
       inflight = null;
       if (!log.querySelector('.bubble:not(#greeting)') && !form.hidden) {
-        greeting.className = '';
+        greeting.hidden = false;
         suggestions.hidden = false;
       }
     }
@@ -212,8 +264,6 @@ language.onchange = () => {
   localize(preferred());
 };
 localize(preferred());
-restoreChat();
-toggle(params.has('open'), true);
 
 function bubble(message, who = '') {
   const item = document.createElement('div');
@@ -404,30 +454,46 @@ function safeUrl(value, hostTest) {
       (!hostTest || hostTest.test(url.hostname)) ? url : null;
   } catch { return null; }
 }
-function validCards(result) {
-  const cards = result.cards;
-  if (!Array.isArray(cards) || !cards.length || cards.length > 4) return [];
-  const known = new Set(result.sources.map(source => source.slug));
-  const out = [];
-  for (const card of cards) {
-    if (!card || typeof card.name !== 'string' || !card.name || card.name.length > 120 ||
-        typeof card.slug !== 'string' || !known.has(card.slug) || !SLUG.test(card.slug)) return [];
-    const links = [];
-    for (const link of Array.isArray(card.links) ? card.links : []) {
-      const url = link && SHOPS[link.platform] ? safeUrl(link.url, SHOPS[link.platform]) : null;
-      if (url && !links.some(item => item.platform === link.platform)) {
-        links.push({platform:link.platform, href:url.href});
-      }
+// One card from the service, or from this tab's saved chat. Null when anything is wrong.
+function normalizeCard(card, known) {
+  if (!card || typeof card.name !== 'string' || !card.name || card.name.length > 120 ||
+      typeof card.slug !== 'string' || !SLUG.test(card.slug) || (known && !known.has(card.slug))) return null;
+  const links = [];
+  for (const link of Array.isArray(card.links) ? card.links : []) {
+    const url = link && SHOPS[link.platform] ? safeUrl(link.url || link.href, SHOPS[link.platform]) : null;
+    if (url && !links.some(item => item.platform === link.platform)) {
+      links.push({platform:link.platform, href:url.href});
     }
-    const image = typeof card.image === 'string' ? safeUrl(card.image) : null;
-    out.push({
-      slug:card.slug, name:card.name,
-      price:typeof card.price === 'string' && card.price.length <= 24 ? card.price : '',
-      pack:typeof card.pack === 'string' && card.pack.length <= 24 ? card.pack : '',
-      image:image ? image.href : '', links
-    });
   }
-  return out;
+  const image = typeof card.image === 'string' ? safeUrl(card.image) : null;
+  return {
+    slug:card.slug, name:card.name,
+    price:typeof card.price === 'string' && card.price.length <= 24 ? card.price : '',
+    pack:typeof card.pack === 'string' && card.pack.length <= 24 ? card.pack : '',
+    image:image ? image.href : '', links
+  };
+}
+function cleanCards(cards, known) {
+  if (!Array.isArray(cards) || !cards.length || cards.length > 4) return [];
+  const out = cards.map(card => normalizeCard(card, known));
+  return out.every(Boolean) ? out : [];
+}
+function validCards(result) {
+  return cleanCards(result.cards, new Set(result.sources.map(source => source.slug)));
+}
+// "Show next 4": the service names the exact range to ask for, so nothing has to be remembered.
+function nextButton(more) {
+  if (!more || typeof more.label !== 'string' || typeof more.question !== 'string' ||
+      !more.label || more.label.length > 40 || !/^[\p{L}\p{M}\p{N} ]{1,60}$/u.test(more.question)) return null;
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'morebtn';
+  button.textContent = more.label + ' ›';
+  button.onclick = () => {
+    button.remove();
+    ask(more.question, undefined, more.label);
+  };
+  return button;
 }
 function showCards(reply, cards, text, more) {
   const list = document.createElement('div');
@@ -531,13 +597,13 @@ async function ask(question, choice, display = question) {
     context = undefined;
     bubble(display, 'mine');
     suggestions.hidden = true;
-    greeting.className = 'bubble';
+    greeting.hidden = true;
     bubble(text.hello + ' ' + intro.textContent);
     saveChat();
     return;
   }
   busy(true);
-  greeting.className = 'bubble';
+  greeting.hidden = true;
   suggestions.hidden = true;
   // Show the question at once, like any chat. Text that looks personal (email, long numbers)
   // waits for the server's privacy check, and the server can still retract any question.
@@ -604,12 +670,16 @@ async function ask(question, choice, display = question) {
       // Cards replace the bullet list. The full text stays for copy and history.
       const lines = result.answer.split('\n');
       reply.fullText = result.answer;
-      if (result.sources.length > 1) {
-        reply.textContent = lines[0];
-        showCards(reply, cards, text, lines.length > 1 && lines.at(-1).startsWith('…') ? lines.at(-1) : '');
-      } else {
-        showCards(reply, cards, text, '');
-      }
+      const head = result.sources.length > 1 ? lines[0] : result.answer;
+      const more = result.sources.length > 1 && lines.length > 1 && lines.at(-1).startsWith('…')
+        ? lines.at(-1) : '';
+      reply.textContent = head;
+      // A "Show next" button replaces the "…and N more" line. Saved chats keep the line.
+      const next = nextButton(result.more);
+      showCards(reply, cards, text, next ? '' : more);
+      if (next) reply.appendChild(next);
+      // Kept so this tab's saved chat can show the same cards again after a reload.
+      reply.cardsData = {head, cards, more, lang:result.language};
     } else if (result.sources.length > 1) {
       reply.fullText = result.answer;
       reply.textContent = result.answer.split('\n')[0];
@@ -622,7 +692,11 @@ async function ask(question, choice, display = question) {
       reply.fullText = reply.textContent;
       offerTips(reply, text, tipsFor(result));
     }
-    if (note && result.wording === 'nutrition_label') showNutrition(reply);
+    if (note && result.wording === 'nutrition_label') {
+      // Keep the plain lines, so a reloaded tab can build the same table again.
+      reply.fullText = reply.textContent;
+      showNutrition(reply);
+    }
     if (note) reply.appendChild(note);
     const link = hasEvidence ? pageLink(result, text) : null;
     if (link) {
@@ -654,3 +728,7 @@ async function ask(question, choice, display = question) {
     }
   }
 }
+
+// Start last: the restored chat uses constants and helpers defined above.
+restoreChat();
+toggle(params.has('open'), true);

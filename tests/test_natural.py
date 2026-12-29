@@ -911,3 +911,29 @@ def test_health_and_diet_questions_get_a_plain_no_claim_reply():
     assert all(
         "nutrition label" in v or "न्यूट्रिशन" in v for v in COPY["health"].values()
     )
+
+
+def test_image_creation_requests_get_a_plain_no_reply_but_picture_requests_do_not():
+    from app.dialogue import COPY, IMAGEGEN
+
+    for text in (
+        "generate winkies product image according like dog",
+        "genaret winkies image",
+        "create a logo",
+        "draw a cake picture",
+        "make ai image of cake",
+        "genetate image with product",
+        "genrate winkies image",
+        "creaate a poster",
+    ):
+        assert IMAGEGEN.search(text), text
+    for text in (
+        "image of choco swiss roll",
+        "choco swiss roll ki photo",
+        "show me picture of english tea cake",
+        "show swiss rolls",
+        "general info about winkies",
+        "genuine product photo",
+    ):
+        assert not IMAGEGEN.search(text), text
+    assert all("Swiss" in v for v in COPY["imagegen"].values())
