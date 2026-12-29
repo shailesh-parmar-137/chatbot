@@ -17,7 +17,7 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products',
+    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'Starting price',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -26,7 +26,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें',
+    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -35,7 +35,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho',
+    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -63,6 +63,8 @@ function localize(key) {
   find('#close').setAttribute('aria-label', text.close);
   find('#copy').setAttribute('aria-label', text_for_copy().copy);
   find('#copy').title = text_for_copy().copy;
+  find('#fresh').setAttribute('aria-label', fresh_label());
+  find('#fresh').title = fresh_label();
   field.placeholder = text.prompt;
   field.setAttribute('aria-label', text.prompt);
   send.setAttribute('aria-label', text.send);
@@ -79,6 +81,8 @@ function localize(key) {
 let context;
 let actions = null;
 let pending = null;
+// The question and waiting bubble of a request that has not been answered yet.
+let inflight = null;
 // The visible chat survives page changes in this tab only (sessionStorage), never longer.
 // Only the displayed texts are kept. Choice buttons, handles and private-looking text are not.
 const STORE = 'catalog.chat.' + (params.get('project') || '');
@@ -116,22 +120,41 @@ function busy(value) {
   form.setAttribute('aria-busy', String(value));
   field.disabled = send.disabled = language.disabled = value || form.hidden;
 }
+// A fresh start: the only way the visible chat is erased besides closing the tab.
+function resetChat() {
+  clearChat();
+  context = undefined;
+  pending?.abort();
+  pending = null;
+  discardActions();
+  tips?.remove();
+  tips = null;
+  field.value = '';
+  language.value = 'auto';
+  greeting.className = '';
+  suggestions.hidden = false;
+  log.replaceChildren(greeting, suggestions);
+  log.scrollTop = 0;
+  localize(preferred());
+  busy(false);
+}
 function toggle(open, initial = false) {
   if (!open) {
-    if (!initial) clearChat();
-    context = undefined;
-    pending?.abort();
-    pending = null;
+    // Closing only hides the panel. The conversation stays until "New chat" or the tab closes.
+    // An unanswered question is dropped together with its waiting bubble.
+    if (pending) {
+      pending.abort();
+      pending = null;
+      inflight?.mine.remove();
+      inflight?.reply.remove();
+      inflight = null;
+      if (!log.querySelector('.bubble:not(#greeting)') && !form.hidden) {
+        greeting.className = '';
+        suggestions.hidden = false;
+      }
+    }
     discardActions();
     field.value = '';
-    language.value = 'auto';
-    if (!form.hidden) {
-      greeting.className = '';
-      suggestions.hidden = false;
-      log.replaceChildren(greeting, suggestions);
-      log.scrollTop = 0;
-      localize(preferred());
-    }
     busy(false);
   }
   panel.hidden = !open;
@@ -143,6 +166,7 @@ function toggle(open, initial = false) {
 }
 launch.onclick = () => toggle(true);
 find('#close').onclick = () => toggle(false);
+find('#fresh').onclick = () => { resetChat(); field.focus({preventScroll:true}); };
 // Copy the visible conversation as plain text, handy for sharing a test chat.
 find('#copy').onclick = async () => {
   const lines = Array.from(log.querySelectorAll('.bubble'))
@@ -169,6 +193,10 @@ find('#copy').onclick = async () => {
   button.title = copied ? text_for_copy().copied : text_for_copy().copy;
   setTimeout(() => { button.classList.remove('done'); button.title = text_for_copy().copy; }, 1800);
 };
+function fresh_label() {
+  const hi = document.documentElement.lang;
+  return hi === 'hi' ? 'नई चैट' : hi === 'hi-Latn' ? 'Nayi chat' : 'New chat';
+}
 function text_for_copy() {
   const hi = document.documentElement.lang;
   return hi === 'hi' ? {copy:'चैट कॉपी करें', copied:'कॉपी हो गया'}
@@ -363,6 +391,106 @@ function pageLink(result, text) {
   return link;
 }
 
+// Product cards. Everything is re-checked here: the cards must be the answer's own products,
+// pictures must be https, and a shop button must be https on that shop's own domain.
+const SHOPS = {
+  blinkit:/(^|\.)blinkit\.com$/, zepto:/(^|\.)zepto\.com$/, instamart:/(^|\.)swiggy\.com$/
+};
+const SHOP_NAMES = {blinkit:'Blinkit', zepto:'Zepto', instamart:'Swiggy Instamart'};
+function safeUrl(value, hostTest) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      (!hostTest || hostTest.test(url.hostname)) ? url : null;
+  } catch { return null; }
+}
+function validCards(result) {
+  const cards = result.cards;
+  if (!Array.isArray(cards) || !cards.length || cards.length > 4) return [];
+  const known = new Set(result.sources.map(source => source.slug));
+  const out = [];
+  for (const card of cards) {
+    if (!card || typeof card.name !== 'string' || !card.name || card.name.length > 120 ||
+        typeof card.slug !== 'string' || !known.has(card.slug) || !SLUG.test(card.slug)) return [];
+    const links = [];
+    for (const link of Array.isArray(card.links) ? card.links : []) {
+      const url = link && SHOPS[link.platform] ? safeUrl(link.url, SHOPS[link.platform]) : null;
+      if (url && !links.some(item => item.platform === link.platform)) {
+        links.push({platform:link.platform, href:url.href});
+      }
+    }
+    const image = typeof card.image === 'string' ? safeUrl(card.image) : null;
+    out.push({
+      slug:card.slug, name:card.name,
+      price:typeof card.price === 'string' && card.price.length <= 24 ? card.price : '',
+      pack:typeof card.pack === 'string' && card.pack.length <= 24 ? card.pack : '',
+      image:image ? image.href : '', links
+    });
+  }
+  return out;
+}
+function showCards(reply, cards, text, more) {
+  const list = document.createElement('div');
+  list.className = 'cards';
+  for (const card of cards) {
+    const item = document.createElement('div');
+    item.className = 'card';
+    if (card.image) {
+      const picture = document.createElement('img');
+      picture.src = card.image;
+      picture.alt = card.name;
+      picture.loading = 'lazy';
+      picture.referrerPolicy = 'no-referrer';
+      // A picture that cannot load simply disappears. The card still works without it.
+      picture.onerror = () => picture.remove();
+      item.appendChild(picture);
+    }
+    const body = document.createElement('div');
+    body.className = 'cardbody';
+    const target = siteUrl({slug:card.slug, fields:['name']});
+    const title = document.createElement(target ? 'a' : 'strong');
+    title.className = 'cardname';
+    title.textContent = card.name;
+    if (target) {
+      title.href = target.href;
+      title.target = '_blank';
+      title.rel = 'noopener noreferrer';
+    }
+    body.appendChild(title);
+    const facts = [card.price && text.starting + ' ' + card.price, card.pack && card.pack]
+      .filter(Boolean).join(' · ');
+    if (facts) {
+      const line = document.createElement('span');
+      line.className = 'cardfacts';
+      line.textContent = facts;
+      body.appendChild(line);
+    }
+    if (card.links.length) {
+      const row = document.createElement('div');
+      row.className = 'shops';
+      for (const link of card.links) {
+        const button = document.createElement('a');
+        button.className = 'shop';
+        button.href = link.href;
+        button.target = '_blank';
+        button.rel = 'noopener noreferrer';
+        button.textContent = text.viewOn.replace('{p}', SHOP_NAMES[link.platform]) + ' ↗';
+        row.appendChild(button);
+      }
+      body.appendChild(row);
+    }
+    item.appendChild(body);
+    list.appendChild(item);
+  }
+  reply.appendChild(list);
+  if (more) {
+    const rest = document.createElement('div');
+    rest.className = 'more';
+    rest.textContent = more;
+    reply.appendChild(rest);
+  }
+}
+
 // Keep the original wording intact if a label ever arrives in another format.
 function showNutrition(reply) {
   const [heading, ...lines] = reply.textContent.split('\n');
@@ -417,6 +545,7 @@ async function ask(question, choice, display = question) {
   const personal = choice === undefined && /@|\d[\d\s().-]{6,}\d/.test(display);
   if (personal) mine.hidden = true; else mine.textContent = display;
   const reply = bubble(text.pending, 'pending');
+  inflight = {mine, reply};
   try {
     const response = await fetch('/v1/chat', {
       method:'POST',headers:{'Content-Type':'application/json'},
@@ -470,7 +599,18 @@ async function ask(question, choice, display = question) {
     }
     reply.textContent = hasEvidence && typeof result.reply === 'string' && result.reply.trim()
       ? result.reply : result.answer;
-    if (result.sources.length > 1) {
+    const cards = result.status === 'answered' ? validCards(result) : [];
+    if (cards.length) {
+      // Cards replace the bullet list. The full text stays for copy and history.
+      const lines = result.answer.split('\n');
+      reply.fullText = result.answer;
+      if (result.sources.length > 1) {
+        reply.textContent = lines[0];
+        showCards(reply, cards, text, lines.length > 1 && lines.at(-1).startsWith('…') ? lines.at(-1) : '');
+      } else {
+        showCards(reply, cards, text, '');
+      }
+    } else if (result.sources.length > 1) {
       reply.fullText = result.answer;
       reply.textContent = result.answer.split('\n')[0];
       offer(reply, text, result.sources.map(source => ({
@@ -498,6 +638,7 @@ async function ask(question, choice, display = question) {
     if (mine.hidden && !mine.redacted) mine.remove();
     if (controller === pending) {
       pending = null;
+      inflight = null;
       reply.classList.remove('pending');
       busy(false);
       saveChat();

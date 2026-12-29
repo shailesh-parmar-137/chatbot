@@ -55,7 +55,7 @@ function panel(respond, examples = [], siteUrl = '') {
       querySelectorAll(){return [];}
     };
   }
-  const keys=['input','form','footer','#panel','#launch','#close','#copy','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
+  const keys=['input','form','footer','#panel','#launch','#close','#copy','#fresh','#suggestions','#log','#language','#greeting','#intro','#hello','#role','#prompt','#privacy'];
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
   nodes['#suggestions'].querySelectorAll=()=>examples.map(textContent=>({textContent,prepend(){}}));
@@ -173,10 +173,12 @@ for(const action of ['cancel','replace','language','close']) {
     }
     if(action==='language')ui.select('hi');
     if(action==='close'){
+      const bubble=ui.last(),group=bubble.children[0];
       ui.nodes.input.value='Draft';
       ui.close();ui.open();
       assert.equal(ui.nodes.input.value,'');
-      assert.deepEqual(ui.nodes['#log'].children,[ui.nodes['#greeting'],ui.nodes['#suggestions']]);
+      assert.equal(bubble.children.includes(group),false,'the old choices are retired');
+      assert.ok(ui.nodes['#log'].children.some(item=>/Novo price/.test(item.textContent)),'the question stays');
     }
     if(action!=='replace')await buttons[0].onclick();
     await ui.submit('Swiss rolls');
@@ -324,7 +326,8 @@ test('context travels only in the current panel and is discarded on reset', asyn
   await ui.submit('Choco price');
   ui.select('en');
   await ui.submit('Choco price');
-  for (const i of [0,2,3,4]) assert.equal(ui.requests[i].context,undefined);
+  for (const i of [0,2,4]) assert.equal(ui.requests[i].context,undefined);
+  assert.equal(ui.requests[3].context,token,'closing the panel keeps the conversation');
 });
 
 test('short reply preserves the verified fields under its source',async()=>{
@@ -515,4 +518,89 @@ test('products named in the source note link to their own pages on the site only
   await plain.submit('Vanilla');
   const flat=JSON.stringify(plain.last(), (k,v)=>k==='parent'?undefined:v);
   assert.ok(!flat.includes('"href"'));
+});
+
+test('closing keeps the chat, an unanswered question is dropped, and New chat clears everything',async()=>{
+  let release;
+  const slow=new Promise(resolve=>{release=resolve;});
+  const ui=panel((body,n)=>n===2?slow:ok(choices()));
+  await ui.submit('Novo price');
+  const before=ui.nodes['#log'].children.length;
+  await ui.submit('Waiting question');
+  assert.equal(ui.nodes['#log'].children.length,before+2);
+  ui.close();
+  assert.equal(ui.nodes['#log'].children.length,before,'the unanswered question and its waiting bubble are removed');
+  ui.open();
+  assert.equal(ui.nodes['#log'].children.length,before);
+  release(ok(choices()));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(ui.nodes['#log'].children.length,before,'a late reply is ignored');
+  ui.nodes['#fresh'].onclick();
+  assert.deepEqual(ui.nodes['#log'].children,[ui.nodes['#greeting'],ui.nodes['#suggestions']]);
+});
+
+function cardsReply(cards,extra={}) {
+  const list=choices();
+  list.status='answered';
+  list.answer='Swiss Rolls · 2 products:\n• Vanilla · ₹50\n• Vanilla · ₹100\n…and 3 more not shown.';
+  list.cards=cards;
+  return {...list,...extra};
+}
+const shop=(platform,url)=>({platform,label:platform,url});
+const good=slug=>({slug,name:'Vanilla '+slug,price:'₹50.00',pack:'90GM',
+  image:'https://api.winkies.synnnc.com/storage/x/a.jpg',
+  links:[shop('blinkit','https://blinkit.com/prn/x/prid/1'),shop('zepto','https://www.zepto.com/pn/x/pvid/2')]});
+const find=(node,pred,out=[])=>{for(const c of node.children||[]){if(pred(c))out.push(c);find(c,pred,out);}return out;};
+
+test('cards show picture, price, pack and one button per platform, in place of the bullets',async()=>{
+  const ui=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in');
+  await ui.submit('Show Swiss rolls');
+  const reply=ui.last();
+  assert.equal(reply.textContent,'Swiss Rolls · 2 products:');
+  assert.equal(reply.fullText.includes('…and 3 more'),true);
+  const shown=find(reply,n=>n.className==='card');
+  assert.equal(shown.length,2);
+  const img=find(shown[0],n=>n.src);
+  assert.equal(img[0].src,'https://api.winkies.synnnc.com/storage/x/a.jpg');
+  assert.equal(img[0].referrerPolicy,'no-referrer');
+  const buttons=find(shown[0],n=>n.className==='shop');
+  assert.deepEqual(buttons.map(b=>b.textContent),['View on Blinkit ↗','View on Zepto ↗']);
+  assert.equal(buttons[0].rel,'noopener noreferrer');
+  assert.equal(buttons[0].target,'_blank');
+  assert.equal(find(reply,n=>n.className==='more')[0].textContent,'…and 3 more not shown.');
+  assert.equal(find(reply,n=>n.className==='actions').length,0,'no product choice buttons next to cards');
+  img[0].onerror();
+  assert.equal(find(shown[0],n=>n.src).length,0,'a picture that fails to load is removed');
+});
+
+test('cards reject anything unsafe and fall back to the plain list',async()=>{
+  const bad=[
+    [{...good('a'),links:[shop('blinkit','http://blinkit.com/prn/x')]},'http link'],
+    [{...good('a'),links:[shop('blinkit','https://evil.example/blinkit.com/prn/x')]},'wrong host'],
+    [{...good('a'),links:[shop('blinkit','https://blinkit.com.evil.example/prn/x')]},'lookalike host'],
+    [{...good('a'),links:[shop('amazon','https://amazon.in/x')]},'unknown platform'],
+    [{...good('a'),links:[shop('zepto','javascript:alert(1)')]},'script url'],
+  ];
+  for(const [card] of bad){
+    const ui=panel(()=>ok(cardsReply([card])));
+    await ui.submit('Show Swiss rolls');
+    const buttons=find(ui.last(),n=>n.className==='shop');
+    assert.equal(buttons.length,0);
+  }
+  const http=panel(()=>ok(cardsReply([{...good('a'),image:'http://api.winkies.synnnc.com/x.jpg'}])));
+  await http.submit('x');
+  assert.equal(find(http.last(),n=>n.src).length,0,'an http picture is never loaded');
+  const foreign=panel(()=>ok(cardsReply([good('zzz')])));
+  await foreign.submit('x');
+  assert.equal(find(foreign.last(),n=>n.className==='card').length,0,'a card for a product that is not a source');
+  const many=panel(()=>ok(cardsReply([1,2,3,4,5].map(n=>good('a')))));
+  await many.submit('x');
+  assert.equal(find(many.last(),n=>n.className==='card').length,0,'more than four cards');
+});
+
+test('a product without links shows its card with no shop buttons',async()=>{
+  const ui=panel(()=>ok(cardsReply([{...good('a'),links:[]}])));
+  await ui.submit('x');
+  assert.equal(find(ui.last(),n=>n.className==='card').length,1);
+  assert.equal(find(ui.last(),n=>n.className==='shop').length,0);
 });

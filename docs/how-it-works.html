@@ -69,6 +69,7 @@ th{background:#f0f1f7}
 <tr><td>Policies</td><td>"tell me about policy" (list), "privacy policy" (page)</td><td>Saved policy pages</td></tr>
 <tr><td>Owner aur kab se</td><td>"who owns winkies", "winkies kitne saal se hai"</td><td>Owner: ek line. Age: About Us ki saari tareekhein jaisi likhi hain (1998, 2000, 2016)</td></tr>
 <tr><td>Contact aur kahan milega</td><td>"contact number", "where can I buy"</td><td>Contact page, Blinkit/Zepto/Instamart line</td></tr>
+<tr><td>Product dikhana aur kahan milega</td><td>"show swiss rolls", "where can I buy Choco Swiss Roll", "blinkit link of english tea cake"</td><td>Product cards: picture, price, pack aur us product ke apne Blinkit / Zepto / Instamart buttons (links staging se, domain check ke baad)</td></tr>
 <tr><td>Alag tarah se poocha gaya sawaal</td><td>"what products you guys have", "are prices in USD", "share your web page link"</td><td>Learned router: sahi path chunta hai, jawab saved data se</td></tr>
 <tr><td>Jo data mein nahi</td><td>reviews, ratings, best seller, ingredients, shelf-life</td><td>Saaf "mere paas ye data nahi hai"</td></tr>
 <tr><td>Bot ke bas ke bahar</td><td>order, discount, "delete the database", "admin password"</td><td>Alag polite jawab (sirf padh sakta hoon / private details share nahi)</td></tr>
@@ -187,6 +188,7 @@ pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
 │   │   ├── intent.py       classifier (price, cheapest, pack...)
 │   │   ├── route.py        learned router (4 paths) + check/build/suggest/apply
 │   │   ├── tips.py         "nahi mila" par suggestion buttons
+│   │   ├── media.py        product picture + shop links (cards), checked
 │   │   ├── review.py       unanswered sawaal ka log
 │   │   ├── learn.py        intent labels ka learning loop
 │   │   ├── share.py        demo ke liye allowed https origins
@@ -202,7 +204,7 @@ pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
 │   ├── tests/              Python tests + widget.test.mjs
 │   ├── docs/               how-it-works.html, staging-deploy.md
 │   ├── scripts/            start.sh, local-postgres.sh
-│   ├── migrations/         database schema
+│   ├── migrations/         database schema (008 = product_media)
 │   └── storage/            local only: postgres18, intent-v1.json,
 │                           route-v1.json, review/ (git mein nahi)
 ├── winkies-customer/       Next.js customer site (port 3001), alag git repo
@@ -211,6 +213,7 @@ pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
 <tr><th>Kya badalna hai</th><th>Kahan jaana hai</th></tr>
 <tr><td>Naya phrasing sikhana</td><td><code>python -m app.route suggest</code> → <code>apply</code> (<code>training/routes.tsv</code>)</td></tr>
 <tr><td>Jawab ka text / header</td><td><code>app/rag/answers.py</code>, <code>app/rag/categories.py</code>, <code>app/rag/shopping.py</code></td></tr>
+<tr><td>Product cards ka data</td><td><code>python -m app.sync --media</code>, <code>app/media.py</code>, spec <code>specs/036-product-cards/</code></td></tr>
 <tr><td>Chat window ka look aur buttons</td><td><code>widget/panel.js</code>, <code>widget/style.css</code></td></tr>
 <tr><td>Keys, model, allowed origins</td><td><code>.env</code> (git se bahar), template <code>.env.example</code></td></tr>
 <tr><td>Naya feature likhna</td><td>pehle <code>specs/0NN-*/</code>, phir code, phir tests</td></tr>
@@ -226,6 +229,7 @@ const STEPS=[
 ["Site pages","app/rag/site.py, opensite.py","FAQ, policies ki list, campaigns ki list, About Us (kab se, owner). Sirf published page ka text, jaisa likha hai. Page ke naam ke typos aur plurals theek hote hain."],
 ["Intent classifier","app/rag/shopping.py, app/intent.py","'sabse sasta', '50 se kam', 'uska weight?' jaise follow-ups. Classifier sirf label deta hai, products aur amounts code check karta hai."],
 ["Learned router","app/route.py, training/routes.tsv","Jab koi rule jawab na de, sawaal ka embedding 146 reviewed examples se match hota hai. Similarity 0.45 aur margin 0.05 se upar ho tabhi chaar paths mein se ek chalta hai: <code>catalog</code> (saare products), <code>where_to_buy</code>, <code>currency</code>, <code>website</code>. Jawab wahi verified builder banata hai, router sirf raasta chunta hai. Pakka match na ho to purana 'pata nahi' jawab aur suggestion buttons."],
+["Product cards","app/media.py, widget/panel.js","Jawab ke products ke liye picture, price, pack aur Blinkit / Zepto / Instamart buttons jode jaate hain. Links sirf product ke apne metadata se, platform ke domain par check hone ke baad. Widget dobara check karta hai aur kuch bhi galat ho to plain list dikhata hai. Links sirf dikhte hain, bot unhe kholta nahi."],
 ["Wording","app/rag/answers.py","Price/pack saved fields se. Chat model ki wording tabhi dikhti hai jab code verify kare."],
 ["Source dobara verify","app/rag/answers.py","Source, snapshot, permission aur synced date check. Mismatch ho to jawab nahi, 'verify nahi hua'."],
 ["Widget mein dikhana","widget/panel.js","Jawab, source date, 'Product dekho' link, copy button, tab mein chat history."]];

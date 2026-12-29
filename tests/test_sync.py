@@ -311,10 +311,22 @@ def test_manual_success_reports_verified_counts(monkeypatch, capsys):
     monkeypatch.setattr(store, "begin_run", Mock(return_value=4))
     publish = Mock()
     monkeypatch.setattr(store, "publish", publish)
-    sync.main([])
-    assert (
-        capsys.readouterr().out == "Published pages=2 fetched=5 skipped=1 accepted=4\n"
+    # Pictures and shop links refresh after a sync. The test must not reach the network.
+    monkeypatch.setattr(
+        sync.media,
+        "refresh",
+        Mock(
+            return_value={
+                "0": {"image": "", "links": [{}]},
+                "1": {"image": "", "links": []},
+            }
+        ),
     )
+    sync.main([])
+    assert capsys.readouterr().out == (
+        "Published pages=2 fetched=5 skipped=1 accepted=4\nMedia 2 products, 1 with links\n"
+    )
+
     publish.assert_called_once_with(
         project.scope,
         4,
@@ -323,3 +335,26 @@ def test_manual_success_reports_verified_counts(monkeypatch, capsys):
         "local",
         counts=batch.counts,
     )
+
+
+def test_a_failed_media_refresh_never_undoes_the_published_catalog(monkeypatch, capsys):
+    project = load_project()
+    batch = CatalogBatch(
+        [dict(slug="0", name="Vanilla", price="10", pack="", description="")],
+        Counts(1, 1, 0),
+    )
+    provider = Mock(identity="local")
+    provider.embed.return_value = [[1, 0]]
+    monkeypatch.setattr(
+        sync, "current_profile", Mock(return_value=SimpleNamespace(project=project))
+    )
+    monkeypatch.setattr(sync, "connector_for", lambda _: lambda: batch)
+    monkeypatch.setattr(sync, "provider_for", Mock(return_value=provider))
+    monkeypatch.setattr(store, "begin_run", Mock(return_value=4))
+    publish = Mock()
+    monkeypatch.setattr(store, "publish", publish)
+    monkeypatch.setattr(sync.media, "refresh", Mock(side_effect=RuntimeError("down")))
+    sync.main([])
+    out = capsys.readouterr().out
+    assert "Published" in out and "Media not refreshed" in out
+    publish.assert_called_once()

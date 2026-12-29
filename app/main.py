@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import envfile, share
+from app import envfile, media, share
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
@@ -180,8 +180,14 @@ async def local(request: Request, call_next):
         if request.url.path == "/panel"
         else "'none'"
     )
+    # Product cards load their picture from the staging storage host, nowhere else.
+    images = (
+        f"img-src 'self' https://{media.IMAGE_HOST}; "
+        if request.url.path == "/panel"
+        else ""
+    )
     response.headers["Content-Security-Policy"] = (
-        f"default-src 'self'; frame-ancestors {ancestors}; object-src 'none'; base-uri 'none'"
+        f"default-src 'self'; {images}frame-ancestors {ancestors}; object-src 'none'; base-uri 'none'"
     )
     response.headers["Cache-Control"] = "no-store"
     return response

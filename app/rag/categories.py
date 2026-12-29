@@ -459,6 +459,90 @@ def where_to_buy(question, index, project, language, force=False):
     }
 
 
+BUY_PRODUCT = {
+    "en": "{name} has a link on {shops}. Open it from the buttons below. Price and availability can differ on each app.",
+    "hinglish": "{name} ka link {shops} par hai. Neeche ke buttons se kholo. Har app par price aur availability alag ho sakti hai.",
+    "hi": "{name} का लिंक {shops} पर है। नीचे के बटन से खोलें। हर ऐप पर कीमत और उपलब्धता अलग हो सकती है।",
+}
+NO_BUY_LINK = {
+    "en": "I don't have a Blinkit, Zepto or Instamart link for {name}. You can see it on the Products page.",
+    "hinglish": "{name} ke liye mere paas Blinkit, Zepto ya Instamart ka link nahi hai. Aap ise Products page par dekh sakte hain.",
+    "hi": "{name} के लिए मेरे पास Blinkit, Zepto या Instamart का लिंक नहीं है। आप इसे प्रोडक्ट पेज पर देख सकते हैं।",
+}
+AND = {"en": " and ", "hinglish": " aur ", "hi": " और "}
+
+
+def _join(names, language):
+    sep = AND[language]
+    if not names:
+        return ""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + sep + names[-1]
+
+
+SHOP_NAME = re.compile(r"\b(?:blinkit|zepto|instamart|swiggy)\b", re.I)
+
+
+def _named_slug(question, index, project):
+    """The one product the visitor named in full. "Mini Swiss Roll Choco" beats "Choco Swiss Roll"."""
+    from app.rag.query import tokens
+
+    brand = tokens(project.name, project.aliases)
+    asked = tokens(question, project.aliases)
+    found = {
+        slug: name
+        for slug, row in index.products.items()
+        if (name := tokens(row["name"], project.aliases) - brand) and name <= asked
+    }
+    best = [s for s, n in found.items() if not any(n < m for m in found.values())]
+    return best[0] if len(best) == 1 else None
+
+
+def buy_product(question, index, project, language, conn, previous=None):
+    """ "Where can I buy Choco Swiss Roll": that product's own platform links, never a guess."""
+    from app import media
+
+    if project.scope != WINKIES or getattr(index, "scope", None) != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    if not (
+        BUY_Q.search(text)
+        or SHOP_NAME.search(text)
+        or (PLATFORM_Q.search(text) and ASK_WORD.search(text))
+    ):
+        return None
+    slug = _named_slug(question, index, project)
+    if slug is None:
+        # "isko kahan se kharidun" right after one product keeps that product.
+        kept = getattr(previous, "slugs", ()) if previous else ()
+        slug = kept[0] if len(kept) == 1 and kept[0] in index.products else None
+    if slug is None:
+        return None
+    lang = parse(question, project, language).language
+    product = index.products[slug]
+    links = media.load(conn, [slug]).get(slug, {}).get("links", [])
+    shops = _join([link["label"] for link in links], lang)
+    template = BUY_PRODUCT if links else NO_BUY_LINK
+    source = {"name": product["name"], "slug": slug}
+    return refused(lang, index.snapshot) | {
+        "status": "answered",
+        "answer": template[lang].format(name=product["name"], shops=shops),
+        "wording": "buy_links",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["name"],
+                "section_ids": [],
+                "selection": "buy_product",
+            }
+        ],
+    }
+
+
 HOME_COPY = {
     "en": "Here is the Winkies website.",
     "hinglish": "Ye raha Winkies ka website.",

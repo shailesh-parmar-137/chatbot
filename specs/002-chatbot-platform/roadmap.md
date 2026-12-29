@@ -21,6 +21,7 @@ The ten proposed work items used provisional numbers 016–025. Existing 016–0
 | 026 | **033 Polite conversation within Winkies** · [spec](../033-winkies-dialogue/spec.md) · [plan](../033-winkies-dialogue/plan.md) · [tasks](../033-winkies-dialogue/tasks.md) | 025, 027–029 | Rude and neutral requests use the same cited facts. Unrelated prompts stay within Winkies. |
 | 027 | **034 Nutrition and product follow-ups** · [spec](../034-product-nutrition/spec.md) · [plan](../034-product-nutrition/plan.md) · [tasks](../034-product-nutrition/tasks.md) | 027–029, 033 | Product, reviewed label and starting price retain one product identity. |
 | 028 | **035 Learned question routing** · [spec](../035-learned-routing/spec.md) · [plan](../035-learned-routing/plan.md) · [tasks](../035-learned-routing/tasks.md) | 025, 030, 033 | Unmatched Winkies questions reach one of four verified answer paths from reviewed examples. A new phrasing needs no code change or restart. |
+| 029 | **036 Product cards and shop links** · [spec](../036-product-cards/spec.md) · [plan](../036-product-cards/plan.md) · [tasks](../036-product-cards/tasks.md) | 027, 028, 034 | Each listed product shows picture, price, pack and only its own verified Blinkit, Zepto or Instamart buttons. |
 
 ## Kaam ka sequence
 

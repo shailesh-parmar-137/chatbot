@@ -157,6 +157,10 @@ Snapshot `781349ba-31fa-441c-b3f5-00a3c21966c2` mein 16 products aur 203 section
 
 `training/routes.tsv` mein 146 reviewed examples hain (catalog 28, where_to_buy 23, currency 15, website 15, none 65). Similarity 0.45 aur margin 0.05 par 35 held-out sawaalon mein se 29–31 sahi route hue. Extra probes mein 1 false positive mila. Woh sawaal pehle se category rules se answer hota hai. Model text kabhi dikhaya nahi jaata. Auto-approve aur approval screen abhi nahi hain.
 
+### [036 · Product cards and shop links](../036-product-cards/spec.md)
+
+Staging se 16 products ki picture aur shop links refresh hue: 16 pictures, 14 products ke kam se kam ek link (Blinkit, Zepto ya Swiggy Instamart). Dono Mini Swiss Roll ka koi link nahi hai, to unke card par button nahi aata. Links sirf product ke apne public metadata se aate hain aur platform ke apne domain par check hote hain. Browser me picture aur pop-up abhi nahi dekhe gaye.
+
 ## Intent retraining (22 December 2026)
 
 Real sawaalon mein product ka naam hota hai ("english tea cake kitne ka hai"), jabki purane examples sirf "iska / this" jaise the. Isliye price, pack aur browse sawaal "other" ban jaate the. Training ko 114 se 259 examples tak badhaya (generic bakery words, koi Winkies product ya business record nahi), aur dev 16, test 33 hue.

@@ -4,7 +4,7 @@ import argparse
 from dataclasses import replace
 from pathlib import Path
 
-from app import store
+from app import media, store
 from app.access import current_profile
 from app.connectors import Counts, connector_for
 from app.knowledge.ingestion import SyncFailure, refresh
@@ -46,6 +46,11 @@ def main(argv=None):
         "--history", action="store_true", help="Only list the last ten local runs."
     )
     parser.add_argument(
+        "--media",
+        action="store_true",
+        help="Only refresh product pictures and platform links. No embeddings are used.",
+    )
+    parser.add_argument(
         "--nutrition-review",
         type=Path,
         help="Per-100 g transcriptions bound to staging image hashes.",
@@ -55,6 +60,14 @@ def main(argv=None):
         project = current_profile(importer=True).project
         if args.history:
             history(project.scope)
+            return
+        if args.media:
+            items = media.refresh(project.scope)
+            linked = sum(1 for m in items.values() if m["links"])
+            pictured = sum(1 for m in items.values() if m["image"])
+            print(
+                f"Media {len(items)} products, {pictured} pictures, {linked} with links"
+            )
             return
         collect = connector_for(project)
         report = []
@@ -92,6 +105,13 @@ def main(argv=None):
             allowed_fields=project.allowed_fields,
         )
         print("Published", summary(counts))
+        try:
+            items = media.refresh(project.scope)
+            print(
+                f"Media {len(items)} products, {sum(1 for m in items.values() if m['links'])} with links"
+            )
+        except Exception:
+            print("Media not refreshed. Run: python -m app.sync --media")
         for line in report:
             print(line)
     except SyncFailure as exc:

@@ -175,6 +175,8 @@ Importer pehle approved Synnnc staging host se product list ke saare pages GET k
 
 **Nutrition labels** ke liye [review aur import format](specs/034-product-nutrition/plan.md) dekho. Chat PostgreSQL se reviewed per-100 g values padhti hai. Nayi ya badli hui image ko review karna padega. Ek hi chat mein `Winkies Tutti Frutti Slice Cake` → `isme nutritional kitne hai` → `iska price kya hai` try karo.
 
+**Product cards:** jahan products dikhte hain wahan picture, naam, starting price, pack aur us product ke Blinkit / Zepto / Instamart buttons aate hain. Data `python -m app.sync --media` se (ya normal sync ke baad apne aap) aata hai aur embeddings nahi lagte. Pehli baar `migrations/008_product_media.sql` lagani hoti hai. Steps: [specs/036-product-cards](specs/036-product-cards/plan.md).
+
 **Naye phrasing sikhane** ke liye [routing steps](specs/035-learned-routing/plan.md) dekho. Jo sawaal koi rule answer nahi karta, wo reviewed examples se chaar paths (catalog, where_to_buy, currency, website) mein se ek par jaata hai. `python -m app.route suggest` unanswered sawaal nikalta hai. Aap `ok` column bharke `python -m app.route apply` chalate ho. Code change ya restart nahi chahiye.
 
 Example report from a synthetic catalog

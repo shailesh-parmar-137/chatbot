@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from app import dialogue, route, store, tips
+from app import dialogue, media, route, store, tips
 from app.conversation import Context
 from app.database import session
 from app.privacy import action_only, data_change, secret_ask
@@ -14,6 +14,7 @@ from app.rag.answers import limit_list, refused, render, verify_citations
 from app.rag.categories import (
     LINK,
     all_products,
+    buy_product,
     category_answer,
     category_listing,
     currency_answer,
@@ -198,6 +199,8 @@ def _ask(
             if page is None:
                 page = website_link(question, index, project, language)
             if page is None:
+                page = buy_product(question, index, project, language, conn, previous)
+            if page is None:
                 page = where_to_buy(question, index, project, language)
             if page is None:
                 page = currency_answer(question, index, project, language)
@@ -330,6 +333,12 @@ def _ask(
         if result.get("status") == "answered":
             # Any long list, whichever path built it, stays short in a chat window.
             limit_list(result, result["language"])
+        if (
+            result.get("status") == "answered"
+            and isinstance(getattr(index, "products", None), dict)
+            and (shown := media.cards(result, index, project, conn))
+        ):
+            result["cards"] = shown
         if result.get("status") == "unavailable" and not result.get("sources"):
             result["tips"] = tips.make(question, index, project)
         return result
