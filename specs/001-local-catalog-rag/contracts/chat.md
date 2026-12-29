@@ -34,6 +34,8 @@ Budget lists cite each displayed starting price. Minimum comparison includes all
 
 An answered reply whose sources are all saved catalog products may include `cards`, at most four. A card has `slug` (one of the sources), `name`, optional `price` (with the currency, only when the project allows price), optional `pack`, optional `image` and `links`. `image` is an https picture on the approved staging storage host. Each link has `platform` (`blinkit`, `zepto` or `instamart`), `label` and an https `url` on that platform's own domain. The service checks both before saving and again before replying. Links are shown, never fetched. A product with no link has an empty `links` list. Replies about nutrition labels, missing data, pages, counts and the currency carry no cards. A question such as "where can I buy Choco Swiss Roll" returns `wording=buy_links` with that product's card. The text names the platforms and never contains a URL, so a client without card support still reads a complete answer. The widget shows the first line of a long list plus the cards, and keeps the full `answer` for copy and history.
 
+A catalog listing can add `more` with a short `label` and the exact `question` to send for the next four products. The widget shows one button and sends that question as an ordinary request.
+
 ### Catalog discovery and pricing
 
 An explicit list request returns `answered` with matching names and any approved pack labels, including when only one record matches. Only multi-product results offer selection tokens. An ambiguous price request returns `clarify` without an amount. For a product with no evidence for any requested field, `unavailable` can include field-specific messages and `missing_fields`. An unknown product has no field-level evidence.

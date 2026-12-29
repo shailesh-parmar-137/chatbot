@@ -12,6 +12,10 @@ When the chat shows products, each one appears as a card: picture, name, startin
 - A list shows its first line, up to four cards and the "…and N more not shown" line. The two Mini Swiss Rolls have no shop link today, so they show no buttons.
 - A picture that fails to load disappears. The widget re-checks every card, picture and link and falls back to the plain list when anything is wrong.
 
+## Long lists
+
+A catalog list shows four cards under the heading "Showing 1–4 of 16 Winkies products:", the website link, and a **Show next 4** button. The button asks for an exact A–Z range ("show products 5 to 8"), so the service needs no memory of what was shown. A range outside the catalog, or wider than four, is not answered. The last page has no button. Typing "give me more product" shows the first page again until the follow-up context is available.
+
 ## Chat window
 
 Closing the panel only hides it. The conversation and its product reference stay until a **New chat** button is used or the tab closes. A question still waiting for its answer is dropped on close. Nothing is stored beyond the tab.
