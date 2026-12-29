@@ -16,6 +16,7 @@ from app.rag.categories import (
     all_products,
     category_answer,
     category_listing,
+    currency_answer,
     product_count,
     products_link,
     website_link,
@@ -198,6 +199,8 @@ def _ask(
                 page = website_link(question, index, project, language)
             if page is None:
                 page = where_to_buy(question, index, project, language)
+            if page is None:
+                page = currency_answer(question, index, project, language)
             if page is None:
                 page = all_products(question, index, project, provider, language)
             if page is None and LINK.search(question):

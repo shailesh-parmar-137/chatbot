@@ -296,7 +296,21 @@ function sourceNote(result) {
   }
   for (const citation of result.citations) {
     const record = document.createElement('small');
-    record.textContent = citation.name + '\n' + citation.slug;
+    const target = citation.fields?.includes('name') ? siteUrl(citation) : null;
+    if (target) {
+      // The product's own page on the Winkies website, built from the checked slug only.
+      const link = document.createElement('a');
+      link.href = target.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = citation.name;
+      const slug = document.createElement('span');
+      slug.textContent = citation.slug;
+      record.appendChild(link);
+      record.appendChild(slug);
+    } else {
+      record.textContent = citation.name + '\n' + citation.slug;
+    }
     note.appendChild(record);
   }
   return note;
@@ -320,11 +334,8 @@ function categoryLink(result, text) {
     : result.page === 'home' ? text.viewPage : text.viewCategory) + ' ↗';
   return link;
 }
-function pageLink(result, text) {
-  if (result.wording === 'policy_list') return null;
-  if (result.page) return categoryLink(result, text);
-  if (!SITE || result.sources.length !== 1) return null;
-  const citation = result.citations[0];
+function siteUrl(citation) {
+  if (!SITE) return null;
   const slug = citation.slug;
   if (typeof slug !== 'string' || !SLUG.test(slug)) return null;
   const isProduct = citation.fields.includes('name');
@@ -332,7 +343,17 @@ function pageLink(result, text) {
     : isProduct ? '/products/' + slug : '/' + slug;
   let url;
   try { url = new URL(path, SITE); } catch { return null; }
-  if (url.origin !== new URL(SITE).origin) return null;
+  return url.origin === new URL(SITE).origin ? url : null;
+}
+function pageLink(result, text) {
+  if (result.wording === 'policy_list' || result.wording === 'currency') return null;
+  if (result.page) return categoryLink(result, text);
+  if (!SITE || result.sources.length !== 1) return null;
+  const citation = result.citations[0];
+  const slug = citation.slug;
+  const url = siteUrl(citation);
+  if (!url) return null;
+  const isProduct = citation.fields.includes('name');
   const link = document.createElement('a');
   link.className = 'sitelink';
   link.href = url.href;

@@ -42,7 +42,7 @@ test('embed without project ID creates no frame', () => {
   }});
 });
 
-function panel(respond, examples = []) {
+function panel(respond, examples = [], siteUrl = '') {
   function element() {
     return {
       children:[], hidden:false, classList:{remove(){}},focus(){this.focused=true;},
@@ -65,7 +65,7 @@ function panel(respond, examples = []) {
   const requests=[];
   const messages=[];
   script('panel.js',{
-    document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam'}},documentElement:{},
+    document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam',siteUrl}},documentElement:{},
       querySelector:key=>nodes[key],createElement:element,createElementNS:element,addEventListener(){}},
     location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
     fetch:async (url,opt)=>{
@@ -498,4 +498,21 @@ test('cancelling the product buttons under a list keeps the list, a clarify ques
   await ask.submit('Vanilla price');
   ask.last().children[0].children.at(-1).onclick();
   assert.equal(ask.last().textContent,'Selection cancelled.');
+});
+
+test('products named in the source note link to their own pages on the site only',async()=>{
+  const data=choices();
+  data.citations=data.citations.map(c=>({...c,fields:['name','price']}));
+  const ui=panel(()=>ok(data),[],'http://localhost:3001');
+  await ui.submit('Vanilla');
+  const note=ui.last().children.find(item=>item.children?.some(child=>child.children?.some?.(x=>x.href)));
+  const records=note.children.filter(item=>item.children?.some(child=>child.href));
+  const link=records[0].children[0];
+  assert.equal(link.href,'http://localhost:3001/products/a');
+  assert.equal(link.textContent,'Vanilla');
+  assert.equal(link.rel,'noopener noreferrer');
+  const plain=panel(()=>ok(data));
+  await plain.submit('Vanilla');
+  const flat=JSON.stringify(plain.last(), (k,v)=>k==='parent'?undefined:v);
+  assert.ok(!flat.includes('"href"'));
 });

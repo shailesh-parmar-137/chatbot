@@ -17,11 +17,19 @@ between beech range with their saath list most priciest costliest costly highest
 ab now instead alawa alava badle aur kuch other else another what about me
 anything everything something belows stuff
 under below within less than upto up to maximum max budget tak andar mere paas pas mujhe
+above over more greater at minimum min zyada jyada upar
 sirf rs inr rupees rupee rupay milega milenga milenge sakta hu get can have only options
 प्रोडक्ट प्रोडक्ट्स बीच साथ सहित कौन सा सबसे सस्ता सस्ती इनमें उसका उसकी एक होता मिलेगा तक अब दिखाओ रुपये में कम अंदर पास मेरे इसकी""".split()
 )
 MONEY = re.compile(r"(?<![\w.,+\-])([0-9]{1,7}(?:[.][0-9]{1,2})?)(?![\w.,])")
 SE_KAM = re.compile(r"\bse\s+(?:kam|sast[ai])\b|से कम")
+# "above 50", "at least 50", "50 se zyada": a lower limit on the price.
+FLOOR = re.compile(
+    r"\b(?:above|over|more than|greater than|at least|minimum|se\s+(?:zyada|jyada|upar|mehn?ga|mahanga))\b"
+    r"|से ज़्यादा|से ज्यादा|से ऊपर",
+    re.I,
+)
+FLOOR_OPEN = re.compile(r"\b(?:at least|minimum)\b", re.I)
 STRICT = re.compile(r"\b(?:under|below|less than|se kam|se sast[ai])\b|से कम", re.I)
 
 
@@ -124,12 +132,25 @@ NONE_IN_BUDGET = {
 }
 
 
+NONE_ABOVE = {
+    "en": "I couldn't find a product {word} {limit}. The highest starting price here is {highest}.",
+    "hinglish": "{limit} {word} ka koi product nahi mila. Sabse zyada starting price {highest} hai.",
+    "hi": "{limit} {word} का कोई प्रोडक्ट नहीं मिला। सबसे ज़्यादा शुरुआती कीमत {highest} है।",
+}
+FLOOR_WORD = {
+    "en": ("above", "at least"),
+    "hinglish": ("se upar", "ya usse zyada"),
+    "hi": ("से ऊपर", "या उससे ज़्यादा"),
+}
+
 HEADS = {
     "en": {
         "under": "Under {a} · {n} products:",
         "upto": "Up to {a} · {n} products:",
         "between": "Between {a} and {b} · {n} products:",
         "exact": "At {a} · {n} products:",
+        "above": "Above {a} · {n} products:",
+        "atleast": "At least {a} · {n} products:",
         "lowest": "Lowest price {a} · {n} products:",
         "highest": "Highest price {a} · {n} products:",
         "all": "Prices · {n} products:",
@@ -139,6 +160,8 @@ HEADS = {
         "upto": "{a} tak · {n} products:",
         "between": "{a} se {b} ke beech · {n} products:",
         "exact": "{a} wale · {n} products:",
+        "above": "{a} se zyada · {n} products:",
+        "atleast": "Kam se kam {a} · {n} products:",
         "lowest": "Sabse kam price {a} · {n} products:",
         "highest": "Sabse zyada price {a} · {n} products:",
         "all": "Prices · {n} products:",
@@ -148,6 +171,8 @@ HEADS = {
         "upto": "{a} तक · {n} प्रोडक्ट:",
         "between": "{a} से {b} के बीच · {n} प्रोडक्ट:",
         "exact": "{a} वाले · {n} प्रोडक्ट:",
+        "above": "{a} से ज़्यादा · {n} प्रोडक्ट:",
+        "atleast": "कम से कम {a} · {n} प्रोडक्ट:",
         "lowest": "सबसे कम कीमत {a} · {n} प्रोडक्ट:",
         "highest": "सबसे ज़्यादा कीमत {a} · {n} प्रोडक्ट:",
         "all": "कीमतें · {n} प्रोडक्ट:",
@@ -159,7 +184,9 @@ def money(value, currency):
     return f"{currency}{Decimal(value):g}"
 
 
-def retitle(result, language, n, currency, budget, bounds, exact, edge=None):
+def retitle(
+    result, language, n, currency, budget, bounds, exact, edge=None, floor=None
+):
     """Say what the list is (under ₹100, between two prices) instead of "Catalog matches"."""
     heads = HEADS[language if language in HEADS else "en"]
     if budget:
@@ -168,6 +195,8 @@ def retitle(result, language, n, currency, budget, bounds, exact, edge=None):
         key, a, b = "between", bounds[0], bounds[1]
     elif exact is not None:
         key, a, b = "exact", exact, None
+    elif floor is not None:
+        key, a, b = ("above" if floor[1] else "atleast"), floor[0], None
     elif edge is not None:
         key, a, b = edge[0], edge[1], None
     else:
@@ -175,6 +204,8 @@ def retitle(result, language, n, currency, budget, bounds, exact, edge=None):
     head = heads[key].format(
         a=money(a, currency), b=money(b, currency) if b is not None else "", n=n
     )
+    if n == 1:
+        head = head.replace(" products:", " product:")
     _, _, lines = result["answer"].partition("\n")
     if lines:
         result["answer"] = head + "\n" + lines
@@ -193,6 +224,7 @@ def compare(
     maximum=False,
     exact=None,
     bounds=None,
+    floor=None,
 ):
     if "price" not in project.allowed_fields or index.scope != project.scope:
         return refused(language, index.snapshot)
@@ -231,6 +263,23 @@ def compare(
         rows = [p for p in rows if Decimal(p["price"]) == exact]
     if bounds is not None:
         rows = [p for p in rows if bounds[0] <= Decimal(p["price"]) <= bounds[1]]
+    if floor is not None:
+        limit, strict = floor
+        rows = [
+            p
+            for p in rows
+            if (Decimal(p["price"]) > limit if strict else Decimal(p["price"]) >= limit)
+        ]
+        if not rows and in_range:
+            lang = language if language in NONE_ABOVE else "en"
+            return refused(language, index.snapshot) | {
+                "answer": NONE_ABOVE[lang].format(
+                    word=FLOOR_WORD[lang][0 if strict else 1],
+                    limit=money(limit, project.currency),
+                    highest=f"₹{max(Decimal(p['price']) for p in in_range):.2f}",
+                ),
+                "wording": "none_in_budget",
+            }
     rows.sort(key=lambda p: (Decimal(p["price"]), p["slug"]))
     if minimum and rows:
         edge = rows[-1] if maximum else rows[0]
@@ -241,13 +290,17 @@ def compare(
         return refused(language, index.snapshot)
     if "pack" not in project.allowed_fields:
         rows = [dict(p, pack="") for p in rows]
+    conditional = bool(budget or bounds or exact is not None or floor)
     matches = Matches(
-        language, rows, ("price",), "terms" if len(rows) == 1 else "browse"
+        language,
+        rows,
+        ("price",),
+        "terms" if len(rows) == 1 and not conditional else "browse",
     )
     result = render(matches, provider, index, project)
     if result["status"] == "answered":
         result["_budget"] = budget
-        if len(rows) > 1:
+        if len(rows) > 1 or conditional:
             edge = (
                 ("highest" if maximum else "lowest", rows[0]["price"])
                 if minimum
@@ -262,6 +315,7 @@ def compare(
                 bounds,
                 exact,
                 edge,
+                floor,
             )
     return result
 
@@ -285,11 +339,15 @@ def interpret(question, index, project, provider, language, model, previous, sel
     if span and RANGE_CONTEXT.search(raw):
         bounds = tuple(sorted(Decimal(span.group(i)) for i in (1, 2)))
         raw = RANGE.sub(" ", raw)
+    amounts = MONEY.findall(raw)
+    floor = bool(FLOOR.search(raw)) and len(amounts) == 1 and not UNDER.search(raw)
     if any(c in raw for c in "$€£%<>+-−") or re.search(
-        r"\d\s*[,/]\s*\d|\b(?:more than|at least|over|above)\b", raw
+        r"\d\s*[,/]\s*\d"
+        if floor
+        else r"\d\s*[,/]\s*\d|\b(?:more than|at least|over|above)\b",
+        raw,
     ):
         return None
-    amounts = MONEY.findall(raw)
     if len(amounts) > 1:
         return None
     terms = parse(MONEY.sub(" ", raw), project, language).terms
@@ -311,6 +369,8 @@ def interpret(question, index, project, provider, language, model, previous, sel
         intent = "cheapest"
     elif bounds:
         intent = "range"
+    elif floor and not bounds:
+        intent = "floor"
     elif PRICE_LIST.search(raw) and not amounts:
         intent = "pricelist"
     elif amounts and (
@@ -362,6 +422,21 @@ def interpret(question, index, project, provider, language, model, previous, sel
             None,
             selected=selected,
             bounds=bounds,
+        )
+        result["_budget"] = None
+        return result
+    if intent == "floor":
+        if "pack" in query.fields or project.currency != "₹":
+            return None
+        result = compare(
+            index,
+            project,
+            provider,
+            lang,
+            slugs,
+            None,
+            selected=selected,
+            floor=(Decimal(amounts[0]), not FLOOR_OPEN.search(raw)),
         )
         result["_budget"] = None
         return result

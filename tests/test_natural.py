@@ -864,3 +864,26 @@ def test_long_lists_are_cut_and_sources_still_match():
     assert len(result["sources"]) == len(result["citations"]) == LIST_LIMIT
     short = {"answer": "H\n• a", "sources": [{}], "citations": [{}]}
     assert limit_list(short, "en") == 0 and short["answer"] == "H\n• a"
+
+
+@pytest.mark.parametrize(
+    ("question", "head"),
+    [
+        ("give me above 50 product", "Above ₹50"),
+        ("cake above 100", "Above ₹100"),
+        ("at least 120 rupees", "At least ₹120"),
+        ("100 se zyada ka cake", "₹100 se zyada"),
+    ],
+)
+def test_lower_price_limit_lists_products_above_it(pilot, question, head):  # noqa: F811
+    result, _ = pilot.turn(question, "other", confidence=0.2)
+    assert result["status"] == "answered"
+    assert result["answer"].startswith(head)
+    first = result["answer"].split("\n")[1]
+    assert "₹" in first
+
+
+def test_lower_limit_with_nothing_above_says_so(pilot):  # noqa: F811
+    result, _ = pilot.turn("cake above 5000", "other", confidence=0.2)
+    assert result["status"] == "unavailable" and not result["sources"]
+    assert "above ₹5000" in result["answer"]

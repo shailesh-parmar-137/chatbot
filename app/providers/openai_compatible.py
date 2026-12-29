@@ -101,8 +101,11 @@ class OpenAICompatible(Ollama):
             data = response.json()
         except (httpx.HTTPError, ValueError, RecursionError) as error:
             self.last_error = self.last_error or type(error).__name__
+            # Only the kind of failure, never the question, so a busy reply can be explained.
+            print("provider unavailable:", self.last_error[:80], flush=True)
             raise ModelUnavailable from None
         if not isinstance(data, dict) or "error" in data:
+            print("provider unavailable: error body", flush=True)
             raise ModelUnavailable
         return data
 

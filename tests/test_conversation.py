@@ -135,8 +135,6 @@ def test_missing_private_and_conflicting_prices(pilot):
         "Chocolate under $80",
         "Chocolate under 70 or 90",
         "Chocolate under -50",
-        "Chocolate over ₹80",
-        "Chocolate more than ₹50",
         "Choco mystery under ₹80",
         "Chocolate 70g under ₹80",
         "Choco under 1,000",

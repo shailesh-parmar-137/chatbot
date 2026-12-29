@@ -192,5 +192,39 @@ def test_product_listing_only_takes_plain_list_requests():
         "show all cakes under 100",
         "list vanilla cakes",
         "listing price of Novo",
+        "vanilla flavour",
     ):
         assert all_products(question, index, project, None, "auto") is None
+
+
+def test_currency_question_is_answered_from_the_project_currency():
+    from app.rag.categories import currency_answer
+
+    index, project = _fake_index(), _project()
+    index.products = {"a": {"price": "30.00"}}
+    for question in (
+        "which currency",
+        "give me which currancy use in this winkies",
+        "winkies me kaunsi currency hai",
+    ):
+        out = currency_answer(question, index, project, "auto")
+        assert out and "₹" in out["answer"] and out["wording"] == "currency", question
+    assert currency_answer("currency of vanilla price", index, project, "auto") is None
+    assert currency_answer("cake under 100", index, project, "auto") is None
+
+
+def test_platform_question_gets_the_shops_the_website_names():
+    from app.rag.categories import where_to_buy
+
+    index, project = _fake_index(), _project()
+    for question in (
+        "In which platform winkies product is listed",
+        "which apps sell winkies",
+        "winkies kis app par milta hai",
+    ):
+        out = where_to_buy(question, index, project, "auto")
+        assert out and "Blinkit, Zepto, Instamart" in out["answer"], question
+    assert (
+        where_to_buy("which app is best for vanilla price", index, project, "auto")
+        is None
+    )

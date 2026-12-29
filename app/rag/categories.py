@@ -250,6 +250,10 @@ def product_count(question, index, project, language):
         "have",
         "are",
         "there",
+        "u",
+        "ur",
+        "we",
+        "got",
         "variant",
         "flavour",
         "flavor",
@@ -381,7 +385,17 @@ BUY_Q = re.compile(
     r"milega|milta|mil|kharid\w*|khareed\w*|lu|lun|loon|le)\b",
     re.I,
 )
+PLATFORM_Q = re.compile(
+    r"\b(?:platforms?|apps?|listed|sells?|sold|stores?|shops?|quick\s*commerce|online)\b",
+    re.I,
+)
+ASK_WORD = re.compile(
+    r"\b(?:which|what|where|kahan|kaha|kis|kise|konsa|konse|kaunsa|kaunse|kaun)\b", re.I
+)
 BUY_WORDS = {
+    "platform", "platforms", "app", "apps", "listed", "sell", "sells", "sold", "which", "what",
+    "kis", "konse", "kaunse", "konsa", "kaunsa", "pe", "par", "per", "on", "is", "are", "does",
+    "do", "store", "stores", "shop", "shops", "online", "commerce", "quick",
     "how", "where", "can", "to", "find", "buy", "get", "order", "purchase", "available",
     "kahan", "kaha", "kidhar", "kaise", "milega", "milta", "mil", "kharid", "kharidu",
     "kharidun", "khareed", "lu", "lun", "loon", "le", "sakta", "sakte", "skta", "hu", "hoon",
@@ -401,7 +415,7 @@ def where_to_buy(question, index, project, language):
     if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
         return None
     text = normalized(question).casefold()
-    if not BUY_Q.search(text):
+    if not (BUY_Q.search(text) or (PLATFORM_Q.search(text) and ASK_WORD.search(text))):
         return None
     query = parse(question, project, language)
     if query.fields or query.size or re.search(r"\d", text):
@@ -499,11 +513,12 @@ ALL_Q = re.compile(
     re.I,
 )
 ALL_NOUN = re.compile(
-    r"\b(?:products?|items?|cakes?|listing|listings|catalogu?e?|menu|range)\b|प्रोडक्ट",
+    r"\b(?:products?|items?|cakes?|listings?|catalogu?e?|menu|range|flavou?rs?|variants?|varieties|variety)\b|प्रोडक्ट",
     re.I,
 )
 WHOLE_NOUN = re.compile(
-    r"\b(?:products?|items?|listings?|catalogu?e?|menu)\b|प्रोडक्ट", re.I
+    r"\b(?:products?|items?|listings?|catalogu?e?|menu|flavou?rs?|variants?|varieties|variety)\b|प्रोडक्ट",
+    re.I,
 )
 ALL_SOME = {
     "en": "Winkies has {n} products. Here are {k}:",
@@ -528,9 +543,14 @@ def all_products(question, index, project, provider, language):
     if not ALL_NOUN.search(text) or not (ALL_Q.search(text) or WHOLE_NOUN.search(text)):
         return None
     query = parse(question, project, language)
-    if query.fields or query.size or re.search(r"\d", text):
+    # "product details" with no product named asks for the catalog too.
+    if (
+        query.fields not in ((), ("description",))
+        or query.size
+        or re.search(r"\d", text)
+    ):
         return None
-    rest = LINK.sub(" ", LISTING.sub(" ", ALL_Q.sub(" ", text)))
+    rest = LINK.sub(" ", LISTING.sub(" ", ALL_Q.sub(" ", ALL_NOUN.sub(" ", text))))
     if (
         set(re.findall(r"[a-z]+", rest))
         - POLITE
@@ -560,3 +580,63 @@ def all_products(question, index, project, provider, language):
     result["wording"] = "all_products"
     result["page"] = "products"
     return result
+
+
+CURRENCY_Q = re.compile(r"\bcurr?[ae]n[cs]y\b|\bcurrenc\w*|मुद्रा|करेंसी", re.I)
+CURRENCY_WORDS = {
+    "which", "what", "whats", "is", "are", "use", "used", "uses", "using", "in", "this", "that",
+    "of", "price", "prices", "pricing", "payment", "pay", "accepted", "kaunsi", "konsi", "kaun",
+    "ki", "ka", "ke", "hai", "hota", "hoti", "hain", "kya", "me", "mein", "winkies", "website",
+    "site", "currency", "give", "tell", "batao", "bataiye", "the", "a", "an",
+}  # fmt: skip
+CURRENCY_NAMES = {
+    "en": "Prices on Winkies are in Indian rupees ({symbol}).",
+    "hinglish": "Winkies par prices Indian rupees ({symbol}) mein hain.",
+    "hi": "विंकीज़ पर कीमतें भारतीय रुपये ({symbol}) में हैं।",
+}
+CURRENCY_OTHER = {
+    "en": "Prices on Winkies are shown in {symbol}.",
+    "hinglish": "Winkies par prices {symbol} mein dikhaye jaate hain.",
+    "hi": "विंकीज़ पर कीमतें {symbol} में दिखाई जाती हैं।",
+}
+
+
+def currency_answer(question, index, project, language):
+    """ "Which currency": the symbol the catalog prices are saved and shown in."""
+    if not callable(getattr(index, "sections", None)):
+        return None
+    if project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question).casefold()
+    if not CURRENCY_Q.search(text):
+        return None
+    query = parse(question, project, language)
+    if query.fields not in ((), ("price",)) or query.size or re.search(r"\d", text):
+        return None
+    if set(re.findall(r"[a-z]+", CURRENCY_Q.sub(" ", text))) - CURRENCY_WORDS - POLITE:
+        return None
+    if not any(p["price"] for p in index.products.values()):
+        return None
+    lang = query.language
+    copy = CURRENCY_NAMES if project.currency == "₹" else CURRENCY_OTHER
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": copy[lang].format(symbol=project.currency),
+        "wording": "currency",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["price"],
+                "section_ids": [],
+                "selection": "currency",
+            }
+        ],
+        "page": "products",
+    }
