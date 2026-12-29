@@ -44,7 +44,7 @@ th{background:#f0f1f7}
 <body>
 <nav>
 <a href="#idea">Bada idea</a><a href="#can">Kya jawab deta hai</a><a href="#flow">Sawaal ka safar</a><a href="#try">Try karo</a><a href="#data">Data kahan se</a>
-<a href="#ai">AI kya karta hai</a><a href="#safe">Safety</a><a href="#learn">Seekhna</a><a href="#docs">Docs kahan hain</a><a href="#proof">Proof</a><a href="#run">Chalana</a>
+<a href="#ai">AI kya karta hai</a><a href="#safe">Safety</a><a href="#learn">Seekhna</a><a href="#docs">Docs kahan hain</a><a href="#proof">Proof</a><a href="#run">Chalana</a><a href="#tree">Folder structure</a>
 </nav>
 <main>
 <h1>Winkies chatbot kaise kaam karta hai</h1>
@@ -69,6 +69,7 @@ th{background:#f0f1f7}
 <tr><td>Policies</td><td>"tell me about policy" (list), "privacy policy" (page)</td><td>Saved policy pages</td></tr>
 <tr><td>Owner aur kab se</td><td>"who owns winkies", "winkies kitne saal se hai"</td><td>Owner: ek line. Age: About Us ki saari tareekhein jaisi likhi hain (1998, 2000, 2016)</td></tr>
 <tr><td>Contact aur kahan milega</td><td>"contact number", "where can I buy"</td><td>Contact page, Blinkit/Zepto/Instamart line</td></tr>
+<tr><td>Alag tarah se poocha gaya sawaal</td><td>"what products you guys have", "are prices in USD", "share your web page link"</td><td>Learned router: sahi path chunta hai, jawab saved data se</td></tr>
 <tr><td>Jo data mein nahi</td><td>reviews, ratings, best seller, ingredients, shelf-life</td><td>Saaf "mere paas ye data nahi hai"</td></tr>
 <tr><td>Bot ke bas ke bahar</td><td>order, discount, "delete the database", "admin password"</td><td>Alag polite jawab (sirf padh sakta hoon / private details share nahi)</td></tr>
 <tr><td>Gaali, shikayat, adhoora sawaal</td><td>"chutiya", "product bekar hai", "tell me something"</td><td>Polite jawab. Product ka naam ho to uski details offer karta hai</td></tr>
@@ -122,6 +123,12 @@ th{background:#f0f1f7}
 <li><code>python -m app.learn suggest</code> unke liye label guess karke <code>storage/review/candidates.tsv</code> banata hai <span class="small">(<code>app/learn.py</code>)</span>.</li>
 <li>Insaan sahi rows approve karta hai (<code>ok</code> column).</li>
 <li><code>python -m app.learn apply</code> rows <code>training/intents.tsv</code> mein jodta hai, classifier retrain karta hai, aur sirf tab promote karta hai jab dev/test score kharab na ho.</li></ol>
+<h3>Naye phrasing ke liye router (code change nahi, restart nahi)</h3>
+<div class="card"><ol>
+<li>Unanswered sawaal review log mein aate hain. <code>python -m app.route suggest</code> unme se wahi rakhta hai jo abhi ke code se bhi answer nahi hote, aur label guess likhta hai <span class="small">(<code>storage/review/route-candidates.tsv</code>)</span>.</li>
+<li>Insaan <code>ok</code> column bharta hai: <code>y</code> (guess sahi) ya sahi label <code>catalog / where_to_buy / currency / website / none</code>. Khali row chhod di jaati hai.</li>
+<li><code>python -m app.route apply</code> sirf approved rows <code>training/routes.tsv</code> mein jodta hai, naye phrases hi embed karta hai, aur fail ho to file wapas restore karta hai.</li></ol>
+<span class="small">Bot khud kuch add nahi karta. Abhi nahi bana: auto-approve, widget/admin mein approval screen, baaki rules ko routes banana. Spec: <code>specs/035-learned-routing/</code>.</span></div>
 <b>Rule:</b> chats se sirf "sawaal kis type ka tha" seekha jaata hai, <b>kabhi koi fact nahi</b>. Isliye galat info dene wala customer bot ko galat facts nahi sikha sakta.</div>
 
 <h2 id="docs">8. Docs kahan hain (kis file mein kya)</h2>
@@ -133,9 +140,10 @@ th{background:#f0f1f7}
 <tr><td>Purani guide aur flow diagram (21 Dec tak ki, Ollama-era)</td><td><code>docs/chatbot-guide.html</code>, <code>docs/rag-flow.png</code></td></tr>
 <tr><td>Env settings ka template (common / search / chat blocks)</td><td><code>.env.example</code> (asli keys sirf <code>.env</code> mein, git se bahar)</td></tr>
 <tr><td>Chat API ka contract (fields, wording, status)</td><td><code>specs/001-local-catalog-rag/contracts/chat.md</code></td></tr>
-<tr><td>Har phase ka spec/plan/tasks (30+ folders)</td><td><code>specs/0NN-*/spec.md, plan.md, tasks.md</code></td></tr>
+<tr><td>Har phase ka spec/plan/tasks (35 folders)</td><td><code>specs/0NN-*/spec.md, plan.md, tasks.md</code></td></tr>
 <tr><td>Project ke rules</td><td><code>.specify/memory/constitution.md</code></td></tr>
 <tr><td>Intent training data</td><td><code>training/intents.tsv</code></td></tr>
+<tr><td>Router ke examples (4 paths + none)</td><td><code>training/routes.tsv</code> aur spec <code>specs/035-learned-routing/</code></td></tr>
 </table>
 
 <h2 id="proof">9. Proof: ye sab sach hai</h2>
@@ -166,6 +174,47 @@ python -m app.train_intent --test
 pkill -f "uvicorn app.main:app --host 127.0.0.1 --port 8010"   # band karo</pre>
 <div class="card"><b>Live plan:</b> website Vercel par, chatbot Coolify par (Docker + Postgres pgvector + HTTPS), online provider. Abhi sab local hai. Steps <code>docs/staging-deploy.md</code> mein hain. Live se pehle: <code>CHATBOT_STAGE_LABEL=</code> khali, Google billing on, aur <code>chatOrigin</code> (<code>winkies-customer/components/CatalogChat/index.js</code>) ko env se lena.</div>
 <p class="small">Mujhe jo cheezein abhi data mein nahi mili (client ko batani hain): shipping/refund pages khali, ingredients aur shelf-life nahi, About Us par "Since 1998" aur bot ka "2016" alag.</p>
+
+<h2 id="tree">11. Folder structure</h2>
+<p>Teen alag projects hain. Main sirf <code>rag-chatbot/</code> mein kaam karta hoon.</p>
+<pre>Winkies/
+├── rag-chatbot/            Python FastAPI chatbot (port 8010)
+│   ├── app/
+│   │   ├── main.py         API, origin/host checks, /v1/chat
+│   │   ├── chat.py         _ask(): sawaal ka poora safar
+│   │   ├── dialogue.py     greeting, gaali, off-topic, polite replies
+│   │   ├── privacy.py      private / action requests roko
+│   │   ├── intent.py       classifier (price, cheapest, pack...)
+│   │   ├── route.py        learned router (4 paths) + check/build/suggest/apply
+│   │   ├── tips.py         "nahi mila" par suggestion buttons
+│   │   ├── review.py       unanswered sawaal ka log
+│   │   ├── learn.py        intent labels ka learning loop
+│   │   ├── share.py        demo ke liye allowed https origins
+│   │   ├── sync.py         staging API se data (sirf GET)
+│   │   ├── rag/            retrieval, shopping, categories, nutrition,
+│   │   │                   compare, site, opensite, answers (jawab banane wale)
+│   │   ├── providers/      openai_compatible.py (Gemini), ollama.py
+│   │   └── connectors/     synnnc.py (products), pages.py (site pages)
+│   ├── widget/             panel.js, style.css, widget.js (chat UI)
+│   ├── training/           intents.tsv, routes.tsv
+│   ├── projects/           winkies.toml (project config)
+│   ├── specs/              001-035 (spec.md, plan.md, tasks.md)
+│   ├── tests/              Python tests + widget.test.mjs
+│   ├── docs/               how-it-works.html, staging-deploy.md
+│   ├── scripts/            start.sh, local-postgres.sh
+│   ├── migrations/         database schema
+│   └── storage/            local only: postgres18, intent-v1.json,
+│                           route-v1.json, review/ (git mein nahi)
+├── winkies-customer/       Next.js customer site (port 3001), alag git repo
+└── winkies-admin/          Vite admin panel (port 5173)</pre>
+<table>
+<tr><th>Kya badalna hai</th><th>Kahan jaana hai</th></tr>
+<tr><td>Naya phrasing sikhana</td><td><code>python -m app.route suggest</code> → <code>apply</code> (<code>training/routes.tsv</code>)</td></tr>
+<tr><td>Jawab ka text / header</td><td><code>app/rag/answers.py</code>, <code>app/rag/categories.py</code>, <code>app/rag/shopping.py</code></td></tr>
+<tr><td>Chat window ka look aur buttons</td><td><code>widget/panel.js</code>, <code>widget/style.css</code></td></tr>
+<tr><td>Keys, model, allowed origins</td><td><code>.env</code> (git se bahar), template <code>.env.example</code></td></tr>
+<tr><td>Naya feature likhna</td><td>pehle <code>specs/0NN-*/</code>, phir code, phir tests</td></tr>
+</table>
 </main>
 <script>
 const STEPS=[
@@ -176,6 +225,7 @@ const STEPS=[
 ["Search (retrieval)","app/rag/retrieval.py","Naam/pack filter + vector search. Embedding fail ho to naam ka lexical match."],
 ["Site pages","app/rag/site.py, opensite.py","FAQ, policies ki list, campaigns ki list, About Us (kab se, owner). Sirf published page ka text, jaisa likha hai. Page ke naam ke typos aur plurals theek hote hain."],
 ["Intent classifier","app/rag/shopping.py, app/intent.py","'sabse sasta', '50 se kam', 'uska weight?' jaise follow-ups. Classifier sirf label deta hai, products aur amounts code check karta hai."],
+["Learned router","app/route.py, training/routes.tsv","Jab koi rule jawab na de, sawaal ka embedding 146 reviewed examples se match hota hai. Similarity 0.45 aur margin 0.05 se upar ho tabhi chaar paths mein se ek chalta hai: <code>catalog</code> (saare products), <code>where_to_buy</code>, <code>currency</code>, <code>website</code>. Jawab wahi verified builder banata hai, router sirf raasta chunta hai. Pakka match na ho to purana 'pata nahi' jawab aur suggestion buttons."],
 ["Wording","app/rag/answers.py","Price/pack saved fields se. Chat model ki wording tabhi dikhti hai jab code verify kare."],
 ["Source dobara verify","app/rag/answers.py","Source, snapshot, permission aur synced date check. Mismatch ho to jawab nahi, 'verify nahi hua'."],
 ["Widget mein dikhana","widget/panel.js","Jawab, source date, 'Product dekho' link, copy button, tab mein chat history."]];

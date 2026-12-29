@@ -1,0 +1,39 @@
+﻿#,Area,Item,Kyun zaroori,Kaun karega,Client approval chahiye?,Client se kya chahiye,Priority,Status
+1,Client data,Shipping policy page khali,Bot shipping/delivery par jawab nahi de sakta,Client,Haan,Page ka text publish karna,High,Pending
+2,Client data,Refund/return policy page khali,Refund sawaal par jawab nahi,Client,Haan,Page ka text publish karna,High,Pending
+3,Client data,Ingredients data nahi,Bot 'ingredients' par 'data nahi' bolta hai,Client,Haan,Product-wise ingredients list (staging API ya review file),High,Pending
+4,Client data,Shelf-life / expiry data nahi,Bot shelf-life nahi bata pata,Client,Haan,Product-wise shelf-life,Medium,Pending
+5,Client data,Veg/vegan/allergen info nahi,Dietary sawaal par jawab nahi,Client,Haan,Confirmed dietary + allergen info,Medium,Pending
+6,Client data,About Us date conflict: 1998 / 2000 / 2016,"Bot teeno dikhata hai, ek pakka nahi",Client,Haan,Sahi date batana ya page theek karna,Medium,Pending
+7,Client data,Owner ka koi person name nahi,'who owns winkies' par sirf company (DBPL),Client,Haan,Kya naam dikhana allowed hai,Low,Pending
+8,Client data,Staging related-products price mismatch,Related list me price alag dikhta hai,Backend (client team),Haan,Backend fix,Medium,Pending (backend)
+9,Client data,Nutrition labels: Tutti Frutti aur Strawberry Swiss Roll ki image same,Pack match confirm nahi,Client,Haan,Sahi label image,Medium,Pending
+10,Client data,Chocoluv Choco Vanilla Layer: saturated fat > total fat,Value skip ki gayi,Client,Haan,Label dobara check,Low,Pending
+11,Client approval,Bot ke polite/complaint reply ka wording,Brand tone aur 'koi promise nahi' rule,Client,Haan,Wording review aur ok,High,Pending
+12,Client approval,Live pe chatbot dikhana (winkies-customer par),Company GitLab repo (Niraj) me change jayega,Niraj / client,Haan,Merge aur deploy approval,High,Pending
+13,Client approval,Live data/API access,"Abhi sirf staging, live ko kuch nahi chhuna",Client,Haan,Written ok kab live data use hoga,High,Blocked
+14,Client approval,Tunnel rewrites / chat origin ka code site me,"Unconditional hai, env flag ke peeche rakhna",Niraj,Haan,Review ya ok,High,Pending
+15,Client approval,Provider (Gemini) aur data bhejne ki ijazat,Sawaal Google ko jaate hain,Client,Haan,Privacy ok,Medium,Pending
+16,Router/learning,25 candidates review (ok column),Bot ko naye phrasing sikhane ke liye,Aap,Nahi,-,Medium,Pending
+17,Router/learning,Auto-approve rule,Har baar manual approve nahi karna,Dev,Nahi (rule design par haan),Rule kitna strict ho,Low,Not built
+18,Router/learning,Approval screen (widget/admin),Abhi sirf TSV file se,Dev,Nahi,-,Medium,Not built
+19,Router/learning,Baaki regex handlers ko routes me badalna,"product_count, age/launch abhi hard-coded",Dev,Nahi,-,Low,Not built
+20,Router/learning,'can i find it on amazon' jaise sawaal,Abhi unanswered,Dev,Nahi,-,Low,Teachable
+21,Chat fixes,Bare 'cake'/'vanilla' par 'Catalog matches' header,Header theek nahi,Dev,Nahi,-,Medium,Pending
+22,Chat fixes,'under 30' bina unit,Handle nahi hota,Dev,Nahi,-,Medium,Pending
+23,Chat fixes,Button dabane par poori line user bubble me aati hai,Sirf product naam dikhna chahiye,Dev,Nahi,-,Low,Pending
+24,Chat fixes,Dollar conversion note ('price in dollars'),"Ab currency ₹ batata hai, convert nahi",Dev,Haan (rate ka source),Kya conversion dikhana hai,Low,Idea
+25,Chat fixes,Adhoora sawaal 'kitne hain' ka polite reply,Abhi clarify nahi,Dev,Nahi,-,Low,Pending
+26,Live prep,CHATBOT_STAGE_LABEL khali karna,Live par 'Staging' label nahi dikhna chahiye,Dev,Nahi,-,High,Before live
+27,Live prep,Google billing on + paid key,"Free tier: 100 RPM / 1000 RPD, 'busy' errors",Aap/Client,Haan (kharcha),Billing owner aur budget,High,Pending
+28,Live prep,Chat aur embedding ke alag API keys,Rate limit alag rahe,Dev,Nahi,-,Medium,Pending
+29,Live prep,chatOrigin env se lena (index.js),Hard-coded origin live par nahi chalega,Niraj/Dev,Haan (site code),Site repo change ok,High,Pending
+30,Live prep,Hosting: Coolify (Docker + Postgres pgvector + HTTPS),"Abhi sab local, reboot ke baad band",Dev/DevOps,Haan (server/domain),Server aur domain,High,Pending
+31,Live prep,Git push (origin main) + commits,"Local 2 commits aage, baaki uncommitted",Aap,Nahi,-,High,Pending
+32,SaaS,Phase A: doosre project par generic test,Winkies-only assumptions nikalna,Dev,Nahi,-,Medium,Not started
+33,SaaS,Phase B: origins/host config me (hardcode hatana),CHATBOT_SHARE_ORIGINS aur 8010 hardcoded,Dev,Nahi,-,Medium,Not started
+34,SaaS,Phase C: generic data connector,Abhi sirf Synnnc staging API,Dev,Nahi,-,Medium,Not started
+35,SaaS,Phase D: public key + rate limit,Har customer ki alag key,Dev,Nahi,-,Medium,Not started
+36,SaaS,Phase E: admin panel (winkies-admin),"Review, approve, analytics",Dev,Nahi (UI par haan),Screens ka ok,Medium,Not started
+37,SaaS,Phase F: hosting + monitoring,Multi-tenant deploy,Dev/DevOps,Haan,Budget,Low,Not started
+38,SaaS,Phase G: billing,Plans aur payment,Business,Haan,Pricing decision,Low,Not started

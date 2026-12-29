@@ -24,12 +24,14 @@ LIMIT = 5000
 MAX_CHARS = 200
 # Data gaps and capability limits are expected. "no_answer" is the one to investigate.
 KINDS = {
+    "routed": "Router ne seekha hua handler chuna. Sahi ho to route suggest/apply se pakka karo",
     "no_answer": "Kuch nahi mila. Classifier, wording ya data check karo",
     "clarify": "Product ambiguous tha. Naam ya family theek karo",
     "unknown": "Catalog/pages mein jaankari nahi hai",
     "missing_ingredients": "Ingredient/allergen data nahi hai",
     "missing_shelf_life": "Expiry/shelf-life data nahi hai",
     "unsupported": "Sales/popularity data nahi hai",
+    "health": "Healthy/diet sawaal, bot claim nahi karta",
     "action": "Order, offer ya contact maanga gaya",
     "readonly": "Data badalne/delete karne ko kaha gaya",
     "private": "Admin/login/secret details maangi gayi",
@@ -49,6 +51,8 @@ def enabled():
 
 def kind(result):
     status, wording = result.get("status"), result.get("wording")
+    if result.get("routed") and status == "answered":
+        return "routed"
     if status == "clarify":
         return "clarify"
     if status == "conflict":
@@ -80,6 +84,8 @@ def record(project_id, question, result):
             "missing": result.get("missing_fields") or [],
             "question": text,
         }
+        if result.get("routed"):
+            line["route"] = result["routed"]
         target = path()
         target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with target.open("a", encoding="utf-8") as f:

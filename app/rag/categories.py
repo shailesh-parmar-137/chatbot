@@ -409,19 +409,21 @@ SOLD_COPY = {
 }
 
 
-def where_to_buy(question, index, project, language):
+def where_to_buy(question, index, project, language, force=False):
     """ "How can I find / where to buy": the Products page plus the shops the website names."""
     sections = getattr(index, "sections", None)
     if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
         return None
     text = normalized(question).casefold()
-    if not (BUY_Q.search(text) or (PLATFORM_Q.search(text) and ASK_WORD.search(text))):
+    if not force and not (
+        BUY_Q.search(text) or (PLATFORM_Q.search(text) and ASK_WORD.search(text))
+    ):
         return None
     query = parse(question, project, language)
     if query.fields or query.size or re.search(r"\d", text):
         return None
     words = set(re.findall(r"[a-z]+", LISTING.sub(" ", text)))
-    if words - BUY_WORDS - POLITE:
+    if not force and words - BUY_WORDS - POLITE:
         return None
     shops = next(
         (
@@ -464,24 +466,25 @@ HOME_COPY = {
 }
 
 
-def website_link(question, index, project, language):
+def website_link(question, index, project, language, force=False):
     """ "Winkies website link": the home page, when nothing else is asked."""
     if not callable(getattr(index, "sections", None)):
         return None
     if project.scope != WINKIES or index.scope != WINKIES:
         return None
     text = normalized(question).casefold()
-    if not LINK.search(text):
+    if not force and not LINK.search(text):
         return None
     query = parse(question, project, language)
     if query.fields or query.size or re.search(r"\d", text):
         return None
     rest = LINK.sub(" ", LISTING.sub(" ", text))
-    if (
-        set(re.findall(r"[a-z]+", rest))
-        - POLITE
-        - {"home", "homepage", "main", "official"}
-    ):
+    if not force and set(re.findall(r"[a-z]+", rest)) - POLITE - {
+        "home",
+        "homepage",
+        "main",
+        "official",
+    }:
         return None
     lang = query.language
     result = refused(lang, index.snapshot)
@@ -521,9 +524,9 @@ WHOLE_NOUN = re.compile(
     re.I,
 )
 ALL_SOME = {
-    "en": "Winkies has {n} products. Here are {k}:",
-    "hinglish": "Winkies ke {n} products hain. Ye rahe {k}:",
-    "hi": "विंकीज़ के {n} प्रोडक्ट हैं। ये रहे {k}:",
+    "en": "Winkies has {n} products. Here are the first {k}:",
+    "hinglish": "Winkies ke {n} products hain. Pehle {k} ye hain:",
+    "hi": "विंकीज़ के {n} प्रोडक्ट हैं। पहले {k} ये हैं:",
 }
 ALL_COPY = {
     "en": "All {n} Winkies products:",
@@ -532,7 +535,7 @@ ALL_COPY = {
 }
 
 
-def all_products(question, index, project, provider, language):
+def all_products(question, index, project, provider, language, force=False):
     """ "Product listing" or "show all products": every product with price and pack, and the page."""
     if not callable(getattr(index, "sections", None)):
         return None
@@ -540,7 +543,9 @@ def all_products(question, index, project, provider, language):
         return None
     text = normalized(question).casefold()
     # "give me product" names the whole catalog too; a bare "cake" does not.
-    if not ALL_NOUN.search(text) or not (ALL_Q.search(text) or WHOLE_NOUN.search(text)):
+    if not force and (
+        not ALL_NOUN.search(text) or not (ALL_Q.search(text) or WHOLE_NOUN.search(text))
+    ):
         return None
     query = parse(question, project, language)
     # "product details" with no product named asks for the catalog too.
@@ -551,7 +556,7 @@ def all_products(question, index, project, provider, language):
     ):
         return None
     rest = LINK.sub(" ", LISTING.sub(" ", ALL_Q.sub(" ", ALL_NOUN.sub(" ", text))))
-    if (
+    if not force and (
         set(re.findall(r"[a-z]+", rest))
         - POLITE
         - {"cake", "cakes", "item", "items", "me"}
@@ -601,19 +606,20 @@ CURRENCY_OTHER = {
 }
 
 
-def currency_answer(question, index, project, language):
+def currency_answer(question, index, project, language, force=False):
     """ "Which currency": the symbol the catalog prices are saved and shown in."""
     if not callable(getattr(index, "sections", None)):
         return None
     if project.scope != WINKIES or index.scope != WINKIES:
         return None
     text = normalized(question).casefold()
-    if not CURRENCY_Q.search(text):
+    if not force and not CURRENCY_Q.search(text):
         return None
     query = parse(question, project, language)
     if query.fields not in ((), ("price",)) or query.size or re.search(r"\d", text):
         return None
-    if set(re.findall(r"[a-z]+", CURRENCY_Q.sub(" ", text))) - CURRENCY_WORDS - POLITE:
+    leftover = set(re.findall(r"[a-z]+", CURRENCY_Q.sub(" ", text)))
+    if not force and leftover - CURRENCY_WORDS - POLITE:
         return None
     if not any(p["price"] for p in index.products.values()):
         return None

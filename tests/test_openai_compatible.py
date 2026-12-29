@@ -142,6 +142,7 @@ def test_embeddings_are_batched_ordered_and_checked(monkeypatch):
         return httpx.Response(200, json={"data": rows[::-1]})
 
     texts = ["a" * (n + 1) for n in range(70)]
+    monkeypatch.setenv("CHATBOT_EMBED_PER_MINUTE", "0")
     vectors = provider(handler, monkeypatch).embed(texts)
     assert calls == [64, 6]
     assert [v[0] for v in vectors] == [float(len(t)) for t in texts]
@@ -360,3 +361,38 @@ def test_case_spacing_and_trailing_punctuation_share_one_cache_entry(monkeypatch
     made.embed(["tea cake price"])
     made.embed(["tea cake price!"])
     assert len(calls) == 1
+
+
+def test_bulk_embedding_paces_itself_but_live_questions_do_not(monkeypatch):
+    import time
+
+    from app.providers import openai_compatible as oc
+
+    clock = [1000.0]
+    sleeps = []
+
+    def sleep(seconds):
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(time, "sleep", sleep)
+    monkeypatch.setattr(time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(oc, "_sent", oc.deque())
+    monkeypatch.setenv("CHATBOT_EMBED_PER_MINUTE", "64")
+
+    class Provider(oc.OpenAICompatible):
+        def __init__(self, patient):
+            self.patient = patient
+            self.model = "m"
+
+        def _post(self, path, body, retries=0, spikes=2, embedding=False):
+            return {"data": [{"embedding": [0.0]} for _ in body["input"]]}
+
+    Provider(True)._embed_remote(["x"] * 16)
+    Provider(True)._embed_remote(["x"] * 16)
+    assert sleeps == []  # 32 of 64 per minute
+    Provider(True)._embed_remote(["x"] * 48)
+    assert sleeps and sum(sleeps) >= 59  # waited for the window to clear
+    sleeps.clear()
+    Provider(False)._embed_remote(["x"] * 200)
+    assert sleeps == []

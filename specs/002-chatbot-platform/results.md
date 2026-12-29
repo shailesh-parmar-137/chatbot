@@ -153,6 +153,10 @@ Snapshot `781349ba-31fa-441c-b3f5-00a3c21966c2` mein 16 products aur 203 section
 - Chocoluv Choco Vanilla Layer Cake mein saturated fat ki printed value total fat se zyada thi. Woh saturated fat entry skip ki. Rich Butter Fruit Cake ke percentage limits ko exact gram values mein convert nahi kiya.
 - Customer site par mobile Chrome mein product → nutrition → price → unsupported portion → weight sequence pass hua. Starting price ₹60.00 aur pack 130GM usi product se aaye. 430 Python tests, 23 widget tests aur standalone browser checks pass hue.
 
+### [035 · Learned question routing](../035-learned-routing/spec.md)
+
+`training/routes.tsv` mein 146 reviewed examples hain (catalog 28, where_to_buy 23, currency 15, website 15, none 65). Similarity 0.45 aur margin 0.05 par 35 held-out sawaalon mein se 29–31 sahi route hue. Extra probes mein 1 false positive mila. Woh sawaal pehle se category rules se answer hota hai. Model text kabhi dikhaya nahi jaata. Auto-approve aur approval screen abhi nahi hain.
+
 ## Intent retraining (22 December 2026)
 
 Real sawaalon mein product ka naam hota hai ("english tea cake kitne ka hai"), jabki purane examples sirf "iska / this" jaise the. Isliye price, pack aur browse sawaal "other" ban jaate the. Training ko 114 se 259 examples tak badhaya (generic bakery words, koi Winkies product ya business record nahi), aur dev 16, test 33 hue.

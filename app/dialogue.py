@@ -61,6 +61,14 @@ UNSUPPORTED = re.compile(
     r"|सबसे ज़्यादा बिकने|सबसे ज्यादा बिकने|सबसे लोकप्रिय",
     re.I,
 )
+# Health, diet and medical suitability are claims the saved data cannot support.
+HEALTH = re.compile(
+    r"\b(?:healthy|unhealthy|healthier|health(?:y)? benefits?|good for (?:health|me|you|kids|children|diabet\w*)"
+    r"|bad for (?:health|me|you|kids|children)|diet(?:ary)? friendly|diabet\w*|weight loss|junk|"
+    r"sehat\w*|sehatmand|hel[td]hi|tandurust)\b"
+    r"|सेहत|हेल्दी|स्वास्थ्य|डायबिटी",
+    re.I,
+)
 SOCIAL = {
     "thanks": rf"(?:{THANKS}|great|awesome|perfect|nice|ok(?:ay)?|th[ehi]+k hai|sahi hai|बहुत बढ़िया)(?: (?:bhai|winkies|yaar|bot))?",
     "welcome": rf"(?:{SALUTATION})(?: (?:winkies|bhai|bot))?",
@@ -121,6 +129,11 @@ COPY = {
         "en": 'I don\'t have sales, popularity or rating data, so I can\'t say which is best. I can show products, prices and pack sizes, for example "Show Swiss rolls" or "cheapest cake".',
         "hinglish": 'Mere paas sales, popularity ya rating ka data nahi hai, isliye best nahi bata sakta. Main products, prices aur pack sizes dikha sakta hoon, jaise "Show Swiss rolls" ya "sabse sasta cake".',
         "hi": 'मेरे पास बिक्री, लोकप्रियता या रेटिंग का डेटा नहीं है, इसलिए बेस्ट नहीं बता सकता। मैं प्रोडक्ट, कीमत और पैक साइज़ दिखा सकता हूँ, जैसे "Show Swiss rolls" या "सबसे सस्ता केक".',
+    },
+    "health": {
+        "en": "I can't say whether a product is healthy or suitable for a diet. I can show the nutrition label (per 100 g) for any Winkies product. Which one would you like?",
+        "hinglish": "Main nahi bata sakta ki koi product healthy hai ya kisi diet ke liye theek hai. Main kisi bhi Winkies product ka nutrition label (per 100 g) dikha sakta hoon. Kaun sa dekhna hai?",
+        "hi": "मैं यह नहीं बता सकता कि कोई प्रोडक्ट हेल्दी है या किसी डाइट के लिए ठीक है। मैं किसी भी Winkies प्रोडक्ट का न्यूट्रिशन लेबल (प्रति 100 ग्राम) दिखा सकता हूँ। कौन सा देखना है?",
     },
     "busy": {
         "en": "The assistant is a little busy right now. Please ask again in a minute.",
@@ -229,6 +242,8 @@ def prepare(question, project, language):
         return text, lang, "scope"
     if UNSUPPORTED.search(text):
         return text, lang, "unsupported"
+    if HEALTH.search(text):
+        return text, lang, "health"
     original = phrase(text)
     complaint = False
     while text:

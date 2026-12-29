@@ -20,6 +20,7 @@ The ten proposed work items used provisional numbers 016–025. Existing 016–0
 | 025 | **032 Reusable storefront integration** · [spec](../032-integration-contract/spec.md) · [plan](../032-integration-contract/plan.md) · [tasks](../032-integration-contract/tasks.md) | 011, 022, 027 and 028 | Single accessible launcher, working chat and citations on both permitted hosts. |
 | 026 | **033 Polite conversation within Winkies** · [spec](../033-winkies-dialogue/spec.md) · [plan](../033-winkies-dialogue/plan.md) · [tasks](../033-winkies-dialogue/tasks.md) | 025, 027–029 | Rude and neutral requests use the same cited facts. Unrelated prompts stay within Winkies. |
 | 027 | **034 Nutrition and product follow-ups** · [spec](../034-product-nutrition/spec.md) · [plan](../034-product-nutrition/plan.md) · [tasks](../034-product-nutrition/tasks.md) | 027–029, 033 | Product, reviewed label and starting price retain one product identity. |
+| 028 | **035 Learned question routing** · [spec](../035-learned-routing/spec.md) · [plan](../035-learned-routing/plan.md) · [tasks](../035-learned-routing/tasks.md) | 025, 030, 033 | Unmatched Winkies questions reach one of four verified answer paths from reviewed examples. A new phrasing needs no code change or restart. |
 
 ## Kaam ka sequence
 

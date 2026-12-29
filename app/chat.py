@@ -3,7 +3,7 @@
 import re
 from uuid import UUID
 
-from app import dialogue, store, tips
+from app import dialogue, route, store, tips
 from app.conversation import Context
 from app.database import session
 from app.privacy import action_only, data_change, secret_ask
@@ -164,7 +164,7 @@ def _ask(
                 if kind:
                     return refused(language, snapshot) | {
                         "status": "unavailable"
-                        if kind in {"scope", "unsupported"}
+                        if kind in {"scope", "unsupported", "health"}
                         else "conversation",
                         "wording": kind,
                         "answer": dialogue.COPY[kind][language].format(
@@ -267,11 +267,31 @@ def _ask(
                 # Never silently drop an earlier cap on an ambiguous switch.
                 result = refused(result["language"], snapshot)
         if (
+            project.scope == WINKIES
+            and selected_slug is None
+            and result.get("status") == "unavailable"
+            and not result.get("missing_fields")
+            and result.get("wording")
+            not in {"unsupported", "health", "action", "blocked", "readonly", "private"}
+        ):
+            # A question the rules missed, clearly like a learned kind of question.
+            try:
+                picked = route.route(question, provider)
+            except ModelUnavailable:
+                picked = None
+            if picked and picked[0] in route.HANDLERS:
+                found = route.handler(
+                    picked[0], question, index, project, provider, language
+                )
+                if found:
+                    found["routed"] = picked[0]
+                    page, result = found, found
+        if (
             selected_slug is None
             and result.get("status") == "unavailable"
             and not result.get("missing_fields")
             and result.get("wording")
-            not in {"unsupported", "action", "blocked", "readonly", "private"}
+            not in {"unsupported", "health", "action", "blocked", "readonly", "private"}
         ):
             # Last resort, after the catalog and its classifier had their chance.
             found = open_site_answer(question, index, project, provider, language)

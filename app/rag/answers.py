@@ -133,9 +133,9 @@ def verify_citations(result, index: CatalogIndex, project: Project):
 # A long catalog must not become a wall of text in a small chat window.
 LIST_LIMIT = 4
 MORE = {
-    "en": "…and {k} more.",
-    "hinglish": "…aur {k} products.",
-    "hi": "…और {k} प्रोडक्ट।",
+    "en": "…and {k} more not shown.",
+    "hinglish": "…aur {k} products baaki hain.",
+    "hi": "…और {k} प्रोडक्ट बाकी हैं।",
 }
 
 

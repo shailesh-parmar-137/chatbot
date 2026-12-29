@@ -228,3 +228,30 @@ def test_platform_question_gets_the_shops_the_website_names():
         where_to_buy("which app is best for vanilla price", index, project, "auto")
         is None
     )
+
+
+def test_forced_handlers_answer_without_their_trigger_words():
+    from app.rag.categories import currency_answer, website_link, where_to_buy
+
+    index, project = _fake_index(), _project()
+    index.products = {"a": {"price": "30.00"}}
+    # The router decided the kind of question; the handler still reads only saved data.
+    assert currency_answer("which money do you accept", index, project, "auto") is None
+    assert (
+        "₹"
+        in currency_answer(
+            "which money do you accept", index, project, "auto", force=True
+        )["answer"]
+    )
+    assert website_link("where do I find you online", index, project, "auto") is None
+    assert (
+        website_link("where do I find you online", index, project, "auto", force=True)[
+            "page"
+        ]
+        == "home"
+    )
+    assert where_to_buy("is it on instamart", index, project, "auto") is None
+    forced = where_to_buy("is it on instamart", index, project, "auto", force=True)
+    assert "Blinkit, Zepto, Instamart" in forced["answer"]
+    # A question that names a price field is still not a "where to buy" question.
+    assert where_to_buy("vanilla price", index, project, "auto", force=True) is None

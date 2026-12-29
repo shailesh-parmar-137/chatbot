@@ -1,0 +1,147 @@
+label	language	phrase
+catalog	en	What do you sell
+catalog	en	What all products do you have
+catalog	en	Show me everything you have
+catalog	en	List all your products
+catalog	en	Give me the full product list
+catalog	en	Which flavours are available
+catalog	en	Show the whole menu
+catalog	en	What can I choose from Winkies
+catalog	en	I want to see your catalog
+catalog	en	What varieties do you have
+catalog	en	Show me your full range
+catalog	en	Tell me about all your cakes
+catalog	hinglish	aapke paas kya kya hai
+catalog	hinglish	kya kya milta hai
+catalog	hinglish	saare products ki list dikhao
+catalog	hinglish	poora catalog dikhao
+catalog	hinglish	kaun kaun se flavour hain
+catalog	hinglish	aap kya kya bechte ho
+catalog	hinglish	sab kuch dikhao
+catalog	hinglish	winkies ke saare cakes batao
+catalog	hinglish	mujhe sab products dekhne hain
+catalog	hinglish	koi menu hai kya
+catalog	hinglish	kitni varieties hain dikhao
+catalog	hi	आपके पास क्या क्या है
+catalog	hi	सभी प्रोडक्ट की सूची दिखाओ
+catalog	hi	पूरा कैटलॉग दिखाइए
+catalog	hi	कौन कौन से फ्लेवर हैं
+catalog	hi	आप क्या बेचते हैं
+where_to_buy	en	Where can I get Winkies cakes
+where_to_buy	en	Which stores sell Winkies
+where_to_buy	en	How can I order Winkies
+where_to_buy	en	Is Winkies on Swiggy
+where_to_buy	en	Which delivery apps have Winkies
+where_to_buy	en	Is this available online
+where_to_buy	en	Where do I purchase these
+where_to_buy	en	Is Winkies sold on Blinkit
+where_to_buy	en	Available on which apps
+where_to_buy	en	On which platform can I find your products
+where_to_buy	hinglish	winkies kahan se kharidu
+where_to_buy	hinglish	kis app par milta hai ye
+where_to_buy	hinglish	winkies kahan milega
+where_to_buy	hinglish	online kaise mangwaun
+where_to_buy	hinglish	kya ye blinkit par hai
+where_to_buy	hinglish	kaunse store me milta hai
+where_to_buy	hinglish	kahan se le sakte hain
+where_to_buy	hinglish	zepto par available hai kya
+where_to_buy	hinglish	kis platform par milta hai
+where_to_buy	hi	विंकीज़ कहाँ मिलेगा
+where_to_buy	hi	किस ऐप पर मिलता है
+where_to_buy	hi	ऑनलाइन कहाँ मिलेगा
+where_to_buy	hi	ब्लिंकिट पर मिलता है क्या
+currency	en	What currency are the prices in
+currency	en	Are the prices in rupees
+currency	en	Do you price in dollars
+currency	en	Which currency do you use
+currency	en	Is the price in INR
+currency	en	What is the money unit
+currency	en	Prices are in which currency
+currency	hinglish	price kis currency mein hai
+currency	hinglish	kya prices rupees mein hain
+currency	hinglish	kaunsi currency chalti hai
+currency	hinglish	dollar mein hai ya rupee mein
+currency	hinglish	rate kis currency me hai
+currency	hi	कीमतें किस मुद्रा में हैं
+currency	hi	क्या कीमत रुपये में है
+currency	hi	कौन सी करेंसी इस्तेमाल होती है
+website	en	Give me the Winkies website
+website	en	What is your website
+website	en	Send me the site link
+website	en	Open the official Winkies site
+website	en	Where is your official website
+website	en	Link to the Winkies homepage
+website	en	What is the web address
+website	hinglish	winkies ka website link do
+website	hinglish	aapki website kaunsi hai
+website	hinglish	official site ka link bhejo
+website	hinglish	homepage ka link do
+website	hinglish	website ka address kya hai
+website	hi	विंकीज़ की वेबसाइट का लिंक दीजिए
+website	hi	आपकी वेबसाइट कौन सी है
+website	hi	ऑफिशियल साइट का लिंक भेजो
+none	en	What is the weather
+none	en	Tell me a joke
+none	en	Thank you so much
+none	en	Choco Swiss Roll price
+none	en	Vanilla cake nutrition
+none	en	How much protein in Novo Vanilla
+none	en	Cake under 100
+none	en	Cheapest cake
+none	en	When did Winkies start
+none	en	Who owns Winkies
+none	en	What is your privacy policy
+none	en	Contact number of Winkies
+none	en	Is it eggless
+none	en	What are the ingredients
+none	en	How many calories in the choco roll
+none	en	Compare choco and vanilla roll
+none	en	Tell me about the Choco Swiss Roll
+none	en	Who are you
+none	en	How are you
+none	en	What is the pack size
+none	en	What is the shelf life
+none	en	I want to complain
+none	en	You are useless
+none	en	Show Swiss rolls
+none	en	Which cakes are above 100
+none	en	How many products do you have
+none	en	Where are your cakes manufactured
+none	en	Is there a Winkies factory
+none	en	Tell me about Winkies history
+none	en	What is the CSR policy
+none	hinglish	kitne ka hai ye
+none	hinglish	iska weight kya hai
+none	hinglish	shelf life kitni hai
+none	hinglish	winkies kab shuru hua
+none	hinglish	company ka owner kaun hai
+none	hinglish	contact number do
+none	hinglish	isme sugar kitni hai
+none	hinglish	cake me egg hai kya
+none	hinglish	price kya hai
+none	hinglish	pack size kya hai
+none	hinglish	aaj ka mausam kaisa hai
+none	hinglish	tum bekar ho
+none	hinglish	swiss roll dikhao
+none	hinglish	sabse sasta cake
+none	hinglish	kitne products hain
+none	hinglish	winkies ke baare me batao
+none	hinglish	factory kahan hai
+none	hinglish	choco roll ke nutrition batao
+none	hi	सबसे सस्ता केक
+none	hi	कंपनी कब शुरू हुई
+none	hi	विंकीज़ का मालिक कौन है
+none	hi	कितने कैलोरी हैं
+none	hi	आप कौन हैं
+none	hi	मौसम कैसा है
+none	hi	इसकी कीमत क्या है
+none	en	Tell me about enrobed cakes
+none	hinglish	blog dikhao
+none	en	Show me slice cakes
+none	hinglish	pound cakes dikhao
+none	en	Tell me about Winkies
+none	hinglish	campaigns kya hain
+none	en	Do you have jobs
+none	en	How do I contact Winkies
+none	en	Is there any new launch
+none	hinglish	customer care number kya hai

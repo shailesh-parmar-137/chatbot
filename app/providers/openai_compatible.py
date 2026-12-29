@@ -13,7 +13,7 @@ import hashlib
 import os
 import time
 from array import array
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from threading import Lock
 from urllib.parse import urlsplit
 
@@ -24,6 +24,7 @@ from app.providers import ModelUnavailable
 from app.providers.ollama import Ollama
 
 EMBED_BATCH = 64
+_sent = deque()  # (time, texts) of recent bulk embedding calls
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
 
 
@@ -150,10 +151,30 @@ class OpenAICompatible(Ollama):
                     _cache.popitem(last=False)
         return data
 
+    def _pace(self, count):
+        """Bulk work (sync, training) stays under the provider's per-minute limit.
+
+        The free tier counts every text in a batch, so a sliding one-minute window is kept.
+        The live service never waits here.
+        """
+        per_minute = max(int(os.environ.get("CHATBOT_EMBED_PER_MINUTE", "80") or 0), 0)
+        if not self.patient or not per_minute:
+            return
+        count = min(count, per_minute)
+        while True:
+            now = time.monotonic()
+            while _sent and now - _sent[0][0] >= 60:
+                _sent.popleft()
+            if sum(n for _, n in _sent) + count <= per_minute:
+                _sent.append((now, count))
+                return
+            time.sleep(max(60 - (now - _sent[0][0]), 0.5))
+
     def _embed_remote(self, texts):
         vectors = []
         for start in range(0, len(texts), EMBED_BATCH):
             batch = texts[start : start + EMBED_BATCH]
+            self._pace(len(batch))
             data = self._post(
                 "/embeddings",
                 {"model": self.model, "input": batch},

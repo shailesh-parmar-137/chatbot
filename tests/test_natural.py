@@ -860,7 +860,7 @@ def test_long_lists_are_cut_and_sources_still_match():
     }
     assert limit_list(result, "en") == 3
     lines = result["answer"].split("\n")
-    assert len(lines) == LIST_LIMIT + 2 and lines[-1] == "…and 3 more."
+    assert len(lines) == LIST_LIMIT + 2 and lines[-1] == "…and 3 more not shown."
     assert len(result["sources"]) == len(result["citations"]) == LIST_LIMIT
     short = {"answer": "H\n• a", "sources": [{}], "citations": [{}]}
     assert limit_list(short, "en") == 0 and short["answer"] == "H\n• a"
@@ -887,3 +887,27 @@ def test_lower_limit_with_nothing_above_says_so(pilot):  # noqa: F811
     result, _ = pilot.turn("cake above 5000", "other", confidence=0.2)
     assert result["status"] == "unavailable" and not result["sources"]
     assert "above ₹5000" in result["answer"]
+
+
+def test_health_and_diet_questions_get_a_plain_no_claim_reply():
+    from app.dialogue import COPY, HEALTH
+
+    for text in (
+        "winkies are healthy ??",
+        "is this cake healthy",
+        "healthy hai kya",
+        "good for diabetics?",
+        "sehat ke liye theek hai",
+        "क्या ये हेल्दी है",
+    ):
+        assert HEALTH.search(text), text
+    for text in (
+        "show me swiss rolls",
+        "csr focus areas",
+        "nutrition of marble slice",
+        "price of choco cake",
+    ):
+        assert not HEALTH.search(text), text
+    assert all(
+        "nutrition label" in v or "न्यूट्रिशन" in v for v in COPY["health"].values()
+    )
