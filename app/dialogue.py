@@ -183,6 +183,11 @@ COPY = {
         "hinglish": 'Ye mujhe samajh nahi aaya, ya iska jawab mere paas nahi hai. Main {name} ke products, prices, pack sizes, nutrition labels aur website ke pages me madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
         "hi": 'यह मुझे समझ नहीं आया, या इसका जवाब मेरे पास नहीं है। मैं {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
     },
+    "offtopic": {
+        "en": "I can only help with {name}: products, prices, pack sizes, nutrition labels and website pages. What would you like to know?",
+        "hinglish": "Main sirf {name} ke baare mein madad kar sakta hoon: products, prices, pack sizes, nutrition labels aur website ke pages. Aap kya jaanna chahenge?",
+        "hi": "मैं सिर्फ़ {name} के बारे में मदद कर सकता हूँ: प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज। आप क्या जानना चाहेंगे?",
+    },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
         "hinglish": "Aap {name} ke kis product ki baat kar rahe hain? Naam ya flavour bata denge?",

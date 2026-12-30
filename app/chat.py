@@ -10,6 +10,7 @@ from app.privacy import action_only, data_change, secret_ask
 from app.projects import WINKIES, Project
 from app.provider import IntentClassifier, Provider, compatible, provider_for
 from app.providers import ModelUnavailable, ReindexRequired
+from app.rag import compose
 from app.rag.answers import limit_list, refused, render, verify_citations
 from app.rag.categories import (
     LINK,
@@ -95,7 +96,13 @@ def answer(
 def ask(project, question, language, **kwargs):
     """Answer one question. A busy AI provider gives a plain retry message, never an error page."""
     try:
-        return _ask(project, question, language, **kwargs)
+        result = _ask(project, question, language, **kwargs)
+        if compose.enabled() and project.scope == WINKIES:
+            try:
+                compose.compose(result, question, project, provider_for(project.models))
+            except Exception:  # the template reply is already complete and safe
+                pass
+        return result
     except ModelUnavailable:
         with session(project.scope) as conn:
             snapshot = store.active(conn, project.scope)
@@ -330,7 +337,14 @@ def _ask(
                 picked = route.route(question, provider)
             except ModelUnavailable:
                 picked = None
-            if picked and picked[0] in route.HANDLERS:
+            if (
+                picked
+                and picked[0] in route.HANDLERS
+                and (
+                    not compose.enabled()
+                    or compose.topic(question, provider) == "winkies"
+                )
+            ):
                 found = route.handler(
                     picked[0], question, index, project, provider, language
                 )
@@ -353,7 +367,20 @@ def _ask(
             }
         ):
             # Last resort, after the catalog and its classifier had their chance.
-            found = open_site_answer(question, index, project, provider, language)
+            if (
+                project.scope == WINKIES
+                and compose.enabled()
+                and compose.topic(question, provider) == "other"
+            ):
+                # The model read it as not about the brand: say so, never "no data".
+                lang = result["language"]
+                result.update(
+                    wording="offtopic",
+                    answer=dialogue.COPY["offtopic"][lang].format(name=project.name),
+                )
+                found = None
+            else:
+                found = open_site_answer(question, index, project, provider, language)
             if found:
                 page, result = found, found
         if (
