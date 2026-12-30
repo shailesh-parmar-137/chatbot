@@ -745,3 +745,10 @@ test('a Show next button asks for the exact range, shows its own label, and repl
     assert.equal(find(bad.last(),n=>n.className==='morebtn').length,0);
   }
 });
+
+test('a card can carry one short fact, such as a label value, and ignores anything odd',async()=>{
+  const ui=panel(()=>ok(cardsReply([{...good('a'),note:'Total sugar 15.2 g per 100 g'},{...good('b'),note:'x'.repeat(61)}])));
+  await ui.submit('lowest sugar');
+  const notes=find(ui.last(),n=>n.className==='cardnote');
+  assert.deepEqual(notes.map(n=>n.textContent),['Total sugar 15.2 g per 100 g']);
+});

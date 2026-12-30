@@ -190,6 +190,8 @@ def load(conn, slugs):
 
 def cards(result, index, project, conn):
     """Up to LIST_LIMIT cards for the products an answer is already built from."""
+    # Per-card facts (for example a nutrient value) are internal. Only cards carry them out.
+    notes = result.pop("card_notes", None) or {}
     if (
         result.get("status") != "answered"
         or result.get("wording") in NO_CARDS
@@ -213,6 +215,8 @@ def cards(result, index, project, conn):
             card["price"] = project.currency + product["price"]
         if show_pack and product["pack"]:
             card["pack"] = product["pack"]
+        if isinstance(notes.get(slug), str) and len(notes[slug]) <= 60:
+            card["note"] = notes[slug]
         entry = media.get(slug, {})
         if entry.get("image"):
             card["image"] = entry["image"]

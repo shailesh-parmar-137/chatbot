@@ -82,3 +82,99 @@ def test_nutrient_word_typo_is_corrected():
 
     assert correct("cholestreol", NUTRIENT_WORDS) == "cholesterol"
     assert "cholesterol" in ATTRIBUTES
+
+
+def _rank_world(sugars, shared=False):
+    """Three fixture products with reviewed labels and the given total sugar."""
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from app.projects import WINKIES, load_project
+
+    project = load_project()
+    products, sections = {}, []
+    for n, sugar in enumerate(sugars):
+        slug = f"p{n}"
+        products[slug] = dict(
+            slug=slug, name=f"Cake {n}", price="10", pack="", description=""
+        )
+        digest = (
+            DIGEST if shared and n < 2 else hashlib.sha256(slug.encode()).hexdigest()
+        )
+        values = ["300", "40", sugar, "1", "7", "8", "2", "-", "400", "5"]
+        sections.extend(
+            reviewed_sections(
+                [dict(slug=slug, name=f"Cake {n}")],
+                {slug: digest},
+                read_reviews_from(slug, digest, values),
+                [],
+            )
+        )
+    index = SimpleNamespace(
+        scope=WINKIES,
+        products=products,
+        sections=lambda: sections,
+        snapshot={"synced_at": datetime(2026, 12, 29), "snapshot_id": "s"},
+        snapshot_id="s",
+        synced_at="2026-12-29T00:00:00",
+    )
+    return project, index
+
+
+def read_reviews_from(slug, digest, values, tmp=[]):  # noqa: B006
+    import tempfile
+    from pathlib import Path
+
+    path = Path(tempfile.mkdtemp()) / "labels.txt"
+    path.write_text(f"{slug} {digest} " + " ".join(values))
+    return read_reviews(path)
+
+
+@pytest.mark.parametrize(
+    "question,first",
+    [
+        ("give me low suger product", "Cake 1"),
+        ("lowest sugar cake", "Cake 1"),
+        ("highest sugar product", "Cake 2"),
+        ("sabse kam sugar wala cake", "Cake 1"),
+    ],
+)
+def test_lowest_and_highest_follow_the_reviewed_label_values(question, first):
+    from app.rag.nutrition import nutrient_rank
+
+    project, index = _rank_world(["20", "5", "30"])
+    got = nutrient_rank(question, index, project, None, "auto")
+    assert got["wording"] == "nutrient_rank" and got["sources"][0]["name"] == first
+    assert "healthy" not in got["answer"].lower()
+    assert got["card_notes"][got["sources"][0]["slug"]].endswith("g per 100 g")
+    assert len(got["sources"]) == len(got["citations"]) == 3
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "sugar in cake 1",
+        "low sugar cake 1",
+        "sugar free cake",
+        "no sugar cake",
+        "sugar",
+        "low price cake",
+        "low and high sugar",
+        "lowest sugar under 100",
+    ],
+)
+def test_other_nutrition_questions_are_not_taken_over(question):
+    from app.rag.nutrition import nutrient_rank
+
+    project, index = _rank_world(["20", "5", "30"])
+    assert nutrient_rank(question, index, project, None, "auto") is None
+
+
+def test_a_shared_label_is_stated_and_one_label_is_not_enough_to_rank():
+    from app.rag.nutrition import nutrient_rank
+
+    project, index = _rank_world(["20", "5", "30"], shared=True)
+    got = nutrient_rank("lowest sugar cake", index, project, None, "auto")
+    assert "same label" in got["answer"].splitlines()[0]
+    project, index = _rank_world(["20"])
+    assert nutrient_rank("lowest sugar cake", index, project, None, "auto") is None

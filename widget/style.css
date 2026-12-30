@@ -183,3 +183,4 @@ a.cardname:hover{text-decoration:underline}
 @media(max-width:400px){.symbol{display:none}select{padding-left:26px}.language .line{left:7px}}
 .morebtn{margin-top:10px;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;border:1px solid var(--jam);background:#fff;color:var(--jam);cursor:pointer}
 .morebtn:hover{background:var(--jam);color:#fff}
+.cardnote{font-size:12.5px;font-weight:600;color:var(--jam)}

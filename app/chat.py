@@ -29,7 +29,7 @@ from app.rag.categories import (
 from app.rag.compare import compare_answer
 from app.rag.contact import contact_answer
 from app.rag.gaps import general_gap, ingredient_gap
-from app.rag.nutrition import nutrition_answer
+from app.rag.nutrition import nutrient_rank, nutrition_answer
 from app.rag.opensite import open_site_answer
 from app.rag.plans import catalog_reply
 from app.rag.query import parse
@@ -187,8 +187,15 @@ def _ask(
         gap, question, note = ingredient_gap(
             question, index, project, provider, language, previous, selected_slug
         )
-        page = gap or nutrition_answer(
-            question, index, project, provider, language, previous, selected_slug
+        page = (
+            gap
+            or (
+                selected_slug is None
+                and nutrient_rank(question, index, project, provider, language)
+            )
+            or nutrition_answer(
+                question, index, project, provider, language, previous, selected_slug
+            )
         )
         if page is None and selected_slug is None:
             page = compare_answer(question, index, project, provider, language)

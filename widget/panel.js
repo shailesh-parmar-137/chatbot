@@ -470,6 +470,7 @@ function normalizeCard(card, known) {
     slug:card.slug, name:card.name,
     price:typeof card.price === 'string' && card.price.length <= 24 ? card.price : '',
     pack:typeof card.pack === 'string' && card.pack.length <= 24 ? card.pack : '',
+    note:typeof card.note === 'string' && card.note.length <= 60 ? card.note : '',
     image:image ? image.href : '', links
   };
 }
@@ -530,6 +531,12 @@ function showCards(reply, cards, text, more) {
       line.className = 'cardfacts';
       line.textContent = facts;
       body.appendChild(line);
+    }
+    if (card.note) {
+      const fact = document.createElement('span');
+      fact.className = 'cardnote';
+      fact.textContent = card.note;
+      body.appendChild(fact);
     }
     if (card.links.length) {
       const row = document.createElement('div');
