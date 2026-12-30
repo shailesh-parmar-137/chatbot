@@ -119,14 +119,30 @@ def compose(result, question, project, provider):
     return True
 
 
-def topic(question, provider):
-    """'winkies' or 'other' by the model's reading of the message; None when it cannot say."""
+READ = {}
+
+
+def understand(question, provider):
+    """('winkies' | 'other', clear English rewrite) by the model's reading; (None, '') if unsure."""
+    key = (getattr(provider, "chat", id(provider)), question)
+    if key in READ:
+        return READ[key]
     judge = getattr(provider, "judge", None)
     if not callable(judge):
-        return None
+        return None, ""
     for _ in range(2):  # one retry: a single timeout must not turn a real question away
         try:
-            return judge(question)
+            value = judge(question)
         except (ModelUnavailable, ValueError, TypeError, KeyError):
             continue
-    return None
+        if isinstance(value, str):
+            value = (value, "")
+        if len(READ) >= 256:
+            READ.clear()
+        READ[key] = value
+        return value
+    return None, ""
+
+
+def topic(question, provider):
+    return understand(question, provider)[0]

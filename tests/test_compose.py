@@ -102,7 +102,9 @@ def test_greeting_is_dropped_unless_the_visitor_greeted():
 
 
 def test_topic_reports_the_judge_and_survives_one_failure():
+    c.READ.clear()
     assert c.topic("x", Provider(topic="other")) == "other"
+    c.READ.clear()
     assert c.topic("x", Provider(fail=True)) is None
     assert c.topic("x", object()) is None
 
@@ -125,3 +127,22 @@ def test_contact_links_come_only_from_the_saved_contact_text():
             "Registered Office: 296, Kalukhan Road, Boral Kolkata, West Bengal 700 154",
         ),
     ]
+
+
+def test_model_rewrite_is_returned_with_the_topic_and_cached_per_question():
+    class Reader:
+        chat = "m"
+        calls = 0
+
+        def judge(self, question):
+            Reader.calls += 1
+            return "winkies", "Which choco cake is the best?"
+
+    c.READ.clear()
+    reader = Reader()
+    assert c.understand("choco cake kounsa best hai", reader) == (
+        "winkies",
+        "Which choco cake is the best?",
+    )
+    c.understand("choco cake kounsa best hai", reader)
+    assert Reader.calls == 1

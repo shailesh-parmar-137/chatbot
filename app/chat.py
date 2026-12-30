@@ -93,10 +93,44 @@ def answer(
     return render(matches, provider, index, project)
 
 
+def reread(project, question, language, result, kwargs):
+    """The rules could not answer. Let the model re-read the message as a clear question,
+    then answer that through the very same checked pipeline. The model never supplies a fact."""
+    if result.get("status") != "unavailable" or result.get("wording") not in {
+        None,
+        "unknown",
+    }:
+        return result
+    try:
+        said, clear = compose.understand(question, provider_for(project.models))
+    except Exception:
+        return result
+    if said != "winkies" or not clear or clear.casefold() == question.casefold():
+        return result
+    try:
+        lang = parse(question, project, language).language
+        again = _ask(project, clear, lang, **kwargs)
+    except Exception:
+        return result
+    if again.get("status") == "answered" or again.get("wording") in {
+        "unsupported",
+        "health",
+    }:
+        again["understood_as"] = clear
+        return again
+    return result
+
+
 def ask(project, question, language, **kwargs):
     """Answer one question. A busy AI provider gives a plain retry message, never an error page."""
     try:
         result = _ask(project, question, language, **kwargs)
+        if (
+            compose.enabled()
+            and project.scope == WINKIES
+            and not kwargs.get("selected_slug")
+        ):
+            result = reread(project, question, language, result, kwargs)
         if compose.enabled() and project.scope == WINKIES:
             try:
                 compose.compose(result, question, project, provider_for(project.models))
