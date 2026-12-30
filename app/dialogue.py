@@ -9,7 +9,7 @@ from app.rag.site import phrase
 # Match whole forms of address at the edges. Never drop unknown words from
 # inside a request, where they may identify a variant or constrain a price.
 HINDI_ADDRESS = (
-    r"abe+y?|oye|saale|sala|pagal|bewakoof|bewakuf|gadha|nalayak|"
+    r"abe+y?|oye|saale|sala|pagal|bewakoof|bewakuf|gadh[ae]|nalayak|gend(?:u|oo)|"
     r"ch[uo]+i?t(?:iy[ae]|ye|ia)|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc(?! don)|"
     r"बेवकूफ|पागल|साले|चूतिया"
 )
@@ -179,9 +179,9 @@ COPY = {
         "hi": 'ज़रूर! आप {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल या नीतियों के बारे में पूछ सकते हैं। जैसे: "सबसे सस्ता केक", "Swiss rolls दिखाओ" या "Winkies के बारे में"।',
     },
     "unknown": {
-        "en": 'I can\'t confirm that, because I don\'t have it in the {name} data. I can help with products, prices, pack sizes, nutrition labels and website pages. Try "cheapest cake", "show Swiss rolls" or "about Winkies".',
-        "hinglish": 'Ye main confirm nahi kar sakta, kyunki {name} ke data me ye jaankari nahi hai. Main products, prices, pack sizes, nutrition labels aur website ke pages me madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
-        "hi": 'मैं यह पक्का नहीं कर सकता, क्योंकि {name} के डेटा में यह जानकारी नहीं है। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
+        "en": 'I didn\'t understand that, or I have no answer for it. I can help with {name} products, prices, pack sizes, nutrition labels and website pages. Try "cheapest cake", "show Swiss rolls" or "about Winkies".',
+        "hinglish": 'Ye mujhe samajh nahi aaya, ya iska jawab mere paas nahi hai. Main {name} ke products, prices, pack sizes, nutrition labels aur website ke pages me madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
+        "hi": 'यह मुझे समझ नहीं आया, या इसका जवाब मेरे पास नहीं है। मैं {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
     },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
@@ -206,7 +206,7 @@ PROFANITY = re.compile(
     r"gandu|gaand|lund|lauda|laude|randi|harami(?:khor)?|kamine?|kamina|kutt[aei]+|kuttiya|(?<!kitne )(?<!kitna )(?<!kitni )saal[ae]|sala|"
     r"fuck(?:ing|er|ed)?|fck|f\*+k|shit|bitch|bastard|asshole|dick|cock|pussy|slut|whore|mf|"
     r"porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|"
-    r"idiot|stupid|dumb|moron|bewakoo?f|bewakuf|gadha|nalayak|pagal|ullu)\b|चूतिया|मादरचोद|बेवकूफ|गधा|कमीना|हरामी",
+    r"idiot|stupid|dumb|moron|bewakoo?f|bewakuf|gadh[ae]|nalayak|pagal|ullu|gend(?:u|oo)|kutta|kutte|kamina|harami)\b|चूतिया|मादरचोद|बेवकूफ|गधा|कमीना|हरामी",
     re.I,
 )
 # Adult requests get the polite reply even when other words are present.
