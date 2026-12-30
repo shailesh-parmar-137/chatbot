@@ -137,6 +137,20 @@ function safeLink(href) {
   if (href.startsWith('https://www.google.com/maps/search/?api=1&query=')) return true;
   try { return !!SITE && new URL(href).origin === new URL(SITE).origin; } catch { return false; }
 }
+function showLinks(reply, links) {
+  if (!links.length) return;
+  reply.linksData = links.map(link => ({href:link.href, label:link.textContent}));
+  if (!reply.cardsData) {
+    // Keep link labels out of the saved and copied answer.
+    reply.fullText ??= reply.textContent;
+    reply.append(...links);
+    return;
+  }
+  const row = document.createElement('div');
+  row.className = 'reply-links';
+  row.append(...links);
+  reply.after(row);
+}
 function restoreLinks(item, links) {
   if (!Array.isArray(links)) return;
   const kept = [];
@@ -147,36 +161,33 @@ function restoreLinks(item, links) {
     link.href = entry.href;
     if (entry.href.startsWith('http')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
     link.textContent = entry.label;
-    item.appendChild(link);
-    kept.push({href:entry.href, label:entry.label});
+    kept.push(link);
   }
-  if (kept.length) {
-    item.linksData = kept;
-    const web = kept.find(entry => entry.href.startsWith('http'));
-    if (web) item.linkUrl = web.href;
-  }
+  showLinks(item, kept);
+  const web = kept.find(entry => entry.href.startsWith('http'));
+  if (web) item.linkUrl = web.href;
 }
 function renderItems(items) {
   greeting.hidden = true;
   suggestions.hidden = true;
   for (const [who, text, extra, links] of items) {
     if (typeof text !== 'string' || !text) continue;
-    const item = bubble(text, who === 'mine' ? 'mine' : '');
+    const content = who === 'mine' ? text : withoutRemainingCount(text);
+    const item = bubble(content, who === 'mine' ? 'mine' : '');
     // Cards are checked again, exactly like a fresh reply. If anything is off, the text stays.
     const cards = who !== 'mine' && extra && typeof extra.head === 'string'
       ? cleanCards(extra.cards) : [];
     if (who !== 'mine' && !cards.length && /^• /m.test(text)) {
       // A saved label goes back into its table. Text that is not a label stays as it is.
-      item.fullText = text;
+      item.fullText = content;
       showNutrition(item);
     }
     if (cards.length && messages[extra.lang]) {
       const head = extra.head.slice(0, 400);
-      const more = typeof extra.more === 'string' ? extra.more.slice(0, 120) : '';
-      item.fullText = text;
-      showCards(item, head, cards, messages[extra.lang], more);
+      item.fullText = content;
+      showCards(item, head, cards, messages[extra.lang]);
       // Remember the short heading only. In a browser, textContent now also holds the card text.
-      item.cardsData = {head, cards, more, lang:extra.lang};
+      item.cardsData = {head, cards, lang:extra.lang};
     }
     if (who !== 'mine') restoreLinks(item, links);
   }
@@ -581,7 +592,11 @@ function nextButton(more, text) {
   };
   return button;
 }
-function showCards(reply, head, cards, text, more) {
+// Drop only the catalog's trailing count, including in older saved transcripts.
+function withoutRemainingCount(answer) {
+  return answer.replace(/\n…(?:and \d+ more not shown\.|aur \d+ products baaki hain\.|और \d+ प्रोडक्ट बाकी हैं।)$/, '');
+}
+function showCards(reply, head, cards, text) {
   const heading = document.createElement('div');
   heading.className = 'cardintro';
   heading.textContent = head;
@@ -665,12 +680,6 @@ function showCards(reply, head, cards, text, more) {
     list.appendChild(item);
   }
   reply.appendChild(list);
-  if (more) {
-    const rest = document.createElement('div');
-    rest.className = 'more';
-    rest.textContent = more;
-    reply.appendChild(rest);
-  }
 }
 
 // Keep the original wording intact if a label ever arrives in another format.
@@ -783,23 +792,19 @@ async function ask(question, choice, display = question) {
       ? result.reply : result.answer;
     const cards = result.status === 'answered' ? validCards(result) : [];
     if (cards.length) {
-      // Cards replace the bullet list. The full text stays for copy and history.
-      const lines = result.answer.split('\n');
-      reply.fullText = result.answer;
-      let head = result.sources.length > 1 ? lines[0] : result.answer;
+      // Cards replace the bullet list. Keep the product details for copy and history.
+      reply.fullText = withoutRemainingCount(result.answer);
+      let head = result.sources.length > 1 ? reply.fullText.split('\n')[0] : reply.fullText;
       if (result.wording === 'all_products' && result.language === 'en') {
         head = head.replace(/^Showing 1–\d+ of (\d+) Winkies products:$/, 'Here are $1 Winkies products.');
       }
-      const more = result.sources.length > 1 && lines.length > 1 && lines.at(-1).startsWith('…')
-        ? lines.at(-1) : '';
-      // A "Show next" button replaces the "…and N more" line. Saved chats keep the line.
+      showCards(reply, head, cards, text);
       const next = nextButton(result.more, text);
-      showCards(reply, head, cards, text, next ? '' : more);
       if (next) reply.appendChild(next);
       // Kept so this tab's saved chat can show the same cards again after a reload.
-      reply.cardsData = {head, cards, more, lang:result.language};
+      reply.cardsData = {head, cards, lang:result.language};
     } else if (result.sources.length > 1) {
-      reply.fullText = result.answer;
+      reply.fullText = withoutRemainingCount(result.answer);
       reply.textContent = result.answer.split('\n')[0];
       offer(reply, text, result.sources.map(source => ({
         label:source.label || source.name,question,
@@ -818,20 +823,11 @@ async function ask(question, choice, display = question) {
     if (note && SHOW_SOURCES) reply.appendChild(note);
     const tapLinks = hasEvidence ? contactLinks(result, text) : [];
     const link = hasEvidence ? pageLink(result, text) : null;
-    if (tapLinks.length || link) {
-      // The saved copy of the text must not contain the link words; the links are saved on their own.
-      if (reply.fullText === undefined) reply.fullText = reply.textContent;
-      reply.linksData = [];
-    }
-    for (const item of tapLinks) {
-      reply.appendChild(item);
-      reply.linksData.push({href:item.href, label:item.textContent});
-    }
     if (link) {
-      reply.appendChild(link);
+      tapLinks.push(link);
       reply.linkUrl = link.href;
-      reply.linksData.push({href:link.href, label:link.textContent});
     }
+    showLinks(reply, tapLinks);
   } catch {
     if (controller !== pending) return;
     mine.hidden = true;
