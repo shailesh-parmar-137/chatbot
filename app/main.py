@@ -309,7 +309,7 @@ def chat(request: Request, query: Query):
                     or (
                         result.get("status") == "conversation"
                         and result.get("wording")
-                        in {"thanks", "welcome", "feedback", "wellbeing"}
+                        in {"thanks", "welcome", "feedback", "wellbeing", "boundary"}
                     )
                 ):
                     # Reuse the validated reference without extending its lifetime.

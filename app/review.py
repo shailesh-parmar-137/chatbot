@@ -24,6 +24,7 @@ LIMIT = 5000
 MAX_CHARS = 200
 # Data gaps and capability limits are expected. "no_answer" is the one to investigate.
 KINDS = {
+    "boundary": "Gaali ya gandi baat. Bot ne shaant boundary reply di",
     "routed": "Router ne seekha hua handler chuna. Sahi ho to route suggest/apply se pakka karo",
     "no_answer": "Kuch nahi mila. Classifier, wording ya data check karo",
     "clarify": "Product ambiguous tha. Naam ya family theek karo",

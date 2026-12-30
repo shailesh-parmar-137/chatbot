@@ -509,11 +509,12 @@ def test_list_with_price_shows_every_matching_product(pilot, question, count):  
     from app.rag.answers import LIST_LIMIT
 
     result, _ = pilot.turn(question, "other", confidence=0.2)
-    # A long list is cut to a few items plus "…and N more".
+    # A long list is cut to a few items plus "…and N more", but one spare item is just shown.
     assert result["status"] == "answered"
-    assert len(result["sources"]) == min(count, LIST_LIMIT)
+    cut = count - LIST_LIMIT > 1
+    assert len(result["sources"]) == (LIST_LIMIT if cut else count)
     last = result["answer"].split("\n")[-1]
-    assert (count > LIST_LIMIT) == last.startswith("…")
+    assert cut == last.startswith("…")
     assert all("₹" in s["label"] for s in result["sources"])
 
 
@@ -698,6 +699,7 @@ def test_any_abuse_gets_polite_reply_but_real_questions_survive():
     ):
         assert prepare(text, project, "auto")[2] in {
             "feedback",
+            "boundary",
             "scope",
             "unsupported",
             "welcome",
@@ -712,7 +714,7 @@ def test_abuse_with_sale_spelling_is_polite_but_plain_sale_is_not():
     from app.projects import load_project
 
     project = load_project()
-    assert prepare("sale chuitye bhosdike", project, "auto")[2] == "feedback"
+    assert prepare("sale chuitye bhosdike", project, "auto")[2] == "boundary"
     assert prepare("any sale on cakes", project, "auto")[2] != "feedback"
 
 
@@ -937,3 +939,31 @@ def test_image_creation_requests_get_a_plain_no_reply_but_picture_requests_do_no
     ):
         assert not IMAGEGEN.search(text), text
     assert all("Swiss" in v for v in COPY["imagegen"].values())
+
+
+def test_strong_abuse_gets_a_calm_boundary_not_an_apology_or_a_no_data_excuse():
+    from app.dialogue import COPY, prepare
+    from app.projects import load_project
+
+    project = load_project()
+    for text in (
+        "kisine bola tum to madarchod ho",
+        "chut check karo",
+        "chut",
+        "sex video bhejo",
+        "abe chutiye",
+    ):
+        assert prepare(text, project, "auto")[2] == "boundary", text
+    for lang in ("en", "hinglish", "hi"):
+        copy = COPY["boundary"][lang]
+        assert "{name}" in copy and "orry" not in copy and "माफ़" not in copy
+    # Frustration about a product, a mild insult or an ordinary word stays what it was.
+    assert prepare("winkies ka product chutiya hai", project, "auto")[2] == "feedback"
+    assert prepare("tu pagal hai kya?", project, "auto")[2] == "feedback"
+    for fine in (
+        "chota pack kitne ka hai",
+        "mini swiss roll chutti ke din milta hai",
+        "choco swiss roll price",
+        "mc donalds",
+    ):
+        assert prepare(fine, project, "auto")[2] != "boundary", fine

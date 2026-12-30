@@ -152,6 +152,8 @@ def limit_list(result, language, limit=LIST_LIMIT):
     if len(bullets) <= limit or len(result["sources"]) != len(bullets):
         return 0
     k = len(bullets) - limit
+    if k == 1:  # a lone hidden item is no saving: show it
+        return 0
     result["answer"] = "\n".join(
         [
             head,

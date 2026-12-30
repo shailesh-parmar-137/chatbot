@@ -10,7 +10,7 @@ from app.rag.site import phrase
 # inside a request, where they may identify a variant or constrain a price.
 HINDI_ADDRESS = (
     r"abe+y?|oye|saale|sala|pagal|bewakoof|bewakuf|gadha|nalayak|"
-    r"ch[uo]+i?t(?:iy[ae]|ye|ia)|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc|"
+    r"ch[uo]+i?t(?:iy[ae]|ye|ia)|chodu|gandu|bhosdi(?:ke|wale)|madarchod|bhenchod|bc|mc(?! don)|"
     r"बेवकूफ|पागल|साले|चूतिया"
 )
 RUDE = (
@@ -113,6 +113,11 @@ COPY = {
         "hinglish": "Main {name} ki public jaankari de sakta hoon. Personal ya payment details share kiye bina apna sawaal poochhiye.",
         "hi": "मैं {name} की सार्वजनिक जानकारी दे सकता हूँ। कृपया निजी या भुगतान की जानकारी दिए बिना अपना सवाल पूछें।",
     },
+    "boundary": {
+        "en": "I can't respond to words like that. If you want to know about {name}, I can help with products, prices, pack sizes and nutrition labels.",
+        "hinglish": "Aise shabdon ka jawab main nahi de sakta. {name} ke products, price, pack size ya nutrition label ke baare me kuch poochhna ho to zaroor poochhiye.",
+        "hi": "ऐसे शब्दों का जवाब मैं नहीं दे सकता। {name} के प्रोडक्ट, कीमत, पैक साइज़ या न्यूट्रिशन लेबल के बारे में कुछ पूछना हो तो ज़रूर पूछिए।",
+    },
     "feedback": {
         "en": "Sorry this has been frustrating. What would you like me to check about {name}?",
         "hinglish": "Sorry, aapko pareshani hui. Bataiye, {name} ke baare mein kya check karun?",
@@ -197,7 +202,7 @@ SPLIT_WORDS = re.compile(r"\bcup\s+cakes?\b", re.I)
 # Any abuse or adult word, anywhere in the message. The word is dropped; if nothing
 # about Winkies is left, the visitor gets a calm, polite reply instead of a search miss.
 PROFANITY = re.compile(
-    r"\b(?:ch[uo]+i?t(?:iy[ae]|ye|ia|iya)|madarchod|m[a]?derchod|bhen ?chod|behen ?chod|bhosdi(?:ke|wale)?|"
+    r"\b(?:ch[uo]+i?t(?:iy[ae]|ye|ia|iya)|chu+t|choo+t|chutad|bsdk|bkl|mc(?! don)|bc|lode|lavda|lawda|gand|bhosda|bhosdika|madarchod|m[a]?derchod|bhen ?chod|behen ?chod|bhosdi(?:ke|wale)?|"
     r"gandu|gaand|lund|lauda|laude|randi|harami(?:khor)?|kamine?|kamina|kutt[aei]+|kuttiya|(?<!kitne )(?<!kitna )(?<!kitni )saal[ae]|sala|"
     r"fuck(?:ing|er|ed)?|fck|f\*+k|shit|bitch|bastard|asshole|dick|cock|pussy|slut|whore|mf|"
     r"porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple|"
@@ -222,6 +227,28 @@ FILLER_ONLY = set(
 )
 
 
+# Strong abuse or a sexual request. Said to the bot with nothing about a product, it gets a calm
+# boundary, not an apology and not a "no data" excuse. Mild insults and product complaints do not.
+STRONG = re.compile(
+    r"\b(?:chu+t(?:iy[ae]|ye|ia|iya|ad)?|choo+t|ch[uo]+i?t(?:iy[ae]|ye|ia|iya)|madarchod|m[a]?derchod|"
+    r"bhen ?chod|behen ?chod|bhosd\w*|gandu|gaand|gand|lund|lauda|laude|lode|lavda|lawda|randi|bsdk|bkl|mc(?! don)|bc|"
+    r"fuck(?:ing|er|ed)?|fck|f\*+k|bitch|bastard|asshole|dick|cock|pussy|slut|whore|"
+    r"porn[o]?|sex[y]?|nudes?|xxx|boobs?|nipple)\b|चूत\w*|मादरचोद|गांडू",
+    re.I,
+)
+PRODUCTISH = re.compile(
+    r"\b(?:winkies|cakes?|rolls?|products?|slice|quality|taste|brand)\b|केक|प्रोडक्ट", re.I
+)
+
+
+def abuse_kind(text):
+    return (
+        "boundary"
+        if STRONG.search(text) and not PRODUCTISH.search(text)
+        else "feedback"
+    )
+
+
 def prepare(question, project, language):
     text = SPLIT_WORDS.sub("cupcake", normalized(question))
     lang = parse(text, project, language).language
@@ -232,9 +259,10 @@ def prepare(question, project, language):
         and HINGLISH_CUE.search(text)
     ):
         lang = "hinglish"
+    original_text = text
     scrubbed = " ".join(PROFANITY.sub(" ", text).split())
     if ADULT.search(text):
-        return text, lang, "feedback"
+        return text, lang, "boundary"
     if scrubbed != " ".join(text.split()):
         leftover = [
             w
@@ -242,12 +270,12 @@ def prepare(question, project, language):
             if w not in FILLER_ONLY
         ]
         if not leftover:
-            return text, lang, "feedback"
+            return text, lang, abuse_kind(" ".join(text.split()))
         text = scrubbed
         # Abuse about a product is frustration, not a catalog question.
         rest = parse(scrubbed, project, lang)
         if not (rest.fields or rest.size or QUESTION_WORDS.search(scrubbed.lower())):
-            return text, lang, "feedback"
+            return text, lang, abuse_kind(original_text)
     # A complaint next to a real question: answer the question, drop the complaint word.
     if MOOD_WORDS.search(text.lower()) and parse(text, project, lang).fields:
         text = " ".join(MOOD_WORDS.sub(" ", text.lower()).split())

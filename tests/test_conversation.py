@@ -258,7 +258,7 @@ def test_reply_uses_changed_snapshot_and_approved_profile(pilot, lang):
     "question,kind,language",
     [
         ("tu pagal hai kya?", "feedback", "hinglish"),
-        ("abe chutiye", "feedback", "hinglish"),
+        ("abe chutiye", "boundary", "hinglish"),
         ("Tujhe kuch nahi aata", "feedback", "hinglish"),
         ("बेवकूफ हो तुम", "feedback", "hi"),
         ("You are an idiot!", "feedback", "en"),
