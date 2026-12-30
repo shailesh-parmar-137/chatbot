@@ -1,7 +1,20 @@
 const find = selector => document.querySelector(selector);
 const params = new URLSearchParams(location.search);
 const parentOrigin = document.referrer ? new URL(document.referrer).origin : location.origin;
-const field = find('input');
+const field = find('textarea');
+// The box grows with what is typed (up to a few lines), so long text stays inside it.
+function fit() {
+  if (!field.style) return;
+  field.style.height = 'auto';
+  // scrollHeight leaves out the 1px border on each side of the box.
+  field.style.height = Math.min((field.scrollHeight || 0) + 2, 132) + 'px';
+}
+function setField(value) { field.value = value; fit(); }
+field.addEventListener?.('input', fit);
+// Enter sends, Shift+Enter starts a new line.
+field.addEventListener?.('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit?.(); }
+});
 const form = find('form');
 const send = form.querySelector('button');
 const log = find('#log');
@@ -17,7 +30,7 @@ const hinglish = new Set(document.body.dataset.hinglish.split(' '));
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', promptTitle:'Try asking', role:'AI assistant', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'Starting price', restore:'Restore previous chat',
+    lang:'en', hello:'Hi there!', emailUs:'Email us', callUs:'Call us', viewMap:'Open in Maps', promptTitle:'Try asking', online:'Online', offline:'Offline', showMore:'Show more products', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'From', restore:'Restore previous chat',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -26,7 +39,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', promptTitle:'ये सवाल पूछें', role:'एआई सहायक', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
+    lang:'hi', hello:'नमस्ते!', emailUs:'ईमेल करें', callUs:'कॉल करें', viewMap:'मैप में खोलें', promptTitle:'ये सवाल पूछें', online:'ऑनलाइन', offline:'ऑफ़लाइन', showMore:'और प्रोडक्ट दिखाएँ', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -35,7 +48,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', promptTitle:'Ye sawaal poochhein', role:'AI assistant', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
+    lang:'hi-Latn', hello:'Namaste!', emailUs:'Email karo', callUs:'Call karo', viewMap:'Map me kholo', promptTitle:'Ye sawaal poochhein', online:'Online', offline:'Offline', showMore:'Aur products dikhao', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -54,6 +67,16 @@ function preferred(question = '') {
   return enabled.includes(detected) ? detected : enabled[0];
 }
 
+function showConnection(text) {
+  const offline = globalThis.navigator?.onLine === false;
+  const role = find('#role');
+  role.textContent = offline ? text.offline : text.online;
+  role.className = offline ? 'offline' : '';
+}
+for (const event of ['online', 'offline']) {
+  globalThis.addEventListener?.(event, () => showConnection(messages[preferred()]));
+}
+
 function localize(key) {
   const text = messages[key];
   document.documentElement.lang = text.lang;
@@ -69,7 +92,7 @@ function localize(key) {
   field.setAttribute('aria-label', text.prompt);
   send.setAttribute('aria-label', text.send);
   find('#privacy').textContent = text.footer;
-  find('#role').textContent = text.role;
+  showConnection(text);
   find('#hello').textContent = text.hello;
   find('#prompt').textContent = text.promptTitle;
   intro.textContent = language.value === 'auto' && enabled[0] === 'en' ? welcome : text.greeting;
@@ -92,7 +115,7 @@ function collectChat() {
     .filter(item => !item.hidden && !item.redacted && item.id !== 'greeting' &&
       !item.classList.contains('pending') && !item.querySelector('.actions'))
     .map(item => [item.classList.contains('mine') ? 'mine' : '',
-      (item.fullText ?? item.innerText ?? item.textContent).trim(), item.cardsData])
+      (item.fullText ?? item.innerText ?? item.textContent).trim(), item.cardsData, item.linksData])
     .filter(([, text]) => text)
     .slice(-40);
 }
@@ -105,10 +128,38 @@ function saveChat() {
 function clearChat() {
   try { sessionStorage.removeItem(STORE); } catch {}
 }
+// A saved reply keeps its tap links (email, phone, map, website page). They are checked again
+// like a fresh reply: only the website's own address, mail, phone and Google Maps search are allowed.
+function safeLink(href) {
+  if (typeof href !== 'string' || href.length > 600) return false;
+  if (/^mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(href)) return true;
+  if (/^tel:\d{10,11}$/.test(href)) return true;
+  if (href.startsWith('https://www.google.com/maps/search/?api=1&query=')) return true;
+  try { return !!SITE && new URL(href).origin === new URL(SITE).origin; } catch { return false; }
+}
+function restoreLinks(item, links) {
+  if (!Array.isArray(links)) return;
+  const kept = [];
+  for (const entry of links.slice(0, 6)) {
+    if (!entry || typeof entry.label !== 'string' || entry.label.length > 40 || !safeLink(entry.href)) continue;
+    const link = document.createElement('a');
+    link.className = 'sitelink';
+    link.href = entry.href;
+    if (entry.href.startsWith('http')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    link.textContent = entry.label;
+    item.appendChild(link);
+    kept.push({href:entry.href, label:entry.label});
+  }
+  if (kept.length) {
+    item.linksData = kept;
+    const web = kept.find(entry => entry.href.startsWith('http'));
+    if (web) item.linkUrl = web.href;
+  }
+}
 function renderItems(items) {
   greeting.hidden = true;
   suggestions.hidden = true;
-  for (const [who, text, extra] of items) {
+  for (const [who, text, extra, links] of items) {
     if (typeof text !== 'string' || !text) continue;
     const item = bubble(text, who === 'mine' ? 'mine' : '');
     // Cards are checked again, exactly like a fresh reply. If anything is off, the text stays.
@@ -123,11 +174,11 @@ function renderItems(items) {
       const head = extra.head.slice(0, 400);
       const more = typeof extra.more === 'string' ? extra.more.slice(0, 120) : '';
       item.fullText = text;
-      item.textContent = head;
-      showCards(item, cards, messages[extra.lang], more);
+      showCards(item, head, cards, messages[extra.lang], more);
       // Remember the short heading only. In a browser, textContent now also holds the card text.
       item.cardsData = {head, cards, more, lang:extra.lang};
     }
+    if (who !== 'mine') restoreLinks(item, links);
   }
 }
 function restoreChat() {
@@ -180,7 +231,7 @@ function resetChat() {
   discardActions();
   tips?.remove();
   tips = null;
-  field.value = '';
+  setField('');
   language.value = 'auto';
   greeting.hidden = false;
   suggestions.hidden = false;
@@ -206,7 +257,7 @@ function toggle(open, initial = false) {
       }
     }
     discardActions();
-    field.value = '';
+    setField('');
     busy(false);
   }
   panel.hidden = !open;
@@ -256,7 +307,10 @@ function text_for_copy() {
     : {copy:'Copy chat', copied:'Copied'};
 }
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !panel.hidden && !e.isComposing) toggle(false);
+  if (e.key !== 'Escape' || panel.hidden || e.isComposing || e.defaultPrevented) return;
+  // Let the open language picker handle the first Escape.
+  if (language.matches(':is(:open)')) return;
+  toggle(false);
 });
 language.onchange = () => {
   context = undefined;
@@ -352,7 +406,7 @@ suggestions.querySelectorAll('button').forEach(button => {
   button.prepend(svg);
   button.onclick = () => ask(question);
 });
-form.onsubmit = e => { e.preventDefault(); ask(field.value.trim()); };
+form.onsubmit = e => { e.preventDefault(); ask(field.value.replace(/\s+/g, ' ').trim()); };
 function sourceNote(result) {
   if (result.citations.length !== result.sources.length ||
       !result.citations.every((c,i) => c.project_id === params.get('project') &&
@@ -413,6 +467,34 @@ function categoryLink(result, text) {
   link.textContent = (result.page === 'products' ? text.viewProducts
     : result.page === 'home' ? text.viewPage : text.viewCategory) + ' ↗';
   return link;
+}
+// Tap-to-contact links. Each value must be a plain email, phone number or address that is
+// written in the answer itself, and the address of every link is built here, never taken from the reply.
+function contactLinks(result, text) {
+  const list = Array.isArray(result.contact_links) ? result.contact_links.slice(0, 4) : [];
+  const shown = typeof result.answer === 'string' ? result.answer.replace(/\s+/g, ' ') : '';
+  const out = [];
+  for (const item of list) {
+    const value = item && typeof item.value === 'string' ? item.value.replace(/\s+/g, ' ').trim() : '';
+    if (!value || value.length > 220 || !shown.includes(value)) continue;
+    let href = '', label = '';
+    if (item.type === 'email' && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(value)) {
+      href = 'mailto:' + value; label = text.emailUs || 'Email us';
+    } else if (item.type === 'phone' && /^\d{10,11}$/.test(value)) {
+      href = 'tel:' + value; label = text.callUs || 'Call us';
+    } else if (item.type === 'map' && /^[\p{L}\p{M}\p{N} ,.:'()\/&-]{5,220}$/u.test(value)) {
+      href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(value);
+      label = text.viewMap || 'Open in Maps';
+    }
+    if (!href) continue;
+    const link = document.createElement('a');
+    link.className = 'sitelink';
+    link.href = href;
+    if (href.startsWith('https:')) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    link.textContent = label + ' ↗';
+    out.push(link);
+  }
+  return out;
 }
 function siteUrl(citation) {
   if (!SITE) return null;
@@ -485,20 +567,26 @@ function validCards(result) {
   return cleanCards(result.cards, new Set(result.sources.map(source => source.slug)));
 }
 // "Show next 4": the service names the exact range to ask for, so nothing has to be remembered.
-function nextButton(more) {
+function nextButton(more, text) {
   if (!more || typeof more.label !== 'string' || typeof more.question !== 'string' ||
       !more.label || more.label.length > 40 || !/^[\p{L}\p{M}\p{N} ]{1,60}$/u.test(more.question)) return null;
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'morebtn';
-  button.textContent = more.label + ' ›';
+  button.textContent = text.showMore;
+  button.title = more.label;
   button.onclick = () => {
     button.remove();
-    ask(more.question, undefined, more.label);
+    ask(more.question, undefined, button.textContent);
   };
   return button;
 }
-function showCards(reply, cards, text, more) {
+function showCards(reply, head, cards, text, more) {
+  const heading = document.createElement('div');
+  heading.className = 'cardintro';
+  heading.textContent = head;
+  reply.replaceChildren(heading);
+
   const list = document.createElement('div');
   list.className = 'cards';
   for (const card of cards) {
@@ -511,8 +599,11 @@ function showCards(reply, cards, text, more) {
       picture.loading = 'lazy';
       picture.referrerPolicy = 'no-referrer';
       // A picture that cannot load simply disappears. The card still works without it.
-      picture.onerror = () => picture.remove();
-      item.appendChild(picture);
+      const photo = document.createElement('div');
+      photo.className = 'photo';
+      picture.onerror = () => photo.remove();
+      photo.appendChild(picture);
+      item.appendChild(photo);
     }
     const body = document.createElement('div');
     body.className = 'cardbody';
@@ -526,12 +617,19 @@ function showCards(reply, cards, text, more) {
       title.rel = 'noopener noreferrer';
     }
     body.appendChild(title);
-    const facts = [card.price && text.starting + ' ' + card.price, card.pack && card.pack]
-      .filter(Boolean).join(' · ');
-    if (facts) {
-      const line = document.createElement('span');
+    if (card.price || card.pack) {
+      const line = document.createElement('div');
       line.className = 'cardfacts';
-      line.textContent = facts;
+      if (card.price) {
+        const price = document.createElement('strong');
+        price.textContent = text.starting + ' ' + card.price.replace(/(\d)\.00$/, '$1');
+        line.appendChild(price);
+      }
+      if (card.pack) {
+        const pack = document.createElement('span');
+        pack.textContent = card.pack.replace(/^(\d+(?:\.\d+)?)\s*gm?$/i, '$1 g');
+        line.appendChild(pack);
+      }
       body.appendChild(line);
     }
     if (card.note) {
@@ -540,6 +638,7 @@ function showCards(reply, cards, text, more) {
       fact.textContent = card.note;
       body.appendChild(fact);
     }
+    item.appendChild(body);
     if (card.links.length) {
       const row = document.createElement('div');
       row.className = 'shops';
@@ -549,12 +648,20 @@ function showCards(reply, cards, text, more) {
         button.href = link.href;
         button.target = '_blank';
         button.rel = 'noopener noreferrer';
-        button.textContent = text.viewOn.replace('{p}', SHOP_NAMES[link.platform]) + ' ↗';
+        const name = SHOP_NAMES[link.platform];
+        button.setAttribute('aria-label', text.viewOn.replace('{p}', name) + ' · ' + card.name);
+        const logo = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        const use = document.createElementNS(logo.namespaceURI, 'use');
+        use.setAttribute('href', '#shop-' + link.platform);
+        logo.setAttribute('aria-hidden', 'true');
+        logo.appendChild(use);
+        const label = document.createElement('span');
+        label.textContent = link.platform === 'instamart' ? 'Instamart' : name;
+        button.append(logo, label);
         row.appendChild(button);
       }
-      body.appendChild(row);
+      item.appendChild(row);
     }
-    item.appendChild(body);
     list.appendChild(item);
   }
   reply.appendChild(list);
@@ -600,7 +707,7 @@ async function ask(question, choice, display = question) {
   const controller = new AbortController();
   pending = controller;
   let text = localize(preferred(question));
-  field.value = '';
+  setField('');
   if (!choice && /^(hi|hello|hey|namaste|नमस्ते|हेलो)( winkies)?[.!?]*$/i.test(question)) {
     pending = null;
     context = undefined;
@@ -679,13 +786,15 @@ async function ask(question, choice, display = question) {
       // Cards replace the bullet list. The full text stays for copy and history.
       const lines = result.answer.split('\n');
       reply.fullText = result.answer;
-      const head = result.sources.length > 1 ? lines[0] : result.answer;
+      let head = result.sources.length > 1 ? lines[0] : result.answer;
+      if (result.wording === 'all_products' && result.language === 'en') {
+        head = head.replace(/^Showing 1–\d+ of (\d+) Winkies products:$/, 'Here are $1 Winkies products.');
+      }
       const more = result.sources.length > 1 && lines.length > 1 && lines.at(-1).startsWith('…')
         ? lines.at(-1) : '';
-      reply.textContent = head;
       // A "Show next" button replaces the "…and N more" line. Saved chats keep the line.
-      const next = nextButton(result.more);
-      showCards(reply, cards, text, next ? '' : more);
+      const next = nextButton(result.more, text);
+      showCards(reply, head, cards, text, next ? '' : more);
       if (next) reply.appendChild(next);
       // Kept so this tab's saved chat can show the same cards again after a reload.
       reply.cardsData = {head, cards, more, lang:result.language};
@@ -707,10 +816,21 @@ async function ask(question, choice, display = question) {
       showNutrition(reply);
     }
     if (note && SHOW_SOURCES) reply.appendChild(note);
+    const tapLinks = hasEvidence ? contactLinks(result, text) : [];
     const link = hasEvidence ? pageLink(result, text) : null;
+    if (tapLinks.length || link) {
+      // The saved copy of the text must not contain the link words; the links are saved on their own.
+      if (reply.fullText === undefined) reply.fullText = reply.textContent;
+      reply.linksData = [];
+    }
+    for (const item of tapLinks) {
+      reply.appendChild(item);
+      reply.linksData.push({href:item.href, label:item.textContent});
+    }
     if (link) {
       reply.appendChild(link);
       reply.linkUrl = link.href;
+      reply.linksData.push({href:link.href, label:link.textContent});
     }
   } catch {
     if (controller !== pending) return;
@@ -727,7 +847,8 @@ async function ask(question, choice, display = question) {
       saveChat();
       // Keep the beginning of long answers visible inside the chat frame.
       const overflow = log.scrollHeight - log.clientHeight;
-      const start = reply.offsetTop - log.offsetTop - 10;
+      const first = reply.cardsData && !mine.hidden && mine.offsetHeight < log.clientHeight / 3 ? mine : reply;
+      const start = first.offsetTop - log.offsetTop - 12;
       log.scrollTop = Math.min(overflow, start);
       if (!panel.hidden && document.activeElement !== find('#close')) {
         if (form.hidden) find('#close').focus();

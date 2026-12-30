@@ -20,11 +20,11 @@
     const narrow = window.matchMedia('(max-width: 423px)');
     function resize(expanded) {
       frame.dataset.open = String(expanded);
-      const edge = expanded ? 'clamp(0px, 100vw - 424px, 12px)' : '12px';
+      const edge = expanded ? 'clamp(0px, 100vw - 464px, 12px)' : '12px';
       frame.style.right = edge;
       frame.style.bottom = edge;
-      frame.style.width = expanded ? 'min(424px, 100vw)' : 'min(184px, 100vw - 24px)';
-      const height = narrow.matches ? '100dvh' : 'min(674px, 100dvh - ' + edge + ')';
+      frame.style.width = expanded ? 'min(464px, 100vw)' : 'min(184px, 100vw - 24px)';
+      const height = narrow.matches ? '100dvh' : 'min(790px, 100dvh - ' + edge + ')';
       frame.style.height = expanded ? height : '88px';
     }
     resize(open);

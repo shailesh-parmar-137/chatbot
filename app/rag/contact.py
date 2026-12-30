@@ -62,6 +62,24 @@ def kind(body):
     return "address"
 
 
+MAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+NUMBER = re.compile(r"(?<!\d)(\d{10,11})(?!\d)")
+
+
+def contact_links(bodies):
+    """Tap targets read from the saved contact text itself: email, phone and address."""
+    out = []
+    for body in bodies:
+        found = kind(body)
+        if found == "email" and (m := MAIL.search(body)):
+            out.append({"type": "email", "value": m.group(0)})
+        elif found == "phone" and (m := NUMBER.search(body)):
+            out.append({"type": "phone", "value": m.group(1)})
+        elif found == "address":
+            out.append({"type": "map", "value": " ".join(body.split())})
+    return out[:4]
+
+
 def contact_answer(question, index, project, language):
     """Deterministic answer from the saved contact page. None if not a contact question."""
     text = normalized(question)
@@ -118,7 +136,9 @@ def contact_answer(question, index, project, language):
     )
     result = refused(language, index.snapshot)
     source = {"slug": pool[0][1].slug, "name": label}
+    links = contact_links(s.body for _, s in pool) if label == "Contact" else []
     return result | {
+        "contact_links": links,
         "status": "answered",
         "answer": label + "\n" + body,
         "reply": LEAD[language] + body if language != "en" else body,

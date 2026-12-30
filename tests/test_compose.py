@@ -105,3 +105,23 @@ def test_topic_reports_the_judge_and_survives_one_failure():
     assert c.topic("x", Provider(topic="other")) == "other"
     assert c.topic("x", Provider(fail=True)) is None
     assert c.topic("x", object()) is None
+
+
+def test_contact_links_come_only_from_the_saved_contact_text():
+    from app.rag.contact import contact_links
+
+    links = contact_links(
+        [
+            "Drop us a line: help@winkies.co.in. Best for general queries: We reply within 24 hours",
+            "Give us a ring: 18001202010. Best for quick help: Mon-Fri, 9 AM - 5 PM",
+            "Registered Office: 296, Kalukhan Road, Boral Kolkata, West Bengal 700 154",
+        ]
+    )
+    assert [(x["type"], x["value"]) for x in links] == [
+        ("email", "help@winkies.co.in"),
+        ("phone", "18001202010"),
+        (
+            "map",
+            "Registered Office: 296, Kalukhan Road, Boral Kolkata, West Bengal 700 154",
+        ),
+    ]

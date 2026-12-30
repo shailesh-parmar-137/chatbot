@@ -967,3 +967,9 @@ def test_strong_abuse_gets_a_calm_boundary_not_an_apology_or_a_no_data_excuse():
         "mc donalds",
     ):
         assert prepare(fine, project, "auto")[2] != "boundary", fine
+
+
+def test_clarifying_question_offers_its_own_two_answers_as_buttons(pilot):  # noqa: F811
+    result, _ = pilot.turn("under 50rs above product show me", "other", confidence=0.2)
+    assert result["wording"] == "range_clarify"
+    assert result["tips"] == ["products under 50 rupees", "products above 50 rupees"]

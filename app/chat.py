@@ -422,6 +422,10 @@ def _ask(
             and (shown := media.cards(result, index, project, conn))
         ):
             result["cards"] = shown
-        if result.get("status") == "unavailable" and not result.get("sources"):
+        if (
+            result.get("status") == "unavailable"
+            and not result.get("sources")
+            and not result.get("tips")
+        ):
             result["tips"] = tips.make(question, index, project)
         return result

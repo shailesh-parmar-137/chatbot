@@ -427,6 +427,11 @@ def widget_script():
     return FileResponse(WIDGET / "widget.js")
 
 
+@app.get("/logo.png")
+def logo():
+    return FileResponse(WIDGET / "logo.png", media_type="image/png")
+
+
 @app.get("/panel.js")
 def panel_script():
     return FileResponse(WIDGET / "panel.js")

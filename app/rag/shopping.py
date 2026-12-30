@@ -196,6 +196,13 @@ PRICE_RANGE = re.compile(
 )
 
 
+BOTH_WAYS = {
+    "en": "Do you mean products under {limit}, or products above {limit}?",
+    "hinglish": "Aap {limit} se kam ke products dekhna chahte hain ya {limit} se zyada ke?",
+    "hi": "आप {limit} से कम के प्रोडक्ट देखना चाहते हैं या {limit} से ज़्यादा के?",
+}
+
+
 def money(value, currency):
     return f"{currency}{Decimal(value):g}"
 
@@ -420,6 +427,25 @@ def interpret(question, index, project, provider, language, model, previous, sel
         bounds = tuple(sorted(Decimal(span.group(i)) for i in (1, 2)))
         raw = RANGE.sub(" ", raw)
     amounts = MONEY.findall(raw)
+    if len(amounts) == 1 and UNDER.search(raw) and FLOOR.search(raw) and not bounds:
+        # "under 50 above": two opposite limits on one amount. Ask, never guess or say "no data".
+        lang = language if language in BOTH_WAYS else "en"
+        return refused(language, index.snapshot) | {
+            "answer": BOTH_WAYS[lang].format(
+                limit=money(Decimal(amounts[0]), project.currency)
+            ),
+            "wording": "range_clarify",
+            # The two answers to the question itself, not generic suggestions.
+            "tips": [
+                f"products under {Decimal(amounts[0]):g} rupees",
+                f"products above {Decimal(amounts[0]):g} rupees",
+            ],
+        }
+    if len(amounts) == 2 and not bounds and UNDER.search(raw) and FLOOR.search(raw):
+        # "above 50 under 100" is a range written with a limit on each side.
+        bounds = tuple(sorted(Decimal(a) for a in amounts))
+        raw = FLOOR.sub(" ", UNDER.sub(" ", MONEY.sub(" ", raw)))
+        amounts = []
     floor = bool(FLOOR.search(raw)) and len(amounts) == 1 and not UNDER.search(raw)
     if any(c in raw for c in "$€£%<>+-−") or re.search(
         r"\d\s*[,/]\s*\d"

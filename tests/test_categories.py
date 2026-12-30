@@ -518,3 +518,9 @@ def test_a_bare_number_next_to_the_word_price_is_a_price_claim():
         got = _claim(question)
         assert got and got["wording"] == "claim_check", question
         assert "₹70" in got["answer"] and "500" not in got["answer"]
+
+
+def test_under_and_above_on_one_amount_asks_which_way():
+    from app.rag.shopping import BOTH_WAYS
+
+    assert all("{limit}" in text for text in BOTH_WAYS.values())

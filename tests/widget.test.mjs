@@ -80,7 +80,7 @@ function panel(respond, examples = [], siteUrl = '', storage = undefined, real =
   const messages=[];
   script('panel.js',{
     document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam',siteUrl,sources}},documentElement:{},
-      querySelector:key=>nodes[key],createElement:element,createElementNS:element,addEventListener(){}},
+      querySelector:key=>nodes[key==='textarea'?'input':key],createElement:element,createElementNS:element,addEventListener(){}},
     ...(storage?{sessionStorage:storage}:{}),
     location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
     fetch:async (url,opt)=>{
@@ -571,7 +571,7 @@ test('cards show picture, price, pack and one button per platform, in place of t
   const ui=panel(()=>ok(cardsReply([good('a'),good('b')])),[],'https://www.winkies.co.in');
   await ui.submit('Show Swiss rolls');
   const reply=ui.last();
-  assert.equal(reply.textContent,'Swiss Rolls · 2 products:');
+  assert.equal(find(reply,n=>n.className==='cardintro')[0].textContent,'Swiss Rolls · 2 products:');
   assert.equal(reply.fullText.includes('…and 3 more'),true);
   const shown=find(reply,n=>n.className==='card');
   assert.equal(shown.length,2);
@@ -579,13 +579,35 @@ test('cards show picture, price, pack and one button per platform, in place of t
   assert.equal(img[0].src,'https://api.winkies.synnnc.com/storage/x/a.jpg');
   assert.equal(img[0].referrerPolicy,'no-referrer');
   const buttons=find(shown[0],n=>n.className==='shop');
-  assert.deepEqual(buttons.map(b=>b.textContent),['View on Blinkit ↗','View on Zepto ↗']);
+  assert.deepEqual(buttons.map(b=>b.children[1].textContent),['Blinkit','Zepto']);
+  assert.deepEqual(buttons.map(b=>b.children[0].children[0].href),['#shop-blinkit','#shop-zepto']);
+  assert.equal(buttons[0]['aria-label'],'View on Blinkit · Vanilla a');
+  const facts=find(shown[0],n=>n.className==='cardfacts')[0];
+  assert.deepEqual(facts.children.map(f=>f.textContent),['From ₹50','90 g']);
   assert.equal(buttons[0].rel,'noopener noreferrer');
   assert.equal(buttons[0].target,'_blank');
   assert.equal(find(reply,n=>n.className==='more')[0].textContent,'…and 3 more not shown.');
   assert.equal(find(reply,n=>n.className==='actions').length,0,'no product choice buttons next to cards');
   img[0].onerror();
   assert.equal(find(shown[0],n=>n.src).length,0,'a picture that fails to load is removed');
+});
+
+test('catalog cards use the total only on the first page and preserve exact prices and copy text',async()=>{
+  const card={...good('a'),price:'₹50.75',pack:'2 × 90 g',
+    links:[shop('instamart','https://www.swiggy.com/instamart/item/1')]};
+  const ui=panel((_,page)=>ok(cardsReply([card,good('b')],{
+    wording:'all_products',
+    answer:'Showing '+(page===1?'1–2':'3–4')+' of 12 Winkies products:\n• Vanilla · ₹50.75'
+  })),[],'',undefined,true);
+  await ui.submit('Show me Winkies products');
+  const first=ui.last();
+  assert.equal(first.cardsData.head,'Here are 12 Winkies products.');
+  assert.match(first.fullText,/^Showing 1–2 of 12/);
+  const facts=find(first,n=>n.className==='cardfacts')[0];
+  assert.deepEqual(facts.children.map(f=>f.textContent),['From ₹50.75','2 × 90 g']);
+  assert.equal(find(first,n=>n.className==='shop')[0].textContent,'Instamart');
+  await ui.submit('show products 3 to 4');
+  assert.equal(ui.last().cardsData.head,'Showing 3–4 of 12 Winkies products:');
 });
 
 test('cards reject anything unsafe and fall back to the plain list',async()=>{
@@ -632,9 +654,9 @@ test('a reloaded tab shows the same cards again, checked once more, and the plai
   const second=panel(()=>ok({}),[],'https://www.winkies.co.in',storage);
   const bubbles=second.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className));
   const reply=bubbles.at(-1);
-  assert.equal(reply.textContent,'Swiss Rolls · 2 products:');
+  assert.equal(find(reply,n=>n.className==='cardintro')[0].textContent,'Swiss Rolls · 2 products:');
   assert.equal(find(reply,n=>n.className==='card').length,2);
-  assert.deepEqual(find(reply,n=>n.className==='shop').map(b=>b.textContent.split(' ')[2]),['Blinkit','Zepto','Blinkit','Zepto']);
+  assert.deepEqual(find(reply,n=>n.className==='shop').map(b=>b.children[1].textContent),['Blinkit','Zepto','Blinkit','Zepto']);
   // Saved data that was tampered with is not trusted: the text is shown, never the card.
   const saved=JSON.parse(storage.getItem('catalog.chat.winkies'));
   saved.at(-1)[2].cards[0].links[0].href='https://evil.example/x';
@@ -729,16 +751,17 @@ test('a chat restored twice keeps its short heading (a browser reads child text 
   for(const reply of replies) assert.equal(reply.cardsData.head,'Swiss Rolls · 2 products:');
 });
 
-test('a Show next button asks for the exact range, shows its own label, and replaces the more line',async()=>{
+test('Show more products asks for the exact range and replaces the more line',async()=>{
   const reply=cardsReply([good('a'),good('b')],{more:{label:'Show next 4',question:'show products 5 to 8'}});
   const ui=panel(()=>ok(reply),[],'https://www.winkies.co.in');
   await ui.submit('give me more product');
   const button=find(ui.last(),n=>n.className==='morebtn')[0];
-  assert.equal(button.textContent,'Show next 4 ›');
+  assert.equal(button.textContent,'Show more products');
+  assert.equal(button.title,'Show next 4');
   assert.equal(find(ui.last(),n=>n.className==='more').length,0,'no plain more line next to the button');
   await button.onclick();
   assert.equal(ui.requests.at(-1).question,'show products 5 to 8');
-  assert.equal(ui.nodes['#log'].children.some(item=>item.textContent==='Show next 4'),true,'the visitor bubble shows the label');
+  assert.equal(ui.nodes['#log'].children.some(item=>item.textContent==='Show more products'),true,'the visitor bubble shows the label');
   for(const more of [{label:'x',question:'<script>'},{label:'',question:'products 5 to 8'},{label:'x'.repeat(41),question:'products 5 to 8'},'nope']){
     const bad=panel(()=>ok(cardsReply([good('a')],{more})),[],'https://www.winkies.co.in');
     await bad.submit('x');
@@ -774,4 +797,63 @@ test('the source note is hidden from customers unless the service asks for it', 
   const bad=panel(()=>{const result=choices('en');result.status='answered';result.sources.pop();result.citations.pop();result.citations[0].slug='other';return ok(result);},[],'',undefined,false,'0');
   await bad.submit('Vanilla price');
   assert.doesNotMatch(bad.last().textContent,/Vanilla/);
+});
+
+test('contact links open mail, phone and map only for values written in the answer', async () => {
+  const contact=()=>{
+    const result=choices('en');
+    result.status='answered';
+    result.answer='Contact\nDrop us a line: help@winkies.co.in\nGive us a ring: 18001202010';
+    result.sources.pop();
+    result.citations.pop();
+    result.sources[0].token=undefined;
+    result.contact_links=[
+      {type:'email',value:'help@winkies.co.in'},
+      {type:'phone',value:'18001202010'},
+      {type:'email',value:'evil@example.com'},      // not in the answer
+      {type:'phone',value:'javascript:alert(1)'},   // not a number
+    ];
+    return ok(result);
+  };
+  const view=panel(contact,[],'',undefined,false,'0');
+  await view.submit('contact email');
+  const links=view.last().children.filter(item=>item.href);
+  assert.deepEqual(links.map(item=>item.href),['mailto:help@winkies.co.in','tel:18001202010']);
+});
+
+test('after a reload the saved links are rebuilt as links, not left as plain words', async () => {
+  const contact=()=>{
+    const result=choices('en');
+    result.status='answered';
+    result.answer='Contact\nDrop us a line: help@winkies.co.in';
+    result.sources.pop();
+    result.citations.pop();
+    result.sources[0].token=undefined;
+    result.sources[0].slug='contact';
+    Object.assign(result.citations[0],{slug:'contact',fields:['title','body']});
+    result.contact_links=[{type:'email',value:'help@winkies.co.in'}];
+    return ok(result);
+  };
+  const site='http://localhost:3001';
+  const storage=memory();
+  const first=panel(contact,[],site,storage,true,'0');
+  await first.submit('contact email');
+  const saved=JSON.parse(storage.getItem('catalog.chat.winkies'));
+  const bot=saved.at(-1);
+  assert.doesNotMatch(bot[1],/Email us/);                       // link words are not saved as text
+  assert.ok(bot[3].some(item=>item.href==='mailto:help@winkies.co.in'));
+  const bubbleOf=view=>view.nodes['#log'].children.filter(item=>/(^|\s)bubble\s*$/.test(item.className)).at(-1);
+  const again=panel(()=>ok({}),[],site,storage,true,'0');
+  assert.ok(bubbleOf(again).children.some(item=>item.href==='mailto:help@winkies.co.in'));
+  // A saved link that is not mail, phone, Maps or the website itself is dropped.
+  bot[3]=[{href:'javascript:alert(1)',label:'x'},{href:'https://evil.example/x',label:'y'}];
+  storage.setItem('catalog.chat.winkies',JSON.stringify(saved));
+  const bad=panel(()=>ok({}),[],site,storage,true,'0');
+  assert.equal(bubbleOf(bad).children.filter(item=>item.href).length,0);
+});
+
+test('a question typed over several lines is sent as one clean line', async () => {
+  const ui=panel(()=>ok(choices('en')));
+  await ui.submit('price of   choco\nswiss roll');
+  assert.equal(ui.requests[0].question,'price of choco swiss roll');
 });
