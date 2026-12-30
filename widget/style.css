@@ -47,25 +47,28 @@ header{
 .identity{min-width:0;line-height:1.2}
 .identity strong,.identity span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .identity strong{font-size:21px;font-weight:800;letter-spacing:-.55px}
-.identity span{font-size:12px;margin-top:3px;font-weight:500}
-#role::before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;background:#45dc81}
+.identity span{display:flex;align-items:center;gap:6px;font-size:12px;margin-top:3px;font-weight:500}
+#role::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:#45dc81}
 #role.offline::before{background:#ffd3c2}
 .sprinkles{flex:1;min-width:0;height:50px;color:#ffb2ac;opacity:.5;pointer-events:none}
 .language{display:flex;flex:none;align-items:center;position:relative;border:1px solid #ffffff80;background:#ffffff1a;border-radius:30px;-webkit-tap-highlight-color:transparent}
-.language .line{position:absolute;left:9px;width:16px;height:16px;pointer-events:none}
-.language::after,#log button:not(.cancel)::after,.bubble summary::after{
+.language .line{position:absolute;inset-block:0;margin-block:auto;width:16px;height:16px;pointer-events:none}
+.language .line:first-child{left:10px}
+.language .chevron{right:9px;stroke-width:2.2}
+#log button:not(.cancel,.morebtn)::after,.bubble summary::after{
   content:"";display:block;width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(-45deg)
 }
-.language::after{position:absolute;right:12px;top:12px;transform:rotate(45deg);pointer-events:none}
 .language:has(select:open){border-color:white;background:#ffffff2b}
-.language:has(select:open)::after{top:15px;transform:rotate(225deg)}
+.language:has(select:open) .chevron{transform:rotate(180deg)}
 select{appearance:none;min-width:0;width:111px;text-overflow:ellipsis;min-height:35px;font-size:13px;font-weight:550;cursor:pointer;border:none;border-radius:30px;padding:0 23px 0 30px;background:transparent}
 select:has(option[value=auto]:checked){width:88px}
 option{color:var(--ink);background:#fff}
 /* Keep the system picker on browsers without customizable selects. */
 @supports (appearance:base-select) and selector(::picker(select)){
   #language,#language::picker(select){appearance:base-select}
-  #language{align-items:center;line-height:1.4}
+  #language{align-items:center;line-height:1;field-sizing:content;width:auto;padding-inline:32px}
+  #language>button{display:flex;align-items:center;padding:0}
+  #language selectedcontent{display:block;text-box:trim-both cap alphabetic}
   #language::picker-icon{display:none}
   #language::picker(select){
     left:anchor(center);right:auto;translate:-50% 0;margin-block:8px;
@@ -110,8 +113,8 @@ option{color:var(--ink);background:#fff}
 }
 #log #suggestions button{padding:10px 17px 10px 11px;box-shadow:0 2px 3px #62342607}
 #suggestions svg{color:var(--jam);background:var(--wash);width:34px;height:34px;border-radius:10px;padding:7px}
-#log button:not(.cancel)::after{margin-left:auto;color:var(--jam)}
-#log button:not(.cancel):hover{background:var(--wash);border-color:var(--edge)}
+#log button:not(.cancel,.morebtn)::after{margin-left:auto;color:var(--jam)}
+#log button:not(.cancel,.morebtn):hover{background:var(--wash);border-color:var(--edge)}
 #log .cancel{justify-content:center;border:none;color:var(--muted);background:none;text-decoration:underline;text-underline-offset:3px;margin-top:3px}
 .bubble{
   font-size:15px;width:fit-content;max-width:95%;background:white;white-space:pre-wrap;
@@ -174,8 +177,9 @@ footer .line{width:14px;height:14px}
   #close,#copy,#fresh{width:34px;height:36px}
 }
 @media(max-width:380px){
-  .sprinkles,.language .line{display:none}
+  .sprinkles,.language .line:first-child{display:none}
   .language{margin-left:auto}
+  .language #language{padding-inline:11px 29px}
   select{width:86px;padding-left:10px}
   select:has(option[value=auto]:checked){width:66px}
   .identity strong{font-size:17px}
@@ -267,10 +271,11 @@ a.cardname:hover{text-decoration:underline}
 .shop::after{content:"↗";font-size:12px}
 .shop:hover,.shop:focus-visible{border-color:var(--cherry);background:var(--wash)}
 #log .morebtn{
-  justify-content:center;gap:9px;color:var(--cherry);font-size:15px;font-weight:700;
-  margin:4px auto 0;padding:9px 14px;border:none;background:transparent;width:fit-content
+  justify-content:center;text-align:center;color:var(--cherry);font-size:14px;font-weight:650;
+  width:fit-content;min-height:40px;margin:12px auto 0;padding:8px 20px;
+  border:1px solid currentColor;border-radius:999px;background:white
 }
-#log .morebtn:not(.cancel)::after{transform:rotate(45deg);margin:-4px 0 0;border-width:0 2px 2px 0}
+#log .morebtn:hover{background:var(--wash)}
 .restore{margin-top:10px;align-self:flex-start;font-weight:600;padding:8px 12px;border-radius:999px;border:1px solid var(--jam);background:#fff;color:var(--jam)}
 .restore:hover{background:var(--jam);color:#fff}
 

@@ -27,10 +27,44 @@ const intro = find('#intro');
 const welcome = intro.textContent;
 const enabled = Array.from(language.options, option => option.value).slice(1);
 const hinglish = new Set(document.body.dataset.hinglish.split(' '));
+const suggestionTranslations = new Map([
+  ['Show Swiss rolls', {hi:'स्विस रोल दिखाओ', 'hi-Latn':'Swiss rolls dikhao'}],
+  ['How much is Novo Vanilla?', {hi:'नोवो वैनिला की कीमत क्या है?', 'hi-Latn':'Novo Vanilla ka price kya hai?'}],
+  ['Choco Swiss Roll nutrition', {hi:'चोको स्विस रोल की पोषण जानकारी', 'hi-Latn':'Choco Swiss Roll ka nutrition batao'}],
+  ['When was Winkies launched?', {hi:'विंकीज़ कब लॉन्च हुआ था?', 'hi-Latn':'Winkies kab launch hua tha?'}],
+  ['cheapest cake', {hi:'सबसे सस्ता केक कौन सा है?', 'hi-Latn':'Sabse sasta cake kaunsa hai?'}],
+  ['cake under 100', {hi:'₹100 से कम के केक दिखाओ', 'hi-Latn':'₹100 se kam ke cakes dikhao'}]
+]);
+
+function suggestionLabel(question, lang) {
+  return suggestionTranslations.get(question)?.[lang] ?? question;
+}
+
+// Match the follow-up formats from app/tips.py and app/rag/shopping.py.
+function followUpLabel(question, lang) {
+  if (lang === 'en' || suggestionTranslations.has(question)) return suggestionLabel(question, lang);
+  const hindi = lang === 'hi';
+  const product = /^(.+) (price|nutrition|pack size)$/.exec(question);
+  if (product) {
+    const [, name, field] = product;
+    if (field === 'price') return name + (hindi ? ' की कीमत क्या है?' : ' ka price kya hai?');
+    if (field === 'nutrition') return name + (hindi ? ' की पोषण जानकारी' : ' ka nutrition batao');
+    return name + (hindi ? ' का पैक साइज़ क्या है?' : ' ka pack size kya hai?');
+  }
+  const range = /^products (under|above) (\d+(?:\.\d+)?) rupees$/.exec(question);
+  if (range) {
+    const under = range[1] === 'under';
+    const amount = '₹' + range[2];
+    return hindi
+      ? amount + (under ? ' से कम' : ' से ज़्यादा') + ' के प्रोडक्ट दिखाओ'
+      : amount + (under ? ' se kam' : ' se zyada') + ' ke products dikhao';
+  }
+  return question;
+}
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', emailUs:'Email us', callUs:'Call us', viewMap:'Open in Maps', promptTitle:'Try asking', online:'Online', offline:'Offline', showMore:'Show more products', auto:'Auto', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'From', restore:'Restore previous chat',
+    lang:'en', hello:'Hi there!', emailUs:'Email us', callUs:'Call us', viewMap:'Open in Maps', promptTitle:'Try asking', online:'Online', offline:'Offline', showMore:'Show more products', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'From', restore:'Restore previous chat',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -39,7 +73,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', emailUs:'ईमेल करें', callUs:'कॉल करें', viewMap:'मैप में खोलें', promptTitle:'ये सवाल पूछें', online:'ऑनलाइन', offline:'ऑफ़लाइन', showMore:'और प्रोडक्ट दिखाएँ', auto:'स्वतः', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
+    lang:'hi', hello:'नमस्ते!', emailUs:'ईमेल करें', callUs:'कॉल करें', viewMap:'मैप में खोलें', promptTitle:'ये सवाल पूछें', online:'ऑनलाइन', offline:'ऑफ़लाइन', showMore:'और प्रोडक्ट दिखाएँ', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -48,7 +82,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', emailUs:'Email karo', callUs:'Call karo', viewMap:'Map me kholo', promptTitle:'Ye sawaal poochhein', online:'Online', offline:'Offline', showMore:'Aur products dikhao', auto:'Auto', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
+    lang:'hi-Latn', hello:'Namaste!', emailUs:'Email karo', callUs:'Call karo', viewMap:'Map me kholo', promptTitle:'Ye sawaal poochhein', online:'Online', offline:'Offline', showMore:'Aur products dikhao', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -81,7 +115,6 @@ function localize(key) {
   const text = messages[key];
   document.documentElement.lang = text.lang;
   language.setAttribute('aria-label', text.language);
-  language.options[0].textContent = text.auto;
   panel.setAttribute('aria-label', text.chat);
   find('#close').setAttribute('aria-label', text.close);
   find('#copy').setAttribute('aria-label', text_for_copy().copy);
@@ -95,6 +128,9 @@ function localize(key) {
   showConnection(text);
   find('#hello').textContent = text.hello;
   find('#prompt').textContent = text.promptTitle;
+  for (const {question, label} of starters) {
+    label.textContent = suggestionLabel(question, text.lang);
+  }
   intro.textContent = language.value === 'auto' && enabled[0] === 'en' ? welcome : text.greeting;
   return text;
 }
@@ -240,7 +276,7 @@ function resetChat() {
   pending?.abort();
   pending = null;
   discardActions();
-  tips?.remove();
+  tips?.group.remove();
   tips = null;
   setField('');
   language.value = 'auto';
@@ -326,9 +362,10 @@ document.addEventListener('keydown', e => {
 language.onchange = () => {
   context = undefined;
   discardActions();
-  localize(preferred());
+  const key = preferred();
+  localize(key);
+  tips?.update(key);
 };
-localize(preferred());
 
 function bubble(message, who = '') {
   const item = document.createElement('div');
@@ -371,9 +408,6 @@ function offer(reply, text, options, keepAnswer = false) {
   reply.appendChild(group);
 }
 
-// The project's own example questions double as help under a "couldn't find that" reply.
-const tipQuestions = Array.from(suggestions.querySelectorAll('button'), item => item.textContent.trim())
-  .filter(Boolean).slice(0, 4);
 // The service suggests follow-ups that fit the question. Anything unexpected falls back to the examples.
 function tipsFor(result) {
   const list = result.tips;
@@ -383,25 +417,35 @@ function tipsFor(result) {
   return clean.length ? clean : tipQuestions;
 }
 let tips = null;
-function offerTips(reply, text, questions) {
+function offerTips(reply, languageKey, questions) {
   if (!questions.length) return;
   const group = document.createElement('div');
   group.className = 'tips';
   const title = document.createElement('small');
-  title.textContent = text.tryTitle;
   group.appendChild(title);
-  for (const question of questions) {
+  const buttons = questions.map(() => {
     const item = document.createElement('button');
-    item.textContent = question;
-    item.onclick = () => ask(question);
     group.appendChild(item);
+    return item;
+  });
+  function update(key) {
+    const text = messages[key];
+    group.lang = text.lang;
+    title.textContent = text.tryTitle;
+    buttons.forEach((item, i) => {
+      const question = questions[i];
+      item.textContent = followUpLabel(question, text.lang);
+      // Keep the exact catalog query and the displayed language, even in Auto.
+      item.onclick = () => ask(question, undefined, item.textContent, key);
+    });
   }
-  tips = group;
+  update(languageKey);
+  tips = {group, update};
   reply.appendChild(group);
 }
 
-suggestions.querySelectorAll('button').forEach(button => {
-  const question = button.textContent;
+const starters = Array.from(suggestions.querySelectorAll('button'), button => {
+  const question = button.textContent.trim();
   const artwork = [
     [/price|cost|how much|कीमत/i, 'tag'],
     [/nutrition|label|pack|weight|पोषण/i, 'label'],
@@ -414,9 +458,13 @@ suggestions.querySelectorAll('button').forEach(button => {
   svg.setAttribute('class', 'line');
   svg.setAttribute('aria-hidden', 'true');
   svg.appendChild(use);
-  button.prepend(svg);
-  button.onclick = () => ask(question);
+  const label = document.createElement('span');
+  button.replaceChildren(svg, label);
+  button.onclick = () => ask(label.textContent);
+  return {question, label};
 });
+const tipQuestions = starters.map(item => item.question).filter(Boolean).slice(0, 4);
+localize(preferred());
 form.onsubmit = e => { e.preventDefault(); ask(field.value.replace(/\s+/g, ' ').trim()); };
 function sourceNote(result) {
   if (result.citations.length !== result.sources.length ||
@@ -708,14 +756,14 @@ function showNutrition(reply) {
   }
 }
 
-async function ask(question, choice, display = question) {
+async function ask(question, choice, display = question, replyLanguage = language.value) {
   if (!question || pending || field.disabled || panel.hidden) return;
   discardActions();
-  tips?.remove();
+  tips?.group.remove();
   tips = null;
   const controller = new AbortController();
   pending = controller;
-  let text = localize(preferred(question));
+  let text = localize(replyLanguage === 'auto' ? preferred(question) : replyLanguage);
   setField('');
   if (!choice && /^(hi|hello|hey|namaste|नमस्ते|हेलो)( winkies)?[.!?]*$/i.test(question)) {
     pending = null;
@@ -740,7 +788,7 @@ async function ask(question, choice, display = question) {
   try {
     const response = await fetch('/v1/chat', {
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({question,choice,context,language:language.value,
+      body:JSON.stringify({question,choice,context,language:replyLanguage,
         project_id:params.get('project'),revision:Number(document.body.dataset.revision)}),
       signal:AbortSignal.any([controller.signal, AbortSignal.timeout(150000)])
     });
@@ -762,7 +810,7 @@ async function ask(question, choice, display = question) {
     const result = await response.json();
     if (controller !== pending) return;
     if (!enabled.includes(result.language) ||
-        (language.value !== 'auto' && result.language !== language.value)) {
+        (replyLanguage !== 'auto' && result.language !== replyLanguage)) {
       throw new Error('Unexpected language');
     }
     text = localize(result.language);
@@ -813,7 +861,7 @@ async function ask(question, choice, display = question) {
     }
     if (result.status === 'unavailable' && !result.sources.length) {
       reply.fullText = reply.textContent;
-      offerTips(reply, text, tipsFor(result));
+      offerTips(reply, result.language, tipsFor(result));
     }
     if (note && result.wording === 'nutrition_label') {
       // Keep the plain lines, so a reloaded tab can build the same table again.

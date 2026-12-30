@@ -52,7 +52,7 @@ function panel(respond, examples = [], siteUrl = '', storage = undefined, real =
       querySelector(selector){
         return selector==='.actions' ? (this.children.find(c=>c.className==='actions')||null) : this.children[0];
       },
-      replaceChildren(...nodes){this.children=[];this.append(...nodes);},
+      replaceChildren(...nodes){this.textContent='';this.children=[];this.append(...nodes);},
       appendChild(node){this.children.push(node);node.parent=this;},
       after(node){const siblings=this.parent.children;siblings.splice(siblings.indexOf(this)+1,0,node);node.parent=this.parent;},
       append(...nodes){for(const node of nodes)this.appendChild(node);},
@@ -73,7 +73,8 @@ function panel(respond, examples = [], siteUrl = '', storage = undefined, real =
   const nodes=Object.fromEntries(keys.map(key=>[key,element()]));
   nodes.form.querySelector=()=>element();
   nodes['#log'].querySelectorAll=()=>nodes['#log'].children.filter(c=>String(c.className||'').split(/\s+/).includes('bubble'));
-  nodes['#suggestions'].querySelectorAll=()=>examples.map(textContent=>({textContent,prepend(){}}));
+  const starters=examples.map(textContent=>Object.assign(element(),{textContent}));
+  nodes['#suggestions'].querySelectorAll=()=>starters;
   const language=nodes['#language'];
   language.options=['auto','en','hi','hinglish'].map(value=>({value}));
   language.value='auto';
@@ -460,6 +461,48 @@ test('032 · a stale choice (409) offers a fresh question and discards the old c
   assert.equal(retry.context,undefined);
 });
 
+test('Hindi suggestions switch back to English, keep their icons and send the displayed question',async()=>{
+  const examples=['Show Swiss rolls','How much is Novo Vanilla?','Choco Swiss Roll nutrition','When was Winkies launched?'];
+  const miss={language:'hi',status:'unavailable',answer:'जानकारी नहीं मिली।',sources:[],citations:[]};
+  const ui=panel(()=>ok(miss),examples,'',undefined,true);
+  const buttons=ui.nodes['#suggestions'].querySelectorAll('button');
+  const labels=()=>buttons.map(b=>b.textContent);
+  assert.deepEqual(labels(),examples);
+  ui.select('hi');
+  const hindi=labels();
+  assert.ok(hindi.every(label=>/[\u0900-\u097f]/.test(label)));
+  ui.select('en');
+  assert.deepEqual(labels(),examples);
+  ui.select('hi');
+  assert.deepEqual(buttons.map(b=>b.children[0].children[0].href),['#cake','#tag','#label','#book']);
+  await buttons[1].onclick();
+  assert.equal(ui.requests[0].language,'hi');
+  assert.equal(ui.requests[0].question,hindi[1]);
+  assert.equal(ui.nodes['#log'].children.at(-2).textContent,hindi[1]);
+  const tips=ui.last().children.find(item=>item.className==='tips');
+  assert.deepEqual(tips.children.filter(item=>item.onclick).map(item=>item.textContent),hindi);
+});
+
+test('Hinglish suggestions follow the selected language and keep custom prompts intact',async()=>{
+  const examples=['Show Swiss rolls','How much is Novo Vanilla?','Choco Swiss Roll nutrition','When was Winkies launched?','Custom prompt'];
+  const translated=['Swiss rolls dikhao','Novo Vanilla ka price kya hai?','Choco Swiss Roll ka nutrition batao','Winkies kab launch hua tha?','Custom prompt'];
+  const miss={language:'hinglish',status:'unavailable',answer:'Nahi mila.',sources:[],citations:[]};
+  const ui=panel(()=>ok(miss),examples,'',undefined,true);
+  const buttons=ui.nodes['#suggestions'].querySelectorAll('button');
+  ui.select('hi');
+  ui.select('hinglish');
+  assert.deepEqual(buttons.map(b=>b.textContent),translated);
+  ui.select('auto');
+  assert.deepEqual(buttons.map(b=>b.textContent),examples);
+  ui.select('hinglish');
+  await buttons[2].onclick();
+  assert.equal(ui.requests[0].language,'hinglish');
+  assert.equal(ui.requests[0].question,translated[2]);
+  assert.equal(ui.nodes['#log'].children.at(-2).textContent,translated[2]);
+  const tips=ui.last().children.find(item=>item.className==='tips');
+  assert.deepEqual(tips.children.filter(item=>item.onclick).map(item=>item.textContent),translated.slice(0,4));
+});
+
 test('a "could not find that" reply offers the example questions and keeps them out of the saved text',async()=>{
   const miss={language:'en',status:'unavailable',answer:'Sorry, I could not find that.',
     snapshot_id:'s',synced_at:'2026-12-20T00:00:00Z',sources:[],citations:[]};
@@ -500,6 +543,46 @@ test('the service can suggest follow-ups that fit the question, with the example
   const labels2=ui2.last().children.find(item=>item.className==='tips').children
     .filter(item=>item.onclick).map(item=>item.textContent);
   assert.deepEqual(labels2,['Show Swiss rolls']);
+});
+
+test('existing product tips switch languages and keep the catalog name and original query',async()=>{
+  const tips=['Novo Vanilla price','Swiss Roll nutrition','Mini Cake pack size','cheapest cake'];
+  const ui=panel(body=>ok({language:body.language,status:'unavailable',answer:'Sorry',sources:[],citations:[],tips}));
+  ui.select('en');
+  await ui.submit('price');
+  const group=ui.last().children.find(item=>item.className==='tips');
+  const buttons=group.children.slice(1);
+  const labels=()=>buttons.map(item=>item.textContent);
+  assert.deepEqual(labels(),tips);
+  ui.select('hi');
+  assert.equal(group.children[0].textContent,'ये आज़मा सकते हैं');
+  assert.deepEqual(labels(),['Novo Vanilla की कीमत क्या है?','Swiss Roll की पोषण जानकारी',
+    'Mini Cake का पैक साइज़ क्या है?','सबसे सस्ता केक कौन सा है?']);
+  ui.select('hinglish');
+  assert.equal(group.children[0].textContent,'Ye try kar sakte ho');
+  assert.deepEqual(labels(),['Novo Vanilla ka price kya hai?','Swiss Roll ka nutrition batao',
+    'Mini Cake ka pack size kya hai?','Sabse sasta cake kaunsa hai?']);
+  await buttons[0].onclick();
+  assert.equal(ui.requests.at(-1).question,tips[0]);
+  assert.equal(ui.requests.at(-1).language,'hinglish');
+  assert.equal(ui.nodes['#log'].children.at(-2).textContent,'Novo Vanilla ka price kya hai?');
+});
+
+test('Auto follows the detected language for budget suggestions without losing the amount or direction',async()=>{
+  const tips=['products under 75.50 rupees','products above 75.50 rupees','cake under 100','Custom prompt'];
+  const ui=panel(()=>ok({language:'hi',status:'unavailable',answer:'कीमत बताइए',sources:[],citations:[],tips}));
+  await ui.submit('कीमत');
+  const buttons=ui.last().children.find(item=>item.className==='tips').children.slice(1);
+  assert.deepEqual(buttons.map(item=>item.textContent),['₹75.50 से कम के प्रोडक्ट दिखाओ',
+    '₹75.50 से ज़्यादा के प्रोडक्ट दिखाओ','₹100 से कम के केक दिखाओ','Custom prompt']);
+  await buttons[1].onclick();
+  assert.equal(ui.requests.at(-1).question,tips[1]);
+  assert.equal(ui.requests.at(-1).language,'hi');
+  assert.equal(ui.nodes['#language'].value,'auto');
+  ui.select('hinglish');
+  const updated=ui.last().children.find(item=>item.className==='tips').children.slice(1);
+  assert.deepEqual(updated.map(item=>item.textContent),['₹75.50 se kam ke products dikhao',
+    '₹75.50 se zyada ke products dikhao','₹100 se kam ke cakes dikhao','Custom prompt']);
 });
 
 test('cancelling the product buttons under a list keeps the list, a clarify question is still cancelled',async()=>{
