@@ -14,7 +14,7 @@ CONTACT = re.compile(
         r"contact|contact us|phone|mobile number|call|calling|help\s*line|helpline|toll[\s-]?free|"
         r"customer\s+(?:care|support|service)|support|e-?mail|mail\s+id|reach|office|hq|"
         r"head\s*office|headquarters?|registered|address|sampark|bulk|corporate gifting|"
-        r"distribution|partnership|dealership|franchise|feedback|complaint|number|"
+        r"distribution|partnership|dealership|franchise|feedback|complaint|number|located|location|situated|"
         r"संपर्क|फोन|फ़ोन|नंबर|ईमेल|पता|हेल्पलाइन"
     ),
     re.I,

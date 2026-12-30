@@ -17,28 +17,34 @@ CONFLICT = {
 
 MESSAGES = {
     "en": (
-        'Sorry, I couldn\'t find that. Try a product name, a price such as "cake under 100", or a pack size, for example "Choco Swiss Roll price".',
+        'I can\'t confirm that, because I don\'t have it in the Winkies data. I only know product names, prices, pack sizes, nutrition labels and the website pages. You can ask, for example, "Choco Swiss Roll price", "cakes under 100" or "nutrition of English Tea Cake".',
         "Which product do you mean?",
         "Starting price",
         "Pack",
-        "Catalog matches",
+        "Matching products:",
     ),
     "hi": (
-        'माफ़ कीजिए, यह जानकारी नहीं मिली। प्रोडक्ट का नाम, कीमत (जैसे "100 से कम केक") या पैक साइज़ पूछें।',
+        'मैं यह पक्का नहीं कर सकता, क्योंकि विंकीज़ के डेटा में यह जानकारी नहीं है। मेरे पास सिर्फ़ प्रोडक्ट के नाम, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज हैं। आप पूछ सकते हैं, जैसे "Choco Swiss Roll की कीमत", "100 से कम केक" या "English Tea Cake का न्यूट्रिशन"।',
         "कौन सा प्रोडक्ट चाहिए?",
         "शुरुआती कीमत",
         "पैक",
-        "कैटलॉग में मिले प्रोडक्ट",
+        "ये प्रोडक्ट मिले:",
     ),
     "hinglish": (
-        'Maaf kijiye, ye mujhe nahi mila. Product ka naam, price (jaise "100 se kam cake") ya pack size poochh sakte hain, jaise "Choco Swiss Roll ka price".',
+        'Ye main confirm nahi kar sakta, kyunki Winkies ke data me ye jaankari nahi hai. Mere paas sirf products ke naam, price, pack size, nutrition label aur website ke pages hain. Aap pooch sakte ho, jaise "Choco Swiss Roll ka price", "100 se kam cake" ya "English Tea Cake ka nutrition".',
         "Kaunsa product chahiye?",
         "Shuruaati price",
         "Pack",
-        "Catalog mein ye mile",
+        "Ye products mile:",
     ),
 }
 
+
+ONE_MATCH = {
+    "en": "Matching product:",
+    "hi": "ये प्रोडक्ट मिला:",
+    "hinglish": "Ye product mila:",
+}
 
 PACK_PRICE_NOTE = {
     "en": "The catalog gives a starting price only. The exact price for this pack is unconfirmed.",
@@ -233,7 +239,13 @@ def render(
         ]
         response = result(
             "clarify" if clarify_needed else "answered",
-            (clarify if clarify_needed else catalog)
+            (
+                clarify
+                if clarify_needed
+                else catalog
+                if len(docs) > 1
+                else ONE_MATCH[language]
+            )
             + "\n"
             + "\n".join("• " + label for label in labels),
             docs,

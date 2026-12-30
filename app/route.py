@@ -33,7 +33,8 @@ DATA = Path(__file__).resolve().parents[1] / "training" / "routes.tsv"
 ARTIFACT = STORAGE / "route-v1.json"
 CANDIDATES = STORAGE / "review" / "route-candidates.tsv"
 HANDLERS = ("catalog", "where_to_buy", "currency", "website")
-LABELS = (*HANDLERS, "none")
+# "readonly": asks the bot to change, delete or break something. It only reads, so it says so.
+LABELS = (*HANDLERS, "readonly", "none")
 LANGUAGES = {"en", "hi", "hinglish"}
 # Close enough to an example, and clearly closer to it than to any other kind of question.
 # Vectors are centered first (the shared direction of all examples is removed), which is what
@@ -48,13 +49,14 @@ def key(text):
     return re.sub(r"\s+", " ", normalized(text).casefold()).strip(" .?!।")
 
 
-def usable(text):
+def usable(text, strict=True):
+    """strict=False is only for examples of requests the bot must refuse, which are never shown."""
     plain = " ".join(normalized(text).split())
     return (
         bool(plain)
         and len(plain) <= 120
         and "\t" not in plain
-        and not unsafe_request(plain)
+        and (not strict or not unsafe_request(plain))
     )
 
 
@@ -67,7 +69,11 @@ def phrases(path=None):
             raise ValueError("Invalid route schema")
         for row in reader:
             label, lang, text = row["label"], row["language"], row["phrase"]
-            if label not in LABELS or lang not in LANGUAGES or not usable(text or ""):
+            if (
+                label not in LABELS
+                or lang not in LANGUAGES
+                or not usable(text or "", strict=label != "readonly")
+            ):
                 raise ValueError(f"Bad route example: {text!r}")
             if key(text) in seen:
                 raise ValueError(f"Duplicate route example: {text!r}")
@@ -166,12 +172,35 @@ def build(provider):
     return len(missing), len(items)
 
 
+# "... hai na", "... right?", "... isn't it": the visitor states a claim and asks to be told
+# yes. That is never a request for a list, a shop or a link, so no handler may take it.
+CONFIRM = re.compile(
+    r"\b(?:hai|hain|ho|hota|hote|tha|the)\s+na\s*[?!.]*$"
+    r"|\bsahi\s+(?:hai|hain|na|hai\s+na)\b|\bgalat\s+(?:hai|hain|na)\b"
+    r"|\b(?:right|correct|true|isn'?t\s+it|is\s+that\s+(?:so|right|correct)|is\s+this\s+(?:right|correct|true))\s*[?!.]*$"
+    r"|\btrue\s+or\s+false\b|\bagree\b",
+    re.I,
+)
+
+
 def route(question, provider):
     """(label, similarity) for a question, or None when routing is not available."""
     router = load(provider.identity)
     if not router:
         return None
-    return router.pick(provider.embed([question])[0])
+    label, similarity = router.pick(provider.embed([question])[0])
+    if label in HANDLERS and CONFIRM.search(normalized(question)):
+        return "none", similarity
+    return label, similarity
+
+
+def refuses(question, provider):
+    """True when the question is, by meaning, a request to change or delete data."""
+    try:
+        picked = route(question, provider)
+    except Exception:  # provider down: the fixed rules already ran, never block on this
+        return False
+    return bool(picked and picked[0] == "readonly")
 
 
 def handler(label, question, index, project, provider, language):

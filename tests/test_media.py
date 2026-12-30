@@ -261,3 +261,34 @@ def test_product_picture_returns_that_product_with_its_saved_picture():
     assert product_picture("show me a picture", index, project, "auto", conn) is None
     kept = SimpleNamespace(slugs=("a",))
     assert product_picture("iski photo", index, project, "auto", conn, kept)
+
+
+def test_other_shop_question_is_answered_honestly_not_refused_as_an_order():
+    from app.privacy import action_only
+    from app.rag.categories import other_shop
+    from app.rag.site import permitted
+
+    project, index = world()
+    index.snapshot = {"synced_at": datetime.now(), "snapshot_id": "x"}
+    index.snapshot_id, index.synced_at = "x", "2026-12-22T00:00:00+00:00"
+    index.sections = lambda: []
+    for question in (
+        "can i buy this product in flipkart",
+        "is it available on Amazon?",
+        "flipkart par milega kya",
+    ):
+        got = other_shop(question, index, project, "auto")
+        assert got and got["status"] == "answered", question
+        assert "don't have" in got["answer"] or "nahi" in got["answer"]
+        assert (
+            "Blinkit, Zepto and Instamart" in got["answer"]
+            or "Blinkit" in got["answer"]
+        )
+    # The privacy rule no longer calls "buy ... on a shop" an order.
+    assert permitted("can i buy this product in flipkart")
+    assert not action_only("can i buy this product in flipkart")
+    # A real order request is still refused.
+    assert not permitted("place an order for 2 cakes")
+    # No other shop named, or no buying wording: left to other handlers.
+    assert other_shop("where can I buy", index, project, "auto") is None
+    assert other_shop("flipkart", index, project, "auto") is None

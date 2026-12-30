@@ -87,7 +87,8 @@ SOCIAL = {
 }
 COMPLAINT = re.compile(
     r"\b(?:bad|worst|terrible|awful|hate|disappointed|bakwa+s|bekaa?r|ghatiya|"
-    r"kharab|pasand nahi|not good|complaint)\b|खराब|पसंद नहीं|शिकायत"
+    r"kharab|pasand nahi|not good|complaint|complain|complaining|poor|stale|spoil(?:t|ed)|"
+    r"expired|baasi|sad gaya|fungus|dirty)\b|खराब|पसंद नहीं|शिकायत"
 )
 
 # These lines have no product, policy or other business facts.
@@ -173,9 +174,9 @@ COPY = {
         "hi": 'ज़रूर! आप {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल या नीतियों के बारे में पूछ सकते हैं। जैसे: "सबसे सस्ता केक", "Swiss rolls दिखाओ" या "Winkies के बारे में"।',
     },
     "unknown": {
-        "en": 'Sorry, I don\'t have that information about {name} yet. I can help with products, prices, pack sizes, nutrition labels and policies. Try "cheapest cake", "show Swiss rolls" or "about Winkies".',
-        "hinglish": 'Maaf kijiye, ye jaankari abhi mere paas {name} ke baare mein nahi hai. Main products, prices, pack sizes, nutrition labels aur policies mein madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
-        "hi": 'माफ़ कीजिए, यह जानकारी अभी मेरे पास {name} के बारे में नहीं है। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और नीतियों में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
+        "en": 'I can\'t confirm that, because I don\'t have it in the {name} data. I can help with products, prices, pack sizes, nutrition labels and website pages. Try "cheapest cake", "show Swiss rolls" or "about Winkies".',
+        "hinglish": 'Ye main confirm nahi kar sakta, kyunki {name} ke data me ye jaankari nahi hai. Main products, prices, pack sizes, nutrition labels aur website ke pages me madad kar sakta hoon. Aap "sabse sasta cake", "show Swiss rolls" ya "about Winkies" try kar sakte hain.',
+        "hi": 'मैं यह पक्का नहीं कर सकता, क्योंकि {name} के डेटा में यह जानकारी नहीं है। मैं प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज में मदद कर सकता हूँ। "सबसे सस्ता केक" या "Winkies के बारे में" आज़माएँ।',
     },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
@@ -276,8 +277,11 @@ def prepare(question, project, language):
         text = shorter
     if not phrase(text):
         return text, lang, "feedback" if re.search(RUDE, original, re.I) else "welcome"
-    if (complaint or COMPLAINT.search(phrase(text))) and re.search(
-        r"\b(?:winkies|cakes?|rolls?|products?)\b|केक|प्रोडक्ट", phrase(text)
+    if (
+        complaint or COMPLAINT.search(phrase(text)) or COMPLAINT.search(original)
+    ) and re.search(
+        r"\b(?:winkies|cakes?|rolls?|products?|quality|taste|packing|packaging|swad)\b|केक|प्रोडक्ट",
+        original,
     ):
         query = parse(text, project, lang)
         if not (

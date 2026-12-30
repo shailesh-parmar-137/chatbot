@@ -362,6 +362,17 @@ def site_url() -> str:
     return escape(value) if ok else ""
 
 
+def show_sources() -> str:
+    """ "1" only when the operator asks for the source note under each answer (staging checks)."""
+    envfile.load()
+    on = os.environ.get("CHATBOT_SHOW_SOURCES", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
+    return "1" if on else "0"
+
+
 def page(filename: str, profile: Profile):
     project = profile.project
     suggestions = project.suggestions if project.show_suggestions else []
@@ -386,6 +397,7 @@ def page(filename: str, profile: Profile):
             project_id=project.scope.project_id,
             revision=profile.revision,
             site_url=site_url(),
+            show_sources=show_sources(),
         )
     )
 

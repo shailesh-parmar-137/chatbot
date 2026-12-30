@@ -1,6 +1,7 @@
 """Product categories, counted and named from the saved product sections only."""
 
 import re
+from decimal import Decimal
 from difflib import SequenceMatcher
 
 from app.labels import source as source_label
@@ -459,10 +460,301 @@ def where_to_buy(question, index, project, language, force=False):
     }
 
 
+# A visitor states a fact and asks to be told yes ("price 500 hai na", "most expensive, right?").
+# The answer is yes or no with the real value from the saved catalog. Never a guess.
+CLAIM_CUE = re.compile(
+    r"\b(?:hai|hain|ho|hota|tha)\s+na\s*[?!.]*$|\bsahi\s+(?:hai|hain|na)\b|\bgalat\s+(?:hai|hain|na|ho)\b"
+    r"|\b(?:right|correct|true|isn'?t\s+it|is\s+that\s+(?:so|right|correct)|is\s+this\s+(?:right|correct|true))\s*[?!.]*$"
+    r"|\byou(?:'re|\s+are)\s+wrong\b|\btum\s+galat\b|\bwrong\b",
+    re.I,
+)
+CLAIM_PRICE = re.compile(
+    r"(?:₹|\brs\.?|\binr)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:₹|rs\b\.?|inr\b|rupees?\b|rupay[ae]?\b|rupya\b)",
+    re.I,
+)
+# A bare number next to the word "price" is a price too ("price is 100", "100 ka price").
+CLAIM_PRICE_WORD = re.compile(
+    r"\bprice\s*(?:is|hai|=|:)?\s*(\d+(?:\.\d+)?)\b(?!\s*(?:kg|gms?|grams?|g)\b)"
+    r"|\b(\d+(?:\.\d+)?)\s*(?:ka|ki|ke)?\s*price\b",
+    re.I,
+)
+CLAIM_PACK = re.compile(r"(\d+(?:\.\d+)?)\s*(kg|gms?|grams?|g)\b", re.I)
+CLAIM_LOW = re.compile(
+    r"\bsabse\s+(?:sasta|saste|kam\s+(?:price|daam))\b|\b(?:cheapest|least\s+expensive|lowest[\s-]*priced?)\b",
+    re.I,
+)
+CLAIM_HIGH = re.compile(
+    r"\bsabse\s+(?:mehenga|mahenga|mehnga|costly)\b|\b(?:most\s+expensive|costliest|priciest|highest[\s-]*priced?)\b",
+    re.I,
+)
+# A stated price or "cheapest" is never called true or false. The answer is the website price,
+# and the product card below it carries the shop links. The shops show their own price.
+_STARTS = {
+    "en": "{name} is {real}.",
+    "hinglish": "{name} ka price {real} hai.",
+    "hi": "{name} की कीमत {real} है।",
+}
+_LOW = {
+    "en": "{name} has the lowest price, {real}.",
+    "hinglish": "{name} ka price sabse kam hai, {real}.",
+    "hi": "{name} की कीमत सबसे कम है, {real}।",
+}
+_LOW_OTHER = {
+    "en": "{name} is {real}. The lowest is {other}, at {other_price}.",
+    "hinglish": "{name} ka price {real} hai. Sabse kam {other} ka hai, {other_price}.",
+    "hi": "{name} की कीमत {real} है। सबसे कम {other} की है, {other_price}।",
+}
+_HIGH = {
+    "en": "{name} has the highest price, {real}.",
+    "hinglish": "{name} ka price sabse zyada hai, {real}.",
+    "hi": "{name} की कीमत सबसे ज़्यादा है, {real}।",
+}
+_HIGH_OTHER = {
+    "en": "{name} is {real}. The highest is {other}, at {other_price}.",
+    "hinglish": "{name} ka price {real} hai. Sabse zyada {other} ka hai, {other_price}.",
+    "hi": "{name} की कीमत {real} है। सबसे ज़्यादा {other} की है, {other_price}।",
+}
+CLAIM_COPY = {
+    "price": {k: (v, v) for k, v in _STARTS.items()},
+    "pack": {
+        "en": (
+            "Yes. {name} comes in {real}.",
+            "No. {name} comes in {real}, not {claimed}.",
+        ),
+        "hinglish": (
+            "Haan. {name} ka pack {real} ka hai.",
+            "Nahi. {name} ka pack {real} ka hai, {claimed} ka nahi.",
+        ),
+        "hi": (
+            "हाँ। {name} का पैक {real} का है।",
+            "नहीं। {name} का पैक {real} का है, {claimed} का नहीं।",
+        ),
+    },
+    "low": {k: (_LOW[k], _LOW_OTHER[k]) for k in _LOW},
+    "high": {k: (_HIGH[k], _HIGH_OTHER[k]) for k in _HIGH},
+}
+
+
+def _grams(value, unit):
+    unit = unit.lower()
+    return Decimal(value) * (1000 if unit == "kg" else 1)
+
+
+def _claim_slug(question, index, project):
+    """The one product the claim is about. A part of the name is enough ("marble slice")."""
+    from app.rag.query import tokens
+
+    slug = _named_slug(question, index, project)
+    if slug:
+        return slug
+    brand = tokens(project.name, project.aliases)
+    names = {
+        s: tokens(p["name"], project.aliases) - brand for s, p in index.products.items()
+    }
+    named = tokens(question, project.aliases) & set().union(*names.values())
+    for words in (named, named - {"cake", "cakes"}):
+        found = [s for s, n in names.items() if words and words <= n]
+        if len(found) == 1:
+            return found[0]
+    return None
+
+
+def claim_check(question, index, project, language):
+    """Yes or no for one stated fact about one named product: price, pack size, cheapest or priciest."""
+    if project.scope != WINKIES or getattr(index, "scope", None) != WINKIES:
+        return None
+    text = normalized(question)
+    if not CLAIM_CUE.search(text) or "price" not in project.allowed_fields:
+        return None
+    slug = _claim_slug(question, index, project)
+    if slug is None:
+        return None
+    product = index.products[slug]
+    try:
+        real = Decimal(product["price"])
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    # Numbers that are not part of the product's own name: exactly the claim, nothing more.
+    numbers = re.findall(r"\d+(?:\.\d+)?", text)
+    for digits in re.findall(r"\d+", product["name"]):
+        if digits in numbers:
+            numbers.remove(digits)
+    if len(numbers) > 1:
+        return None
+    prices = CLAIM_PRICE.findall(text) or [
+        (a or b, "") for a, b in CLAIM_PRICE_WORD.findall(text)
+    ]
+    packs = CLAIM_PACK.findall(CLAIM_PRICE.sub(" ", text))
+    low, high = bool(CLAIM_LOW.search(text)), bool(CLAIM_HIGH.search(text))
+    if sum(map(bool, (prices, packs, low or high))) != 1 or (low and high):
+        return None
+    lang = parse(question, project, language).language
+    name = product["name"]
+    money = lambda v: f"{project.currency}{format(Decimal(v).normalize(), 'f')}"  # noqa: E731
+    fields = ["name"]
+    if prices:
+        claimed = {Decimal(a or b) for a, b in prices}
+        if len(claimed) != 1:
+            return None
+        value = claimed.pop()
+        kind, ok = "price", value == real
+        args = {"real": money(real), "claimed": money(value)}
+        fields.append("price")
+    elif packs:
+        match = re.search(r"(\d+(?:\.\d+)?)\s*(kg|gm|g)", product["pack"] or "", re.I)
+        if not match or len({(v, u.lower()) for v, u in packs}) != 1:
+            return None
+        value, unit = packs[0]
+        kind = "pack"
+        ok = _grams(value, unit) == _grams(*match.groups())
+        args = {"real": product["pack"], "claimed": f"{value}{unit.lower()}"}
+        fields.append("pack")
+    else:
+        try:
+            ranked = sorted(
+                (Decimal(p["price"]), p["name"]) for p in index.products.values()
+            )
+        except (ArithmeticError, TypeError, ValueError):
+            return None
+        kind = "low" if low else "high"
+        edge = ranked[0][0] if low else ranked[-1][0]
+        ok = real == edge
+        other = next(n for pr, n in (ranked if low else reversed(ranked)) if pr == edge)
+        args = {"real": money(real), "other": other, "other_price": money(edge)}
+        fields.append("price")
+    source = {"name": name, "slug": slug}
+    result = refused(lang, index.snapshot)
+    return result | {
+        "status": "answered",
+        "answer": CLAIM_COPY[kind][lang][0 if ok else 1].format(name=name, **args),
+        "wording": "claim_check",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": fields,
+                "section_ids": [],
+                "selection": "claim_check",
+            }
+        ],
+    }
+
+
+DELIVERY_Q = re.compile(
+    r"\b(?:deliver\w*|shipping|shipped|ship|courier|dispatch\w*|cod|pin\s*code|pincode)\b|cash on delivery",
+    re.I,
+)
+DELIVERY_COPY = {
+    "en": "I don't have delivery details such as areas, charges or timing here. {shops} Delivery is handled on those apps.",
+    "hinglish": "Mere paas delivery ki jaankari (area, charges ya time) nahi hai. {shops} Delivery un apps par hoti hai.",
+    "hi": "मेरे पास डिलीवरी की जानकारी (क्षेत्र, शुल्क या समय) नहीं है। {shops} डिलीवरी उन्हीं ऐप पर होती है।",
+}
+
+
+def delivery_answer(question, index, project, language):
+    """Delivery, shipping or cash-on-delivery questions: say what is not known, name the shops."""
+    sections = getattr(index, "sections", None)
+    if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question)
+    if not DELIVERY_Q.search(text):
+        return None
+    shops = next(
+        (
+            " ".join(x.body.split())
+            for x in sections()
+            if x.slug == "home" and x.title == "Also available on" and x.body.strip()
+        ),
+        None,
+    )
+    if not shops:
+        return None
+    lang = parse(question, project, language).language
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": DELIVERY_COPY[lang].format(shops=shops),
+        "wording": "products_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [],
+                "selection": "delivery",
+            }
+        ],
+        "page": "products",
+    }
+
+
+OTHER_SHOP = re.compile(
+    r"\b(flipkart|amazon|bigbasket|big\s+basket|jiomart|jio\s+mart|dmart|d-mart|meesho|myntra|ajio"
+    r"|snapdeal|magicpin|zomato|dunzo|reliance\s+smart)\b",
+    re.I,
+)
+OTHER_SHOP_COPY = {
+    "en": "I don't have any {shop} link for Winkies, so I can't say whether it is sold there. The shop links I have are for Blinkit, Zepto and Instamart, shown on each product. You can see all {n} products on the Products page.",
+    "hinglish": "Winkies ke liye mere paas {shop} ka link nahi hai, isliye main nahi bata sakta ki wahan milta hai ya nahi. Mere paas Blinkit, Zepto aur Instamart ke links hain, jo har product par dikhte hain. Saare {n} products aap Products page par dekh sakte hain.",
+    "hi": "विंकीज़ के लिए मेरे पास {shop} का लिंक नहीं है, इसलिए मैं नहीं बता सकता कि वहाँ मिलता है या नहीं। मेरे पास Blinkit, Zepto और Instamart के लिंक हैं, जो हर प्रोडक्ट पर दिखते हैं। सभी {n} प्रोडक्ट आप प्रोडक्ट पेज पर देख सकते हैं।",
+}
+
+
+def other_shop(question, index, project, language):
+    """ "Can I buy it on Flipkart": only the shops with a published link are named. No guess."""
+    sections = getattr(index, "sections", None)
+    if not callable(sections) or project.scope != WINKIES or index.scope != WINKIES:
+        return None
+    text = normalized(question)
+    found = OTHER_SHOP.search(text)
+    if not found:
+        return None
+    lowered = text.casefold()
+    if not (
+        BUY_Q.search(lowered)
+        or re.search(
+            r"\b(?:buy|available|sell|sells|sold|order|milta|milega|mil)\b", lowered
+        )
+    ):
+        return None
+    lang = parse(question, project, language).language
+    shop = " ".join(found.group(1).split()).title()
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": OTHER_SHOP_COPY[lang].format(shop=shop, n=len(index.products)),
+        "wording": "products_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [],
+                "selection": "other_shop",
+            }
+        ],
+        "page": "products",
+    }
+
+
 BUY_PRODUCT = {
-    "en": "{name} has a link on {shops}. Open it from the buttons below. Price and availability can differ on each app.",
-    "hinglish": "{name} ka link {shops} par hai. Neeche ke buttons se kholo. Har app par price aur availability alag ho sakti hai.",
-    "hi": "{name} का लिंक {shops} पर है। नीचे के बटन से खोलें। हर ऐप पर कीमत और उपलब्धता अलग हो सकती है।",
+    "en": "{name} has a link on {shops}. Open it from the buttons below.",
+    "hinglish": "{name} ka link {shops} par hai. Neeche ke buttons se kholo.",
+    "hi": "{name} का लिंक {shops} पर है। नीचे के बटन से खोलें।",
 }
 NO_BUY_LINK = {
     "en": "I don't have a Blinkit, Zepto or Instamart link for {name}. You can see it on the Products page.",
@@ -778,6 +1070,87 @@ def product_range(question, index, project, provider, language):
     result["wording"] = "all_products"
     result["page"] = "products"
     return result
+
+
+MORE_Q = re.compile(
+    r"(?:(?:give|show|dikhao|de|do)\s+)?(?:me\s+)?(?:some\s+|few\s+)?"
+    r"(?:more|next|aur|agle|aage|और|अगले)(?:\s+(?:products?|cakes?|items?|dikhao|dikhaiye|do|de|batao|दिखाओ))?"
+)
+
+
+ALL_SHOWN = {
+    "en": "That was the last one. You have seen all {n} Winkies products.",
+    "hinglish": "Ye aakhri tha. Aapne Winkies ke saare {n} products dekh liye.",
+    "hi": "यह आख़िरी था। आपने विंकीज़ के सभी {n} प्रोडक्ट देख लिए।",
+}
+
+
+def _all_shown(index, project, language, question):
+    lang = parse(question, project, language).language
+    result = refused(lang, index.snapshot)
+    source = {"slug": "products", "name": "Products page"}
+    return result | {
+        "status": "answered",
+        "answer": ALL_SHOWN[lang].format(n=len(index.products)),
+        "wording": "products_link",
+        "sources": [source],
+        "citations": [
+            source
+            | {
+                "source": source_label(project.name, "catalog"),
+                "project_id": project.scope.project_id,
+                "snapshot_id": str(index.snapshot_id),
+                "synced_at": index.synced_at,
+                "fields": ["category"],
+                "section_ids": [],
+                "selection": "all_shown",
+            }
+        ],
+        "page": "products",
+    }
+
+
+def more_products(question, index, project, provider, language, previous):
+    """ "give me more product" after a list: the very next slice, found from the products just shown."""
+    from app.rag.shopping import price_range
+
+    if previous is None or not getattr(previous, "slugs", None):
+        return None
+    if project.scope != WINKIES or getattr(index, "scope", None) != WINKIES:
+        return None
+    text = " ".join(normalized(question).casefold().strip(" .?!").split())
+    if not MORE_Q.fullmatch(text):
+        return None
+    shown = list(previous.slugs)
+    total = len(index.products)
+    by_name = [
+        p["slug"] for p in sorted(index.products.values(), key=lambda p: p["name"])
+    ]
+    try:
+        by_price = [
+            p["slug"]
+            for p in sorted(
+                index.products.values(), key=lambda p: (Decimal(p["price"]), p["slug"])
+            )
+        ]
+    except (ArithmeticError, TypeError, ValueError):
+        by_price = []
+    for order, ask in (
+        (by_name, "show products {a} to {b}"),
+        (by_price, "show prices {a} to {b}"),
+    ):
+        if not order:
+            continue
+        start = order.index(shown[0]) if shown[0] in order else -1
+        if start < 0 or order[start : start + len(shown)] != shown:
+            continue
+        last = start + len(shown)
+        if last >= total:
+            return _all_shown(index, project, language, question)
+        asked = ask.format(a=last + 1, b=min(last + LIST_LIMIT, total))
+        handler = product_range if order is by_name else price_range
+        return handler(asked, index, project, provider, language)
+    return None
 
 
 CURRENCY_Q = re.compile(r"\bcurr?[ae]n[cs]y\b|\bcurrenc\w*|मुद्रा|करेंसी", re.I)

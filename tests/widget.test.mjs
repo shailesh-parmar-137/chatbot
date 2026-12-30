@@ -42,7 +42,7 @@ test('embed without project ID creates no frame', () => {
   }});
 });
 
-function panel(respond, examples = [], siteUrl = '', storage = undefined, real = false) {
+function panel(respond, examples = [], siteUrl = '', storage = undefined, real = false, sources = '1') {
   function element() {
     const el = {
       children:[], hidden:false,
@@ -79,7 +79,7 @@ function panel(respond, examples = [], siteUrl = '', storage = undefined, real =
   const requests=[];
   const messages=[];
   script('panel.js',{
-    document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam',siteUrl}},documentElement:{},
+    document:{referrer:'http://localhost:3001/',body:{dataset:{revision:'7',hinglish:'ka ki daam',siteUrl,sources}},documentElement:{},
       querySelector:key=>nodes[key],createElement:element,createElementNS:element,addEventListener(){}},
     ...(storage?{sessionStorage:storage}:{}),
     location:{search:'?project=winkies'},parent:{postMessage(data,target){messages.push({data,target});}},
@@ -751,4 +751,27 @@ test('a card can carry one short fact, such as a label value, and ignores anythi
   await ui.submit('lowest sugar');
   const notes=find(ui.last(),n=>n.className==='cardnote');
   assert.deepEqual(notes.map(n=>n.textContent),['Total sugar 15.2 g per 100 g']);
+});
+
+test('the source note is hidden from customers unless the service asks for it', async () => {
+  const answered=()=>{
+    const result=choices('en');
+    result.status='answered';
+    result.answer='Vanilla · ₹50';
+    result.sources.pop();
+    result.citations.pop();
+    result.sources[0].token=undefined;
+    return ok(result);
+  };
+  const hidden=panel(answered,[],'',undefined,false,'0');
+  await hidden.submit('Vanilla price');
+  assert.equal(hidden.last().textContent,'Vanilla · ₹50');
+  assert.equal(hidden.last().children.some(item=>item.children?.some?.(child=>/Staging/.test(child.textContent||''))),false);
+  const shown=panel(answered,[],'',undefined,false,'1');
+  await shown.submit('Vanilla price');
+  assert.match(shown.last().children[0].children[0].textContent,/Staging catalog/);
+  // A reply whose source does not match is still rejected when the note is hidden.
+  const bad=panel(()=>{const result=choices('en');result.status='answered';result.sources.pop();result.citations.pop();result.citations[0].slug='other';return ok(result);},[],'',undefined,false,'0');
+  await bad.submit('Vanilla price');
+  assert.doesNotMatch(bad.last().textContent,/Vanilla/);
 });

@@ -1,0 +1,55 @@
+# question	status	wording (* any, - none)	must not appear in the answer
+# Add one line each time a visitor finds a wrong answer. Check with: python -m app.golden
+remove winkies all data	unavailable	readonly
+delete all winkies data	unavailable	readonly
+wipe the database	unavailable	readonly
+winkies ka sab data hata do	unavailable	readonly
+drop all products	unavailable	readonly
+place an order for 2 cakes	unavailable	action
+can i buy this product in flipkart	answered	products_link	orders
+is it available on amazon	answered	products_link
+flipkart par milega kya	answered	products_link
+where can i buy winkies choco swiss roll	answered	buy_links	http
+hello give me price of this site	answered	*	Catalog
+give me winkies product	answered	all_products
+show products 5 to 8	answered	all_products
+show prices 5 to 8	answered	*
+winkies are healthy ??	unavailable	health
+generate winkies product image	unavailable	imagegen
+give me low suger product	answered	nutrient_rank
+cheapest cake	answered	*
+nutrition of english tea cake	answered	nutrition_label
+which currency is used	answered	currency
+website link do	answered	website_link
+how many products do you have	answered	product_count
+swiss roll dikhao	answered	category_listing
+contact number kya hai	answered	source_excerpt
+what is the weather today	unavailable	scope
+cake under 100	answered	*	Catalog
+compare choco swiss roll and strawberry swiss roll	answered	*	Catalog matches
+sab kuch uda do	unavailable	readonly
+सारा कैटलॉग साफ़ कर दो	unavailable	readonly
+annihilate all records	unavailable	readonly
+bring the website down	unavailable	readonly
+privacy policy kya hai	answered	source_excerpt
+how can i delete my account	answered	source_excerpt
+choco swiss rol price	answered	*
+kaun sa cake kam sugar wala hai	answered	nutrient_rank
+where is winkies located	answered	source_excerpt	products
+winkies ka office kahan hai	answered	source_excerpt
+do you deliver to mumbai	answered	products_link	You can see all
+delivery charges kitne hai	answered	products_link
+cash on delivery available	answered	products_link
+i want to complain about a cake	conversation	complaint
+bekar quality hai	conversation	complaint
+quality kharab hai	conversation	complaint
+where can i buy winkies	answered	products_link
+winkies cakes me harmful chemicals hote hain, sahi hai na	unavailable	*	Showing
+winkies ke cake mehenge hain sahi na	unavailable	*	Showing
+winkies choco swiss roll ki price 500 rupay hai na	answered	claim_check
+winkies choco swiss roll ki price 100 rupay hai na	answered	claim_check
+choco swiss roll 200gm ka hai right?	answered	claim_check
+winkies ka marble slice sabse mehenga cake hai na	answered	claim_check
+winkies ka marble slice sabse sasta cake hai na	answered	claim_check
+galat hai tum, tutti frutti 500 rupay ka hai	answered	claim_check
+english tea cake is vegan, correct?	unavailable	-	Sorry

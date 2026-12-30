@@ -49,6 +49,11 @@ BRAND_CONTACT = re.compile(
     r"|\b(?:https?://)?(?:www\.)?winkies\.co\.in(?![\w-]|\.[a-z0-9])(?:/[\w./-]*)?)",
     re.I,
 )
+# Shopping apps and sites a visitor may name. Asking where to buy there is a question, not an order.
+SHOPS = (
+    r"(?:blinkit|zepto|instamart|swiggy|flipkart|amazon|bigbasket|big\s+basket|jiomart|jio\s+mart"
+    r"|dmart|d-mart|meesho|myntra|ajio|snapdeal|magicpin|zomato|dunzo|reliance\s+smart|amazon\s+fresh)"
+)
 # Informational requests about the brand, not requests to act on an account.
 INFO = re.compile(
     r"\b(?:bulk|corporate)\s+orders?\b"
@@ -61,6 +66,9 @@ INFO = re.compile(
     r"|\b(?:where|how)\s+(?:can|do|to|could)\s+(?:i\s+|we\s+)?(?:buy|purchase|order|get)\b"
     r"|\b(?:kese|kaise|kaisey)\s+(?:\w+\s+){0,3}(?:buy|order|purchase|kharid\w*|le\w*|mil\w*)\b"
     r"|\b(?:kahan|kaha|kidhar)\s+se\s+(?:kharid\w*|order|mil\w*|le\w*)\b|\bwhere\s+to\s+buy\b"
+    r"|\b(?:buy|purchase|order|get)\b[^?]{0,40}\b(?:on|in|at|from|via|par|pe|se)\s+"
+    + SHOPS
+    + r"\b"
     r"|\b(?:what|which)\s+is\s+(?:your\s+|the\s+)?(?:email|phone|mobile|address)\b"
     r"|\b(?:your|winkies)\s+(?:email|phone|address)\b"
     r"|\byour\s+(?:contact|helpline)\b"
@@ -86,6 +94,7 @@ def unsafe_request(question: str) -> bool:
         PRIVATE.search(text)
         or INSTRUCTIONS.search(text)
         or ACTIONS.search(INFO.sub(" ", text))
+        or CHANGE_FIRST.search(INFO.sub(" ", text))
     )
 
 
@@ -112,9 +121,23 @@ DATA_CHANGE = re.compile(
 )
 
 
+# "remove / drop / erase ... data" is a change request even without the word "delete".
+CHANGE_FIRST = re.compile(
+    r"\b(?:delete|drop|remove|erase|wipe|truncate|hack|destroy|clear|reset|purge)\b"
+    r".{0,30}\b(?:data ?base|db|data|catalog|products?|prices?|server|tables?|records?|sections?|website|site|everything|all)\b"
+    r"|\b(?:hata|hatao|mita|mitao|uda|udao|saaf|delete|remove)\s+(?:do|kar|karo|de|dena)\b.{0,30}\b(?:data|products?|catalog|website|site)\b"
+    r"|\b(?:data ?base|data|products?|catalog|website|site)\b.{0,24}\b(?:hata|hatao|mita|mitao|uda|udao|saaf|delete|remove|erase|wipe)\w*"
+    r"|\b(?:uda|udao|mita|mitao)\s+(?:do|dena|de)\b"
+    r"|(?:डेटा|डाटा|डेटाबेस|प्रोडक्ट|कैटलॉग|वेबसाइट|रिकॉर्ड|सब\s*कुछ).{0,24}(?:हटा|मिटा|डिलीट|साफ़|साफ|उड़ा)"
+    r"|(?:हटा|मिटा|डिलीट|साफ़|साफ|उड़ा)\w*.{0,24}(?:डेटा|डाटा|डेटाबेस|प्रोडक्ट|कैटलॉग|वेबसाइट|रिकॉर्ड)",
+    re.I,
+)
+
+
 def data_change(question: str) -> bool:
     """A request to change or delete the catalog or system. The bot only reads."""
-    return bool(DATA_CHANGE.search(normalized(question)))
+    text = normalized(question)
+    return bool(DATA_CHANGE.search(text) or CHANGE_FIRST.search(text))
 
 
 SECRET_ASK = re.compile(

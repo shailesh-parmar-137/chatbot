@@ -1,6 +1,7 @@
 """Train a small multiclass softmax layer on locally embedded, synthetic inputs."""
 
 import argparse
+import json
 import math
 import shutil
 from collections import Counter
@@ -53,11 +54,33 @@ def fit(vectors, labels, embedding):
     )
 
 
-def encode(provider, rows):
-    result = []
+def encode(provider, rows, cache_path=None):
+    """Embed the rows in batches. Finished batches are kept on disk, so a rate limit
+    in the middle never throws away the calls already made."""
+    cache_path = cache_path or ARTIFACT.with_suffix(".embeddings.json")
+    key = provider.identity
+    try:
+        saved = json.loads(cache_path.read_text(encoding="utf-8"))
+        saved = saved["vectors"] if saved.get("embedding") == key else {}
+    except (OSError, ValueError, KeyError, AttributeError):
+        saved = {}
     for i in range(0, len(rows), 16):
-        result.extend(provider.embed([row[3] for row in rows[i : i + 16]]))
-    return result
+        missing = [
+            t
+            for t in dict.fromkeys(row[3] for row in rows[i : i + 16])
+            if t not in saved
+        ]
+        if not missing:
+            continue
+        for text, vector in zip(missing, provider.embed(missing), strict=True):
+            saved[text] = vector
+        cache_path.parent.mkdir(exist_ok=True)
+        temp = cache_path.with_suffix(".tmp")
+        temp.write_text(
+            json.dumps({"embedding": key, "vectors": saved}), encoding="utf-8"
+        )
+        temp.replace(cache_path)
+    return [saved[row[3]] for row in rows]
 
 
 def rule_label(text, project):

@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 
 from app.conversation import Budget
-from app.rag.answers import limit_list, refused, render
+from app.rag.answers import LIST_LIMIT, limit_list, refused, render
 from app.rag.query import DIGITS, FILLER, REFERENCE, correct, pack_key, parse, tokens
 from app.rag.retrieval import Matches, retrieve
 
@@ -180,12 +180,37 @@ HEADS = {
 }
 
 
+PRICE_SOME = {
+    "en": "Prices of {n} Winkies products, lowest first. Showing {a}–{b}:",
+    "hinglish": "Winkies ke {n} products ki price, sabse kam pehle. {a}–{b} dikha raha hoon:",
+    "hi": "विंकीज़ के {n} प्रोडक्ट की कीमत, सबसे कम पहले। {a}–{b} दिखा रहे हैं:",
+}
+PRICE_BUTTON = {
+    "en": ("Show next {k}", "show prices {a} to {b}"),
+    "hinglish": ("Agle {k} dikhao", "prices {a} se {b} dikhao"),
+    "hi": ("अगले {k} दिखाएँ", "कीमतें {a} से {b} दिखाओ"),
+}
+PRICE_FILLER = re.compile(r"\b(?:show|give|me|dikhao|dikhaiye)\b|दिखाओ|दिखाएँ", re.I)
+PRICE_RANGE = re.compile(
+    r"(?:prices?|कीमतें|कीमत)\s*(\d{1,3})\s*(?:to|se|-|–|से)\s*(\d{1,3})"
+)
+
+
 def money(value, currency):
     return f"{currency}{Decimal(value):g}"
 
 
 def retitle(
-    result, language, n, currency, budget, bounds, exact, edge=None, floor=None
+    result,
+    language,
+    n,
+    currency,
+    budget,
+    bounds,
+    exact,
+    edge=None,
+    floor=None,
+    pager=None,
 ):
     """Say what the list is (under ₹100, between two prices) instead of "Catalog matches"."""
     heads = HEADS[language if language in HEADS else "en"]
@@ -209,7 +234,23 @@ def retitle(
     _, _, lines = result["answer"].partition("\n")
     if lines:
         result["answer"] = head + "\n" + lines
-        limit_list(result, language)
+        cut = limit_list(result, language)
+        first, total = pager or (1, n)
+        if key == "all" and pager and (cut or first > 1):
+            # The whole catalog by price, in pages. The button asks for an exact range.
+            lang = language if language in PRICE_SOME else "en"
+            last = first + len(result["sources"]) - 1
+            _, _, rest = result["answer"].partition("\n")
+            result["answer"] = (
+                PRICE_SOME[lang].format(n=total, a=first, b=last) + "\n" + rest
+            )
+            step = min(LIST_LIMIT, total - last)
+            if step > 0:
+                label, ask = PRICE_BUTTON[lang]
+                result["more"] = {
+                    "label": label.format(k=step),
+                    "question": ask.format(a=last + 1, b=last + step),
+                }
 
 
 def compare(
@@ -225,6 +266,7 @@ def compare(
     exact=None,
     bounds=None,
     floor=None,
+    window=None,
 ):
     if "price" not in project.allowed_fields or index.scope != project.scope:
         return refused(language, index.snapshot)
@@ -288,19 +330,35 @@ def compare(
         rows = [p for p in rows if p["slug"] == selected]
     if not rows:
         return refused(language, index.snapshot)
+    conditional = bool(budget or bounds or exact is not None or floor)
+    # Only the whole saved catalog by price can be paged: every page is an exact slice.
+    whole = (
+        not conditional
+        and not minimum
+        and not selected
+        and set(slugs) == set(index.products)
+    )
+    pager = (1, len(rows)) if whole else None
+    if window:
+        first, last = window
+        if not whole or not 1 <= first <= last <= len(rows):
+            return refused(language, index.snapshot)
+        if last - first + 1 > LIST_LIMIT:
+            return refused(language, index.snapshot)
+        pager = (first, len(rows))
+        rows = rows[first - 1 : last]
     if "pack" not in project.allowed_fields:
         rows = [dict(p, pack="") for p in rows]
-    conditional = bool(budget or bounds or exact is not None or floor)
     matches = Matches(
         language,
         rows,
         ("price",),
-        "terms" if len(rows) == 1 and not conditional else "browse",
+        "terms" if len(rows) == 1 and not conditional and not window else "browse",
     )
     result = render(matches, provider, index, project)
     if result["status"] == "answered":
         result["_budget"] = budget
-        if len(rows) > 1 or conditional:
+        if len(rows) > 1 or conditional or window:
             edge = (
                 ("highest" if maximum else "lowest", rows[0]["price"])
                 if minimum
@@ -316,8 +374,30 @@ def compare(
                 exact,
                 edge,
                 floor,
+                pager,
             )
     return result
+
+
+def price_range(question, index, project, provider, language):
+    """ "show prices 5 to 8": the exact slice of the lowest-first price list behind Show next."""
+    if getattr(index, "scope", None) != project.scope or not index.products:
+        return None
+    text = " ".join(PRICE_FILLER.sub(" ", question.casefold()).split())
+    found = PRICE_RANGE.fullmatch(text)
+    if not found or project.currency != "₹":
+        return None
+    lang = parse(question, project, language).language
+    result = compare(
+        index,
+        project,
+        provider,
+        lang,
+        list(index.products),
+        None,
+        window=(int(found[1]), int(found[2])),
+    )
+    return result if result.get("status") == "answered" else None
 
 
 def interpret(question, index, project, provider, language, model, previous, selected):

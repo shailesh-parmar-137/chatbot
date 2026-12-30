@@ -269,13 +269,19 @@ def test_disabled_fields_are_not_disclosed(sizes):
 @pytest.mark.parametrize(
     "language,price,clarify,missing,conflict",
     [
-        ("en", "Starting price", "Which product", "couldn't find that", "conflicting"),
-        ("hi", "शुरुआती कीमत", "कौन सा", "जानकारी नहीं मिली", "अलग-अलग"),
+        (
+            "en",
+            "Starting price",
+            "Which product",
+            "I can't confirm that",
+            "conflicting",
+        ),
+        ("hi", "शुरुआती कीमत", "कौन सा", "पक्का नहीं कर सकता", "अलग-अलग"),
         (
             "hinglish",
             "Shuruaati price",
             "Kaunsa product",
-            "ye mujhe nahi mila",
+            "confirm nahi kar sakta",
             "alag-alag",
         ),
     ],

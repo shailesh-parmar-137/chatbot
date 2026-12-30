@@ -17,7 +17,11 @@ from app.rag.categories import (
     buy_product,
     category_answer,
     category_listing,
+    claim_check,
     currency_answer,
+    delivery_answer,
+    more_products,
+    other_shop,
     product_count,
     product_picture,
     product_range,
@@ -34,7 +38,7 @@ from app.rag.opensite import open_site_answer
 from app.rag.plans import catalog_reply
 from app.rag.query import parse
 from app.rag.retrieval import CatalogIndex, retrieve
-from app.rag.shopping import interpret
+from app.rag.shopping import interpret, price_range
 from app.rag.site import NO_PAGE, REFUND_POLICY, permitted, phrase, site_answer
 
 IDENTITY = re.compile(
@@ -182,6 +186,17 @@ def _ask(
         provider = provider_for(project.models)
         if not compatible(snapshot["embedding_model"], provider.identity):
             raise ReindexRequired
+        if (
+            project.scope == WINKIES
+            and selected_slug is None
+            and route.refuses(question, provider)
+        ):
+            # By meaning this asks to change or delete data. No loose rule may answer it.
+            lang = parse(question, project, language).language
+            return refused(lang, snapshot) | {
+                "wording": "readonly",
+                "answer": dialogue.COPY["readonly"][lang].format(name=project.name),
+            }
         index = store.Index(conn, snapshot)
         asked = question
         gap, question, note = ingredient_gap(
@@ -198,9 +213,15 @@ def _ask(
             )
         )
         if page is None and selected_slug is None:
+            page = claim_check(question, index, project, language)
+        if page is None and selected_slug is None:
             page = compare_answer(question, index, project, provider, language)
         if page is None and selected_slug is None:
-            page = product_range(question, index, project, provider, language)
+            page = more_products(question, index, project, provider, language, previous)
+            if page is None:
+                page = price_range(question, index, project, provider, language)
+            if page is None:
+                page = product_range(question, index, project, provider, language)
             if page is None:
                 page = category_answer(question, index, project, language)
             if page is None:
@@ -213,6 +234,10 @@ def _ask(
                 page = product_picture(
                     question, index, project, language, conn, previous
                 )
+            if page is None:
+                page = delivery_answer(question, index, project, language)
+            if page is None:
+                page = other_shop(question, index, project, language)
             if page is None:
                 page = buy_product(question, index, project, language, conn, previous)
             if page is None:

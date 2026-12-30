@@ -542,3 +542,9 @@ Jab tak step 2-3 nahi hote, bot "unavailable" bolega, kyunki purane vectors naye
 - Online provider par visitor ke **sawaal us company ke server par jaate hain** (sirf wording aur sahi section chunne ke liye). Products ke facts abhi bhi sirf DB se aate hain, aur har jawab pehle ki tarah code se verify hota hai.
 - Online provider par background warm-up band rehta hai (wo har snapshot par saikdon calls karta hai). Chaho to `CHATBOT_WARMUP=1`.
 - Ye connector abhi tak **asli provider ke saath test nahi hua**. Tests sirf mock server se hain. Pehli baar apni key se ek chhota sa try karo (`quality` check) aur dekho.
+
+## Galat jawab ka tareeka (har sawaal haath se mat dekho)
+
+- `training/golden.tsv` me ek line = ek sawaal aur uska sahi nateeja. `.venv/bin/python -m app.golden` chalate hi sab sawaal live bot se poochhe jaate hain aur **sirf galat nikle wale** dikhte hain.
+- Jab koi galat jawab mile, use ek baar theek karo aur golden.tsv me ek line jodo. Wo sawaal dobara kabhi haath se dekhna nahi padega.
+- `tests/test_safety_sweep.py` data badalne/delete karne ke sainkdon tareeke khud banakar check karta hai ki sab refuse hote hain.

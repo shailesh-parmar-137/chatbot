@@ -397,6 +397,8 @@ function sourceNote(result) {
 // A link to the same item on the Winkies website. Built only from a checked slug and the
 // configured site address, so a reply can never point anywhere else.
 const SITE = document.body.dataset.siteUrl || '';
+// The source note (data name, date, product ids) is for staging checks, not for customers.
+const SHOW_SOURCES = document.body.dataset.sources === '1';
 const SLUG = /^[a-z0-9][a-z0-9_-]{0,80}(\/[a-z0-9][a-z0-9_-]{0,100})?$/;
 function categoryLink(result, text) {
   if (!SITE || !/^(?:home|products|category(?:\/[a-z0-9-]{1,60})?)$/.test(result.page || '')) return null;
@@ -704,7 +706,7 @@ async function ask(question, choice, display = question) {
       reply.fullText = reply.textContent;
       showNutrition(reply);
     }
-    if (note) reply.appendChild(note);
+    if (note && SHOW_SOURCES) reply.appendChild(note);
     const link = hasEvidence ? pageLink(result, text) : null;
     if (link) {
       reply.appendChild(link);
