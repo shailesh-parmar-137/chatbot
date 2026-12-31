@@ -64,6 +64,8 @@ INFO = re.compile(
     r"|\baddress\s+of\s+(?:the\s+|your\s+)?(?:office|hq|company|winkies|factory)\b"
     r"|\bhow\s+(?:do|can|to|could)\s+(?:i\s+|we\s+)?(?:delete|remove|update|change|cancel)\s+(?:my\s+)?(?:data|account|information|details|subscription)\b"
     r"|\b(?:where|how)\s+(?:can|do|to|could)\s+(?:i\s+|we\s+)?(?:buy|purchase|order|get)\b"
+    # Any short, plain word order: "from where i can buy X", "where i can get X".
+    r"|\b(?:where|kahan|kaha|kidhar)\b(?:\s+(?!(?:buy|purchase|order|get|delete|cancel|refund|change|update|modify|edit|insert|login)\b)\w+){0,4}\s+(?:buy|purchase|get)\b"
     r"|\b(?:kese|kaise|kaisey)\s+(?:\w+\s+){0,3}(?:buy|order|purchase|kharid\w*|le\w*|mil\w*)\b"
     r"|\b(?:kahan|kaha|kidhar)\s+se\s+(?:kharid\w*|order|mil\w*|le\w*)\b|\bwhere\s+to\s+buy\b"
     r"|\b(?:buy|purchase|order|get)\b[^?]{0,40}\b(?:on|in|at|from|via|par|pe|se)\s+"

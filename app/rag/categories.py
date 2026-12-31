@@ -857,7 +857,8 @@ def buy_product(question, index, project, language, conn, previous=None):
         or (PLATFORM_Q.search(text) and ASK_WORD.search(text))
     ):
         return None
-    slug = _named_slug(question, index, project)
+    # A part of the name is enough when it points at exactly one product ("love bite").
+    slug = _claim_slug(question, index, project)
     if slug is None:
         # "isko kahan se kharidun" right after one product keeps that product.
         kept = getattr(previous, "slugs", ()) if previous else ()
