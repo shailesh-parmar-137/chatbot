@@ -188,6 +188,11 @@ COPY = {
         "hinglish": "Main sirf {name} ke baare mein madad kar sakta hoon: products, prices, pack sizes, nutrition labels aur website ke pages. Aap kya jaanna chahenge?",
         "hi": "मैं सिर्फ़ {name} के बारे में मदद कर सकता हूँ: प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज। आप क्या जानना चाहेंगे?",
     },
+    "redirect": {
+        "en": "I can help with {name} products, prices, pack sizes, nutrition labels and website pages.",
+        "hinglish": "Main {name} ke products, prices, pack sizes, nutrition labels aur website ke pages me madad kar sakta hoon.",
+        "hi": "मैं {name} के प्रोडक्ट, कीमत, पैक साइज़, न्यूट्रिशन लेबल और वेबसाइट के पेज में मदद कर सकता हूँ।",
+    },
     "which": {
         "en": "Which {name} product do you mean? The name or flavour would help.",
         "hinglish": "Aap {name} ke kis product ki baat kar rahe hain? Naam ya flavour bata denge?",

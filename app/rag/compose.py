@@ -8,6 +8,7 @@ and in the visitor's language. If anything is added, dropped or unsafe, the fact
 import os
 import re
 
+from app import dialogue, ratelimit
 from app.dialogue import HEALTH
 from app.privacy import unsafe_text
 from app.providers import ModelUnavailable
@@ -16,12 +17,12 @@ from app.rag.answers import COMMERCIAL
 # Safety refusals and system notices keep their reviewed wording.
 FIXED = {
     "blocked", "boundary", "unsupported", "imagegen", "health", "busy", "action",
-    "readonly", "private", "scope", "claim_check",
+    "readonly", "private", "scope", "claim_check", "which",
 }  # fmt: skip
 # Conversation kinds carry no facts: the model answers the person, not a data question.
 CHAT = {
     "welcome", "thanks", "wellbeing", "feedback", "complaint", "complaint_named",
-    "vague", "bye", "help", "unknown", "which", "offtopic",
+    "vague", "bye", "help", "unknown", "offtopic",
 }  # fmt: skip
 NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 NEGATION = re.compile(r"\b(?:not|no|never|without|nahi|nahin|na)\b|n't|नहीं", re.I)
@@ -76,6 +77,36 @@ def acceptable(text, facts, names, question=""):
     return len(text) <= max(300, 2 * len(facts) + 120)
 
 
+# A chat sentence may only react to the message. Anything about the brand's food or products is
+# a claim the code cannot check, so such a sentence is thrown away.
+CLAIMS = re.compile(
+    r"\b(?:fresh|tasty|delicious|swaadisht|yummy|best|finest|premium|bread|pastr\w+|cakes?|rolls?|"
+    r"products?|prices?|menu|offers?|discounts?|healthy|quality)\b",
+    re.I,
+)
+
+
+# The fixed line after the model's sentence already says what the bot can help with.
+OFFER = re.compile(
+    r"\b(?:help|assist|madad|sahayata|menu|store|location|timings?)\b", re.I
+)
+
+
+def chat_line_ok(text):
+    if not isinstance(text, str):
+        return False
+    text = " ".join(text.split())
+    return (
+        3 <= len(text) <= 160
+        and len(text.split()) <= 18
+        and not re.search(r"\d", text)
+        and acceptable(text, "", [])
+        and not CLAIMS.search(text)
+        and not OFFER.search(text)
+        and len(re.findall(r"[.!?।](?:\s|$)", text)) <= 1
+    )
+
+
 def compose(result, question, project, provider):
     """Replace the template text with a model reply that passed `acceptable`; else do nothing."""
     write = getattr(provider, "compose", None)
@@ -100,11 +131,24 @@ def compose(result, question, project, provider):
     situation = SITUATION.get(
         wording, DEFAULT_SITUATION if chat else "Answer using the facts."
     )
+    if not ratelimit.model_slot(
+        reserve=3
+    ):  # keep room for the calls that decide the answer
+        return False
     try:
         text = write(question, facts, result["language"], situation)
     except (ModelUnavailable, ValueError, TypeError, KeyError):
         return False
-    if not acceptable(text, facts, names):
+    if chat:
+        if not chat_line_ok(text):
+            return False
+        # The model only reacts to the message. What the bot can do comes from fixed copy.
+        tail = (
+            dialogue.COPY["redirect"].get(result["language"])
+            or dialogue.COPY["redirect"]["en"]
+        )
+        text = " ".join(text.split()) + " " + tail.format(name=project.name)
+    elif not acceptable(text, facts, names):
         return False
     text = text.strip()
     if wording != "welcome":
@@ -131,6 +175,8 @@ def understand(question, provider):
     if not callable(judge):
         return None, ""
     for _ in range(2):  # one retry: a single timeout must not turn a real question away
+        if not ratelimit.model_slot():
+            break
         try:
             value = judge(question)
         except (ModelUnavailable, ValueError, TypeError, KeyError):

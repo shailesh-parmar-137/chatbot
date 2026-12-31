@@ -19,3 +19,14 @@ def fresh_wording_cache(monkeypatch):
     plans.NATURAL.clear()
     yield
     plans.NATURAL.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_rate_limit(monkeypatch):
+    """Tests ask many questions from one address. The limit itself is tested on its own."""
+    from app import ratelimit
+
+    monkeypatch.setenv("CHATBOT_RATE_PER_MINUTE", "0")
+    monkeypatch.setenv("CHATBOT_RATE_GLOBAL", "0")
+    monkeypatch.setenv("CHATBOT_MODEL_PER_MINUTE", "0")
+    ratelimit.reset()

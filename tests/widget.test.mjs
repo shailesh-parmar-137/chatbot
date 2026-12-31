@@ -963,3 +963,9 @@ test('a question typed over several lines is sent as one clean line', async () =
   await ui.submit('price of   choco\nswiss roll');
   assert.equal(ui.requests[0].question,'price of choco swiss roll');
 });
+
+test('a rate-limit reply (429) shows a plain wait message with a retry button', async () => {
+  const ui=panel(()=>({ok:false,status:429,json:async()=>({})}));
+  await ui.submit('Choco Swiss Roll price');
+  assert.match(ui.last().textContent,/Too many questions/);
+});

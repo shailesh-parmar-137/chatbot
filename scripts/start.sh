@@ -11,14 +11,18 @@ port=8010
 export CHATBOT_REVIEW_LOG="${CHATBOT_REVIEW_LOG:-1}"
 
 # Use the chatbot's .env parser and respect shell overrides.
-provider="$(.venv/bin/python -c 'import os
+# Ollama is needed when it answers, or when it only makes the search embeddings (local embedding URL).
+need_ollama="$(.venv/bin/python -c 'import os
 from app import envfile
 envfile.load()
-print(os.environ.get("CHATBOT_PROVIDER", "ollama"))')"
-if [[ "$provider" == "ollama" ]]; then
+provider = os.environ.get("CHATBOT_PROVIDER", "ollama")
+embed = os.environ.get("CHATBOT_EMBEDDING_BASE_URL", "")
+local = "127.0.0.1:11434" in embed or "localhost:11434" in embed
+print("yes" if provider == "ollama" or local else "no")')"
+if [[ "$need_ollama" == "yes" ]]; then
     if ! curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
         echo "Starting Ollama..."
-        nohup ollama serve >> "$root/storage/ollama-local.log" 2>&1 &
+        OLLAMA_NO_CLOUD=1 OLLAMA_HOST=127.0.0.1:11434 nohup ollama serve >> "$root/storage/ollama-local.log" 2>&1 &
         for _ in $(seq 1 30); do
             curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1 && break
             sleep 1

@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app import envfile, media, share
+from app import envfile, media, ratelimit, share
 from app.access import Profile, Unavailable, current_profile
 from app.chat import ExpiredChoice, ask, introduction
 from app.choices import choice_token
@@ -244,6 +244,13 @@ def chat(request: Request, query: Query):
         raise HTTPException(404, DENIED)
     if query.language != "auto" and query.language not in project.languages:
         raise HTTPException(422, "Unsupported language")
+    wait = ratelimit.retry_after(ratelimit.visitor_id(request))
+    if wait:
+        raise HTTPException(
+            429,
+            "Too many questions. Please wait a little and ask again.",
+            headers={"Retry-After": str(wait)},
+        )
     question = query.question.strip()
     if query.choice:
         expected = choice_token(

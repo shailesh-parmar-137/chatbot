@@ -11,6 +11,7 @@ has to look at that question again: this command checks it, and every other one,
 import argparse
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -42,11 +43,16 @@ def ask(url, question):
     request = urllib.request.Request(
         url + "/v1/chat", body, {"Content-Type": "application/json"}
     )
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            return json.load(response)
-    except urllib.error.HTTPError as error:
-        return {"status": f"http {error.code}", "wording": None, "answer": ""}
+    for _ in range(6):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:
+                return json.load(response)
+        except urllib.error.HTTPError as error:
+            if error.code != 429:
+                return {"status": f"http {error.code}", "wording": None, "answer": ""}
+            # The service limits questions per minute: wait as it asks, then ask again.
+            time.sleep(min(int(error.headers.get("Retry-After", "10")), 30) + 1)
+    return {"status": "http 429", "wording": None, "answer": ""}
 
 
 def check(expected_status, expected_wording, forbidden, reply):

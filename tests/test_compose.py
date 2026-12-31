@@ -93,12 +93,45 @@ def test_safety_refusals_are_never_rewritten_by_the_model():
 
 
 def test_greeting_is_dropped_unless_the_visitor_greeted():
+    from types import SimpleNamespace
+
+    project = SimpleNamespace(name="Winkies")
     r = result(wording="unknown", status="unavailable", sources=[], answer="x")
-    c.compose(r, "asdf", None, Provider("Hello! I can help with products and prices."))
-    assert r["answer"].startswith("I can help")
+    c.compose(r, "asdf", project, Provider("Hello, nice to meet you."))
+    assert r["answer"].startswith("Nice to meet you.")
     r = result(wording="welcome", status="unavailable", sources=[], answer="x")
-    c.compose(r, "hello", None, Provider("Hello! I can help with products and prices."))
-    assert r["answer"].startswith("Hello!")
+    c.compose(r, "hello", project, Provider("Hello, nice to meet you."))
+    assert r["answer"].startswith("Hello,")
+
+
+def test_chat_reply_is_one_model_sentence_plus_a_fixed_line_about_what_the_bot_can_do():
+    from types import SimpleNamespace
+
+    project = SimpleNamespace(name="Winkies")
+    r = result(wording="wellbeing", status="unavailable", sources=[], answer="x")
+    assert c.compose(r, "how are you", project, Provider("I am fine, thank you."))
+    assert r["answer"].startswith(
+        "I am fine, thank you. I can help with Winkies products"
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Our fresh bread and pastries are the best in town.",  # a claim about the brand's food
+        "Everything is 50 percent off today.",  # a number
+        "Sure, see https://example.com for more.",  # a link
+        "word " * 30,  # far too long
+    ],
+)
+def test_chat_sentence_with_a_claim_a_number_a_link_or_too_long_is_thrown_away(line):
+    from types import SimpleNamespace
+
+    r = result(wording="unknown", status="unavailable", sources=[], answer="x")
+    assert not c.compose(
+        r, "match kaun jeetega", SimpleNamespace(name="Winkies"), Provider(line)
+    )
+    assert r["answer"] == "x"
 
 
 def test_topic_reports_the_judge_and_survives_one_failure():

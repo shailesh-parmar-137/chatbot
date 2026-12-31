@@ -64,7 +64,7 @@ function followUpLabel(question, lang) {
 
 const messages = {
   en: {
-    lang:'en', hello:'Hi there!', emailUs:'Email us', callUs:'Call us', viewMap:'Open in Maps', promptTitle:'Try asking', online:'Online', offline:'Offline', showMore:'Show more products', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'From', restore:'Restore previous chat',
+    lang:'en', hello:'Hi there!', slowDown:'Too many questions in a short time. Please wait a minute and ask again.', emailUs:'Email us', callUs:'Call us', viewMap:'Open in Maps', promptTitle:'Try asking', online:'Online', offline:'Offline', showMore:'Show more products', language:'Reply language', chat:'Winkies chat', close:'Close chat', viewProduct:'View product', viewPage:'Open this page', viewCategory:'View category', viewProducts:'View all products', viewOn:'View on {p}', starting:'From', restore:'Restore previous chat',
     greeting:'Ask me about products, prices, pack sizes, nutrition or policies.',
     prompt:'Ask a question…', send:'Send question', footer:'Don’t share personal or payment details',
     pending:'Checking Winkies sources…', denied:'Catalog unavailable. Reload to check access.',
@@ -73,7 +73,7 @@ const messages = {
     cancel:'Cancel', cancelled:'Selection cancelled.', tryTitle:'You could try'
   },
   hi: {
-    lang:'hi', hello:'नमस्ते!', emailUs:'ईमेल करें', callUs:'कॉल करें', viewMap:'मैप में खोलें', promptTitle:'ये सवाल पूछें', online:'ऑनलाइन', offline:'ऑफ़लाइन', showMore:'और प्रोडक्ट दिखाएँ', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
+    lang:'hi', hello:'नमस्ते!', slowDown:'थोड़े समय में बहुत ज़्यादा सवाल हो गए। कृपया एक मिनट रुककर फिर पूछें।', emailUs:'ईमेल करें', callUs:'कॉल करें', viewMap:'मैप में खोलें', promptTitle:'ये सवाल पूछें', online:'ऑनलाइन', offline:'ऑफ़लाइन', showMore:'और प्रोडक्ट दिखाएँ', language:'जवाब की भाषा', chat:'कैटलॉग से पूछें', close:'चैट बंद करें', viewProduct:'प्रोडक्ट देखें', viewPage:'यह पेज खोलें', viewCategory:'कैटेगरी देखें', viewProducts:'सभी प्रोडक्ट देखें', viewOn:'{p} पर देखें', starting:'शुरुआती कीमत', restore:'पिछली चैट वापस लाएँ',
     greeting:'प्रोडक्ट, कीमत, पैक, पोषण या नीतियों के बारे में पूछें।',
     prompt:'अपना सवाल लिखें…', send:'सवाल भेजें', footer:'निजी या भुगतान की जानकारी न भेजें',
     pending:'कैटलॉग में देख रहे हैं…', denied:'कैटलॉग उपलब्ध नहीं है। पेज फिर से खोलें।',
@@ -82,7 +82,7 @@ const messages = {
     cancel:'रद्द करें', cancelled:'चयन रद्द कर दिया गया।', tryTitle:'ये आज़मा सकते हैं'
   },
   hinglish: {
-    lang:'hi-Latn', hello:'Namaste!', emailUs:'Email karo', callUs:'Call karo', viewMap:'Map me kholo', promptTitle:'Ye sawaal poochhein', online:'Online', offline:'Offline', showMore:'Aur products dikhao', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
+    lang:'hi-Latn', hello:'Namaste!', slowDown:'Thode samay me bahut zyada sawal ho gaye. Ek minute ruk kar phir poochho.', emailUs:'Email karo', callUs:'Call karo', viewMap:'Map me kholo', promptTitle:'Ye sawaal poochhein', online:'Online', offline:'Offline', showMore:'Aur products dikhao', language:'Jawab ki bhasha', chat:'Catalog se poochho', close:'Chat band karo', viewProduct:'Product dekho', viewPage:'Ye page kholo', viewCategory:'Category dekho', viewProducts:'Saare products dekho', viewOn:'{p} par dekho', starting:'Shuruaati price', restore:'Pichli chat wapas lao',
     greeting:'Products, price, pack size, nutrition ya policies ke baare mein poochhiye.',
     prompt:'Sawaal likho…', send:'Sawaal bhejo', footer:'Personal ya payment details mat bhejo',
     pending:'Winkies ki jaankari dekh rahe hain…', denied:'Catalog available nahi hai. Page reload karo.',
@@ -804,6 +804,11 @@ async function ask(question, choice, display = question, replyLanguage = languag
       context = undefined;
       reply.textContent = text.expired;
       offer(reply, text, [{label:text.again,question}]);
+      return;
+    }
+    if (response.status === 429) {
+      reply.textContent = text.slowDown || 'Too many questions in a short time. Please wait a minute and ask again.';
+      offer(reply, text, [{label:text.retry,question}]);
       return;
     }
     if (!response.ok) throw new Error(String(response.status));
